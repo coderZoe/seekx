@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,7 +93,13 @@ import com.coderzoe.seekx.ui.slateAccent
 import com.coderzoe.seekx.ui.tealAccent
 import java.util.Locale
 
-private val AVATAR_SIZE = 64.dp
+/** 顶上那块（我的信息，没登录时是去登录）：头像多大、和右边的字隔多远、四周留多少 */
+private val AVATAR_SIZE = 56.dp
+private val AVATAR_GAP = 12.dp
+private val HEADER_PADDING = PaddingValues(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+
+/** 没登录时头像位置上那个人形图标多大 */
+private val NO_AVATAR_ICON = 30.dp
 
 private val TODAY_BONE = 36.dp
 private val CHECK_IN_SHAPE = RoundedCornerShape(10.dp)
@@ -297,13 +304,13 @@ private fun LoggedOut(
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onLogin).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 18.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onLogin).padding(HEADER_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(AVATAR_SIZE).clip(CircleShape).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = scheme.outline, modifier = Modifier.size(34.dp))
+            Icon(Icons.Filled.Person, contentDescription = null, tint = scheme.outline, modifier = Modifier.size(NO_AVATAR_ICON))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(AVATAR_GAP))
         Column(Modifier.weight(1f)) {
             Text("还没有登录", style = MaterialTheme.typography.headlineSmall)
             Text("登录后可以签到、收藏和回帖", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -333,11 +340,11 @@ private fun Header(user: CurrentUser, coin: Int?, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val progress = coin?.let { NodeSeek.levelProgress(user.level, it) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 18.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(HEADER_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(user.uid, AVATAR_SIZE)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(AVATAR_GAP))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -376,7 +383,7 @@ private fun TodayRow(today: Today) {
         progress?.let { it.freeLikes.used to it.freeLikes.max } to "免费投喂",
     )
     Skeleton(active = today.loading) {
-        EqualColumns(spacing = 12.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 22.dp)) {
+        EqualColumns(spacing = 12.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
             CheckInCell(today)
             gauges.forEach { (value, label) -> TodayCell(label) { TodayValue(value?.let { (done, max) -> outOf(done, max) }, today.reachable) } }
         }
