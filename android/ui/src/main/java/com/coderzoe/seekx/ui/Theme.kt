@@ -123,6 +123,9 @@ val ColorScheme.awardSeal: Color get() = if (isLight) Palette.SealLight else Pal
 internal val ColorScheme.readLimitTile: Color get() = destructiveTile
 internal val ColorScheme.onReadLimitTile: Color get() = destructive
 
+/** 设置搜索点进来时，那一行闪一下的主色淡底 */
+val ColorScheme.settingFlash: Color get() = accentTile(primary)
+
 /** 页面处在某种筛选里时顶栏下面那条提示：主色淡底、主色的字和图标 */
 val ColorScheme.filterBanner: Color get() = accentTile(primary)
 val ColorScheme.onFilterBanner: Color get() = primary

@@ -47,6 +47,8 @@ import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.rememberToastState
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -81,6 +83,7 @@ fun AboutScreen(
     forum: Forum,
     updates: AppUpdates,
     version: AppVersion,
+    focus: String?,
     onBack: () -> Unit,
     onOpenChat: (uid: Long, name: String) -> Unit,
     onOpenNodeSeek: () -> Unit,
@@ -106,30 +109,32 @@ fun AboutScreen(
             }
         }
     }
-    IntroPage("关于", onBack, snackbar = { ToastHost(toasts) }) {
-        IntroCard(
-            hero = {
-                SeekXLogo(Modifier.size(LOGO_WIDTH, LOGO_HEIGHT))
-                IntroName("SeekX")
-                IntroCaption("v${version.name} (${version.code})")
-            },
-        ) {
-            UpdateRow(updates.state, onUpdate)
-            SettingDivider()
-            ValueRow("鼓励一下", null) { context.openStorePage(toasts::show) }
-            if (session.user != null) {
+    SettingFocus(focus?.let(::SettingFocusRequest)) {
+        IntroPage("关于", onBack, snackbar = { ToastHost(toasts) }) {
+            IntroCard(
+                hero = {
+                    SeekXLogo(Modifier.size(LOGO_WIDTH, LOGO_HEIGHT))
+                    IntroName("SeekX")
+                    IntroCaption("v${version.name} (${version.code})")
+                },
+            ) {
+                UpdateRow(updates.state, onUpdate)
                 SettingDivider()
-                ValueRow("问题反馈", null) { onOpenChat(DEVELOPER_UID, DEVELOPER_NAME) }
+                ValueRow("鼓励一下", null) { context.openStorePage(toasts::show) }
+                if (session.user != null) {
+                    SettingDivider()
+                    ValueRow("问题反馈", null) { onOpenChat(DEVELOPER_UID, DEVELOPER_NAME) }
+                }
+                SettingDivider()
+                ValueRow("源码仓库", null) { context.openOrToast(SOURCE_URL, toasts::show) }
+                SettingDivider()
+                ValueRow("关于 NodeSeek", null, onClick = onOpenNodeSeek)
             }
-            SettingDivider()
-            ValueRow("源码仓库", null) { context.openOrToast(SOURCE_URL, toasts::show) }
-            SettingDivider()
-            ValueRow("关于 NodeSeek", null, onClick = onOpenNodeSeek)
-        }
-        GroupCard(Modifier.padding(bottom = GROUP_CARD_GAP)) {
-            ValueRow("隐私政策", null, onClick = onOpenPrivacy)
-            SettingDivider()
-            ValueRow("开源许可", null, onClick = onOpenLicenses)
+            GroupCard(Modifier.padding(bottom = GROUP_CARD_GAP)) {
+                ValueRow("隐私政策", null, onClick = onOpenPrivacy)
+                SettingDivider()
+                ValueRow("开源许可", null, onClick = onOpenLicenses)
+            }
         }
     }
 }

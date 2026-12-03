@@ -50,6 +50,8 @@ import com.coderzoe.seekx.ui.noticeTile
 import com.coderzoe.seekx.ui.onNoticeTile
 import com.coderzoe.seekx.ui.onNoticeTileVariant
 import com.coderzoe.seekx.ui.pageWidth
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 
 /** 第一张卡离标题栏多远，和 Telegram、邮箱这些设置页一样 */
 private val TOP_GAP = 12.dp
@@ -62,7 +64,7 @@ private val SPINNER_SIZE = 18.dp
  * 每个站点一行写它的域名，测完右边写用时或卡在哪，点进去看每一步；最下面测试连接（几个站点同时测）
  */
 @Composable
-fun NetworkScreen(forum: Forum, onBack: () -> Unit, onOpenCloudflare: () -> Unit, onOpenProxy: () -> Unit, onOpenSite: (CheckedSite) -> Unit) {
+fun NetworkScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenCloudflare: () -> Unit, onOpenProxy: () -> Unit, onOpenSite: (CheckedSite) -> Unit) {
     val network = forum.network
     val mode by network.mode.collectAsStateWithLifecycle()
     val inEffect by network.inEffect.collectAsStateWithLifecycle()
@@ -87,38 +89,40 @@ fun NetworkScreen(forum: Forum, onBack: () -> Unit, onOpenCloudflare: () -> Unit
         snackbarHost = { ToastHost(toasts) },
         containerColor = MaterialTheme.colorScheme.groupedBackground,
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (mode == ConnectionMode.Direct && proxied) ProxyBanner(Modifier.padding(top = 8.dp, bottom = GROUP_CARD_GAP)) else Spacer(Modifier.height(TOP_GAP))
-            GroupCard {
-                ConnectionMode.entries.forEachIndexed { index, option ->
-                    if (index > 0) SettingDivider()
-                    val subtitle = "正在直连".takeIf { option == ConnectionMode.Direct && inEffect == ConnectionMode.Direct }
-                    SettingRow(option.title, Modifier.clickable { if (option == ConnectionMode.Proxy && server == null) onOpenProxy() else network.choose(option) }, subtitle = subtitle) {
-                        if (option == mode) Chosen()
+        SettingFocus(focus?.let(::SettingFocusRequest)) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (mode == ConnectionMode.Direct && proxied) ProxyBanner(Modifier.padding(top = 8.dp, bottom = GROUP_CARD_GAP)) else Spacer(Modifier.height(TOP_GAP))
+                GroupCard {
+                    ConnectionMode.entries.forEachIndexed { index, option ->
+                        if (index > 0) SettingDivider()
+                        val subtitle = "正在直连".takeIf { option == ConnectionMode.Direct && inEffect == ConnectionMode.Direct }
+                        SettingRow(option.title, Modifier.clickable { if (option == ConnectionMode.Proxy && server == null) onOpenProxy() else network.choose(option) }, subtitle = subtitle) {
+                            if (option == mode) Chosen()
+                        }
                     }
                 }
-            }
-            val proxy = server
-            when {
-                mode == ConnectionMode.Direct -> SettingsCard { ValueRow("Cloudflare 地址", cloudflareLabel(choice, auto), onClick = onOpenCloudflare) }
-                mode == ConnectionMode.Proxy && proxy != null -> SettingsCard { ValueRow("代理服务器", proxy.label, onClick = onOpenProxy) }
-            }
-            Spacer(Modifier.height(GROUP_CARD_GAP))
-            GroupCard(Modifier.padding(bottom = 16.dp)) {
-                CheckedSite.entries.forEach { site ->
-                    SiteRow(site, sites.getValue(site)) { onOpenSite(site) }
-                    SettingDivider()
+                val proxy = server
+                when {
+                    mode == ConnectionMode.Direct -> SettingsCard { ValueRow("Cloudflare 地址", cloudflareLabel(choice, auto), onClick = onOpenCloudflare) }
+                    mode == ConnectionMode.Proxy && proxy != null -> SettingsCard { ValueRow("代理服务器", proxy.label, onClick = onOpenProxy) }
                 }
-                ActionRow(
-                    text = when {
-                        checking -> "正在测试…"
-                        sites.values.any { it is SiteStatus.Checked } -> "重新测试"
-                        else -> "测试连接"
-                    },
-                    color = MaterialTheme.colorScheme.primary,
-                    enabled = !checking,
-                    onClick = network::checkSites,
-                )
+                Spacer(Modifier.height(GROUP_CARD_GAP))
+                GroupCard(Modifier.padding(bottom = 16.dp)) {
+                    CheckedSite.entries.forEach { site ->
+                        SiteRow(site, sites.getValue(site)) { onOpenSite(site) }
+                        SettingDivider()
+                    }
+                    ActionRow(
+                        text = when {
+                            checking -> "正在测试…"
+                            sites.values.any { it is SiteStatus.Checked } -> "重新测试"
+                            else -> "测试连接"
+                        },
+                        color = MaterialTheme.colorScheme.primary,
+                        enabled = !checking,
+                        onClick = network::checkSites,
+                    )
+                }
             }
         }
     }

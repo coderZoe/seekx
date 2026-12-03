@@ -77,7 +77,7 @@ fun SettingRow(
     trailing: @Composable RowScope.() -> Unit,
 ) {
     SplitRow(
-        modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT).padding(ROW_PADDING),
+        modifier.settingFocus(title).fillMaxWidth().heightIn(min = ROW_HEIGHT).padding(ROW_PADDING),
         gap = TRAILING_GAP,
         lineGap = WRAP_GAP,
         leading = { RowTitle(title, icon, subtitle, warning = warning) },
@@ -114,7 +114,7 @@ fun SwitchRow(
     icon: (@Composable () -> Unit)? = null,
     subtitle: String? = null,
 ) {
-    ToggleRow(checked, onCheckedChange, modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT), ROW_PADDING) {
+    ToggleRow(checked, onCheckedChange, modifier.settingFocus(title).fillMaxWidth().heightIn(min = ROW_HEIGHT), ROW_PADDING) {
         RowTitle(title, icon, subtitle, Modifier.weight(1f))
     }
 }

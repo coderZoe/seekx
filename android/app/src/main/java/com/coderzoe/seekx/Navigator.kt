@@ -78,8 +78,9 @@ internal sealed interface Route : NavKey {
     @Serializable
     data object Blocks : Route
 
+    /** focus 是从设置搜索点进来时要闪一下的那一行的标题 */
     @Serializable
-    data object CheckIn : Route
+    data class CheckIn(val focus: String? = null) : Route
 
     @Serializable
     data object QuickTools : Route
@@ -87,14 +88,17 @@ internal sealed interface Route : NavKey {
     @Serializable
     data object Award : Route
 
+    /** focus 是从设置搜索点进来时要闪一下的那一行的标题 */
     @Serializable
-    data object GeneralSettings : Route
+    data class GeneralSettings(val focus: String? = null) : Route
 
+    /** focus 是从设置搜索点进来时要闪一下的那一行的标题 */
     @Serializable
-    data object NotificationSettings : Route
+    data class NotificationSettings(val focus: String? = null) : Route
 
+    /** focus 是从设置搜索点进来时要闪一下的那一行的标题 */
     @Serializable
-    data object Network : Route
+    data class Network(val focus: String? = null) : Route
 
     @Serializable
     data object CloudflareAddress : Route
@@ -128,8 +132,9 @@ internal sealed interface Route : NavKey {
     @Serializable
     data object SignInHistory : Route
 
+    /** focus 是从设置搜索点进来时要闪一下的那一行的标题 */
     @Serializable
-    data object About : Route
+    data class About(val focus: String? = null) : Route
 
     @Serializable
     data object AboutNodeSeek : Route

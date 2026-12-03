@@ -190,7 +190,7 @@ fun AppRoot(forum: Forum, updates: AppUpdates, notificationTaps: Flow<Notificati
                 )
             }
             entry<Route.CheckIn> { route ->
-                CheckInScreen(forum, onBack = { nav.close(route) }, onOpenProfile = nav::openProfile)
+                CheckInScreen(forum, route.focus, onBack = { nav.close(route) }, onOpenProfile = nav::openProfile)
             }
             entry<Route.EditProfile> { route ->
                 EditProfileScreen(forum, onBack = { nav.close(route) })
@@ -217,11 +217,12 @@ fun AppRoot(forum: Forum, updates: AppUpdates, notificationTaps: Flow<Notificati
                 ImageHostScreen(forum, onBack = { nav.close(route) })
             }
             entry<Route.GeneralSettings> { route ->
-                GeneralSettingsScreen(forum, onBack = { nav.close(route) })
+                GeneralSettingsScreen(forum, route.focus, onBack = { nav.close(route) })
             }
             entry<Route.Network> { route ->
                 NetworkScreen(
                     forum,
+                    route.focus,
                     onBack = { nav.close(route) },
                     onOpenCloudflare = { nav.push(Route.CloudflareAddress) },
                     onOpenProxy = { nav.push(Route.ProxyServer) },
@@ -238,7 +239,7 @@ fun AppRoot(forum: Forum, updates: AppUpdates, notificationTaps: Flow<Notificati
                 SiteCheckScreen(forum, route.site, onBack = { nav.close(route) })
             }
             entry<Route.NotificationSettings> { route ->
-                NotificationSettingsScreen(forum, onBack = { nav.close(route) }, onOpenTelegram = { nav.push(Route.Telegram) })
+                NotificationSettingsScreen(forum, route.focus, onBack = { nav.close(route) }, onOpenTelegram = { nav.push(Route.Telegram) })
             }
             entry<Route.AccountSecurity> { route ->
                 AccountSecurityScreen(
@@ -265,6 +266,7 @@ fun AppRoot(forum: Forum, updates: AppUpdates, notificationTaps: Flow<Notificati
                     forum,
                     updates,
                     AppVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                    route.focus,
                     onBack = { nav.close(route) },
                     onOpenChat = nav::openChat,
                     onOpenNodeSeek = { nav.push(Route.AboutNodeSeek) },
@@ -359,7 +361,7 @@ private fun Navigator.open(target: NotificationTarget) = when (target) {
 }
 
 /** 快捷功能里的一项打开哪一页 */
-private fun Navigator.open(tool: QuickTool) = when (tool) {
+internal fun Navigator.open(tool: QuickTool) = when (tool) {
     QuickTool.Award -> push(Route.Award)
     QuickTool.Rulings -> push(Route.Rulings)
     QuickTool.Lottery -> push(Route.LotteryMaker)

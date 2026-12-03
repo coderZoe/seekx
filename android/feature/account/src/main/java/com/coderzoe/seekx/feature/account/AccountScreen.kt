@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,13 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -65,33 +66,31 @@ import com.coderzoe.seekx.ui.GROUP_CARD_MARGIN
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.LevelBar
 import com.coderzoe.seekx.ui.LevelTag
-import com.coderzoe.seekx.ui.R as UiR
+import com.coderzoe.seekx.ui.MoreMenu
+import com.coderzoe.seekx.ui.PlainIconButton
+import com.coderzoe.seekx.ui.PopupMenuItem
 import com.coderzoe.seekx.ui.RefreshBox
 import com.coderzoe.seekx.ui.Segmented
 import com.coderzoe.seekx.ui.SettingDivider
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
 import com.coderzoe.seekx.ui.Skeleton
 import com.coderzoe.seekx.ui.TextBone
-import com.coderzoe.seekx.ui.TileIcon
 import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
+import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
-import com.coderzoe.seekx.ui.amberAccent
-import com.coderzoe.seekx.ui.blueAccent
 import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.destructiveTile
 import com.coderzoe.seekx.ui.gained
-import com.coderzoe.seekx.ui.greenAccent
-import com.coderzoe.seekx.ui.greyAccent
 import com.coderzoe.seekx.ui.groupedBackground
-import com.coderzoe.seekx.ui.indigoAccent
 import com.coderzoe.seekx.ui.nameOrUid
 import com.coderzoe.seekx.ui.pageWidth
-import com.coderzoe.seekx.ui.purpleAccent
-import com.coderzoe.seekx.ui.redAccent
-import com.coderzoe.seekx.ui.slateAccent
-import com.coderzoe.seekx.ui.tealAccent
 import java.util.Locale
+
+/** 顶栏（搜索设置、更多）比别的根页的顶栏矮一点，头像离状态栏不至于太远 */
+private val ME_BAR_HEIGHT = 44.dp
 
 /** 顶上那块（我的信息，没登录时是去登录）：头像多大、和右边的字隔多远、四周留多少 */
 private val AVATAR_SIZE = 56.dp
@@ -109,7 +108,7 @@ private val BANNER_SPINNER = 14.dp
 /** 外观的三个选项，按这个顺序排 */
 private val APPEARANCES = listOf(Appearance.System, Appearance.Light, Appearance.Dark)
 
-/** "我"页上的入口，点了打开的页 */
+/** "我"页上的入口和设置搜索能打开的页；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有 */
 sealed interface AccountEntry {
     /** 登录页：uid 是要重新登录的账号，添加账号时为 null；note 是打开时要告诉用户的话 */
     data class Login(val uid: Long? = null, val note: String? = null) : AccountEntry
@@ -120,13 +119,29 @@ sealed interface AccountEntry {
     data object Collections : AccountEntry
     data object History : AccountEntry
     data object Blocks : AccountEntry
-    data object CheckIn : AccountEntry
+    data class CheckIn(val focus: String? = null) : AccountEntry
     data object QuickTools : AccountEntry
-    data object GeneralSettings : AccountEntry
-    data object Network : AccountEntry
-    data object Notifications : AccountEntry
+
+    /** 快捷功能里的一项 */
+    data class Tool(val tool: QuickTool) : AccountEntry
+    data class GeneralSettings(val focus: String? = null) : AccountEntry
+    data class Network(val focus: String? = null) : AccountEntry
+    data object CloudflareAddress : AccountEntry
+    data object ProxyServer : AccountEntry
+    data class Notifications(val focus: String? = null) : AccountEntry
     data object Security : AccountEntry
-    data object About : AccountEntry
+    data object ChangePassword : AccountEntry
+    data object TwoFactor : AccountEntry
+    data object Email : AccountEntry
+    data object Telegram : AccountEntry
+    data object SignInHistory : AccountEntry
+    data class About(val focus: String? = null) : AccountEntry
+    data object AboutNodeSeek : AccountEntry
+    data object Privacy : AccountEntry
+    data object Licenses : AccountEntry
+    data object EditProfile : AccountEntry
+    data object CoinRecords : AccountEntry
+    data object StardustRecords : AccountEntry
 }
 
 /** "我"页：我的信息和今天的四项，下面收藏、浏览历史、屏蔽，快捷功能、通用设置、账号与安全，外观、清空缓存、关于，退出登录；登录已失效时照登录着的样子，最上面多一条提示重新登录；没登录时是登录按钮和本机能用的几项 */
@@ -144,60 +159,121 @@ fun AccountScreen(forum: Forum, onOpen: (AccountEntry) -> Unit, toasts: ToastSta
     val vm: AccountViewModel = viewModel { AccountViewModel(forum.members, forum.attendance, forum.homeSections, forum.settings, forum.login, forum.cache, toasts) }
     val account = session.account
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
+    var confirmingLogout by rememberSaveable { mutableStateOf(false) }
     var switching by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var focus by remember { mutableStateOf<SettingFocusRequest?>(null) }
+    val scroll = rememberScrollState()
+    val tools = availableTools(forum)
+    val searchable = SETTINGS.filter { (account != null || !it.needsLogin) && (it.tool == null || it.tool in tools) }
+    val canSwitch = account != null || accounts.isNotEmpty()
     val openLogin = { uid: Long?, note: String? -> onOpen(AccountEntry.Login(uid, note)) }
+
+    fun pick(item: SettingItem) = when (val place = item.place) {
+        is SettingPlace.There -> onOpen(place.entry)
+        is SettingPlace.Here -> {
+            searching = false
+            query = ""
+            focus = SettingFocusRequest(place.row, (focus?.round ?: 0) + 1)
+        }
+    }
 
     LaunchedEffect(account?.uid, session.user != null) { account?.let { vm.load(it.uid) } }
     LaunchedEffect(Unit) { vm.measureCache() }
 
     val historyRow: @Composable () -> Unit = {
-        ValueRow("浏览历史", "${visits.size}", icon = { TileIcon(painterResource(R.drawable.ic_row_history), MaterialTheme.colorScheme.purpleAccent) }) { onOpen(AccountEntry.History) }
+        ValueRow("浏览历史", "${visits.size}", icon = { SettingGroup.History.Tile() }) { onOpen(AccountEntry.History) }
     }
     val blocksRow: @Composable () -> Unit = {
-        ValueRow("屏蔽", null, icon = { TileIcon(painterResource(UiR.drawable.ic_block), MaterialTheme.colorScheme.redAccent) }) { onOpen(AccountEntry.Blocks) }
+        ValueRow("屏蔽", null, icon = { SettingGroup.Blocks.Tile() }) { onOpen(AccountEntry.Blocks) }
     }
     val settings: @Composable () -> Unit = {
-        ToolsCard(loggedIn = account != null, quickTools = availableTools(forum).isNotEmpty(), onOpen)
+        ToolsCard(loggedIn = account != null, quickTools = tools.isNotEmpty(), onOpen)
         Spacer(Modifier.height(GROUP_CARD_GAP))
         AppCard(
             appearance,
             vm::setAppearance,
             network = connected.short,
-            onNetwork = { onOpen(AccountEntry.Network) },
+            onNetwork = { onOpen(AccountEntry.Network()) },
             vm.cacheBytes,
             onClearCache = { confirmingClear = true },
-            onAbout = { onOpen(AccountEntry.About) },
+            onAbout = { onOpen(AccountEntry.About()) },
         )
     }
 
-    Scaffold(bottomBar = bottomBar, snackbarHost = { ToastHost(toasts) }, containerColor = MaterialTheme.colorScheme.groupedBackground) { padding ->
-        RefreshBox(
-            refreshing = vm.refreshing,
-            onRefresh = { account?.let { vm.refresh(it.uid) } },
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.pageWidth().padding(bottom = GROUP_CARD_GAP)) {
-                    if (account != null) {
-                        if (session is SessionState.Expired) ExpiredBanner(vm.relogging) { vm.relogin(account.uid) { note -> openLogin(account.uid, note) } }
-                        LoggedIn(
-                            user = account,
-                            balance = balance,
-                            collections = collections,
-                            today = Today(today, vm.todayLoading.running, reachable = session.user != null) { onOpen(AccountEntry.CheckIn) },
-                            settings = settings,
-                            onOpen = onOpen,
-                            historyRow = historyRow,
-                            blocksRow = blocksRow,
-                            onSwitch = { switching = true },
-                            onLogout = vm::logout,
-                        )
-                    } else {
-                        LoggedOut(historyRow, blocksRow, settings, onSwitch = if (accounts.isEmpty()) null else ({ switching = true })) { openLogin(null, null) }
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopBar(
+                    title = {},
+                    actions = {
+                        PlainIconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, contentDescription = "搜索设置") }
+                        if (canSwitch) {
+                            MoreMenu { close ->
+                                PopupMenuItem("切换账号", onClick = { close(); switching = true })
+                                if (account != null) PopupMenuItem("退出登录", onClick = { close(); confirmingLogout = true }, destructive = true)
+                            }
+                        }
+                    },
+                    lined = scroll.canScrollBackward,
+                    color = MaterialTheme.colorScheme.groupedBackground,
+                    height = ME_BAR_HEIGHT,
+                )
+            },
+            bottomBar = bottomBar,
+            snackbarHost = { if (!searching) ToastHost(toasts) },
+            containerColor = MaterialTheme.colorScheme.groupedBackground,
+        ) { padding ->
+            RefreshBox(
+                refreshing = vm.refreshing,
+                onRefresh = { account?.let { vm.refresh(it.uid) } },
+                modifier = Modifier.padding(padding).fillMaxSize(),
+            ) {
+                SettingFocus(focus) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.pageWidth().padding(bottom = GROUP_CARD_GAP)) {
+                            if (account != null) {
+                                if (session is SessionState.Expired) ExpiredBanner(vm.relogging) { vm.relogin(account.uid) { note -> openLogin(account.uid, note) } }
+                                LoggedIn(
+                                    user = account,
+                                    balance = balance,
+                                    collections = collections,
+                                    today = Today(today, vm.todayLoading.running, reachable = session.user != null) { onOpen(AccountEntry.CheckIn()) },
+                                    settings = settings,
+                                    onOpen = onOpen,
+                                    historyRow = historyRow,
+                                    blocksRow = blocksRow,
+                                    onSwitch = { switching = true },
+                                    onLogout = { confirmingLogout = true },
+                                )
+                            } else {
+                                LoggedOut(historyRow, blocksRow, settings, onSwitch = if (accounts.isEmpty()) null else ({ switching = true })) { openLogin(null, null) }
+                            }
+                        }
                     }
                 }
             }
         }
+        SettingsSearch(
+            visible = searching,
+            query = query,
+            onQueryChange = { query = it },
+            items = searchable,
+            onPick = ::pick,
+            onClose = {
+                searching = false
+                query = ""
+            },
+        )
+    }
+
+    if (confirmingLogout) {
+        ActionSheet(
+            title = "退出登录？",
+            onDismiss = { confirmingLogout = false },
+            actions = listOf(DialogAction("退出登录", destructive = true, onClick = vm::logout)),
+        )
     }
 
     if (switching) {
@@ -238,12 +314,10 @@ private fun LoggedIn(
     onSwitch: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    var confirmingLogout by rememberSaveable { mutableStateOf(false) }
-
     Header(user, balance?.coin) { onOpen(AccountEntry.Profile(user.uid, user.name)) }
     TodayRow(today)
     GroupCard {
-        ValueRow("收藏", collections?.toString(), icon = { TileIcon(painterResource(R.drawable.ic_row_star), MaterialTheme.colorScheme.amberAccent) }) { onOpen(AccountEntry.Collections) }
+        ValueRow("收藏", collections?.toString(), icon = { SettingGroup.Collections.Tile() }) { onOpen(AccountEntry.Collections) }
         SettingDivider(indented = true)
         historyRow()
         SettingDivider(indented = true)
@@ -255,15 +329,7 @@ private fun LoggedIn(
     GroupCard {
         ActionRow("切换账号", MaterialTheme.colorScheme.primary, onClick = onSwitch)
         SettingDivider()
-        ActionRow("退出登录", MaterialTheme.colorScheme.destructive) { confirmingLogout = true }
-    }
-
-    if (confirmingLogout) {
-        ActionSheet(
-            title = "退出登录？",
-            onDismiss = { confirmingLogout = false },
-            actions = listOf(DialogAction("退出登录", destructive = true, onClick = onLogout)),
-        )
+        ActionRow("退出登录", MaterialTheme.colorScheme.destructive, onClick = onLogout)
     }
 }
 
@@ -449,15 +515,15 @@ private fun ToolsCard(loggedIn: Boolean, quickTools: Boolean, onOpen: (AccountEn
     val scheme = MaterialTheme.colorScheme
     GroupCard {
         if (quickTools) {
-            ValueRow("快捷功能", null, icon = { TileIcon(painterResource(R.drawable.ic_row_widgets), scheme.blueAccent) }) { onOpen(AccountEntry.QuickTools) }
+            ValueRow("快捷功能", null, icon = { SettingGroup.Tools.Tile() }) { onOpen(AccountEntry.QuickTools) }
             SettingDivider(indented = true)
         }
-        ValueRow("通用设置", null, icon = { TileIcon(painterResource(R.drawable.ic_row_tune), scheme.indigoAccent) }) { onOpen(AccountEntry.GeneralSettings) }
+        ValueRow("通用设置", null, icon = { SettingGroup.General.Tile() }) { onOpen(AccountEntry.GeneralSettings()) }
         if (loggedIn) {
             SettingDivider(indented = true)
-            ValueRow("消息通知", null, icon = { TileIcon(painterResource(R.drawable.ic_row_notifications), scheme.redAccent) }) { onOpen(AccountEntry.Notifications) }
+            ValueRow("消息通知", null, icon = { SettingGroup.Notifications.Tile() }) { onOpen(AccountEntry.Notifications()) }
             SettingDivider(indented = true)
-            ValueRow("账号与安全", null, icon = { TileIcon(painterResource(R.drawable.ic_row_shield), scheme.tealAccent) }) { onOpen(AccountEntry.Security) }
+            ValueRow("账号与安全", null, icon = { SettingGroup.Security.Tile() }) { onOpen(AccountEntry.Security) }
         }
     }
 }
@@ -474,15 +540,15 @@ private fun AppCard(
     onAbout: () -> Unit,
 ) {
     GroupCard {
-        SettingRow("外观", icon = { TileIcon(painterResource(R.drawable.ic_row_contrast), MaterialTheme.colorScheme.indigoAccent) }) {
+        SettingRow("外观", icon = { SettingGroup.Appearance.Tile() }) {
             Segmented(APPEARANCES, appearance, label = ::appearanceLabel, onSelect = onAppearance)
         }
         SettingDivider(indented = true)
-        ValueRow("网络配置", network, icon = { TileIcon(painterResource(R.drawable.ic_row_language), MaterialTheme.colorScheme.greenAccent) }, onClick = onNetwork)
+        ValueRow("网络配置", network, icon = { SettingGroup.Network.Tile() }, onClick = onNetwork)
         SettingDivider(indented = true)
-        ValueRow("清空缓存", cacheBytes?.let(::sizeText), icon = { TileIcon(painterResource(R.drawable.ic_row_clean), MaterialTheme.colorScheme.greyAccent) }, onClick = onClearCache)
+        ValueRow("清空缓存", cacheBytes?.let(::sizeText), icon = { SettingGroup.Cache.Tile() }, onClick = onClearCache)
         SettingDivider(indented = true)
-        ValueRow("关于", null, icon = { TileIcon(painterResource(R.drawable.ic_row_info), MaterialTheme.colorScheme.slateAccent) }, onClick = onAbout)
+        ValueRow("关于", null, icon = { SettingGroup.About.Tile() }, onClick = onAbout)
     }
 }
 

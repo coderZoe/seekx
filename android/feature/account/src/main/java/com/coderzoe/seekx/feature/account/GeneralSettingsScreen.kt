@@ -41,6 +41,8 @@ import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.groupedBackground
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -65,7 +67,7 @@ private val TOP_GAP = 2.dp
 
 /** 通用设置：app 怎么显示、处理论坛内容的开关，按首页显示的版块（登录后才有）、显示（最后是底部栏首页右边那一格放推荐阅读还是邮箱）、过滤（屏蔽的人的回复不显示还是折叠，登录后才有）、编辑分组；首页版块存在站点上，别的只存在这台手机上 */
 @Composable
-fun GeneralSettingsScreen(forum: Forum, onBack: () -> Unit) {
+fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
     val settings = forum.settings
     val session by forum.login.session.collectAsStateWithLifecycle()
     val hideHighLevelPosts by settings.hideHighLevelPosts.collectAsStateWithLifecycle()
@@ -95,39 +97,41 @@ fun GeneralSettingsScreen(forum: Forum, onBack: () -> Unit) {
         snackbarHost = { ToastHost(vm.toasts) },
         containerColor = MaterialTheme.colorScheme.groupedBackground,
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(TOP_GAP))
-            if (uid != null) {
-                GroupTitle("首页显示的版块")
-                HomeSectionsCard(chosen, vm::toggle, vm::retry)
-            }
-            GroupTitle("显示")
-            GroupCard() {
-                SwitchRow("标出看过的帖子", markVisited, settings::setMarkVisited, subtitle = "帖子列表里看过的标题换一种颜色")
-                SettingDivider()
-                SwitchRow("楼层作者的等级", showLevels, settings::setShowLevels)
-                SettingDivider()
-                SwitchRow("楼层签名", showSignatures, settings::setShowSignatures)
-                SettingDivider()
-                SettingRow("底部栏") {
-                    Segmented(SECOND_TAB_CHOICES, secondTab, label = ::secondTabLabel, onSelect = settings::setSecondTab)
-                }
-            }
-            GroupTitle("过滤")
-            GroupCard() {
-                SwitchRow("隐藏高权限帖", hideHighLevelPosts, settings::setHideHighLevelPosts, subtitle = "阅读等级比我高的帖子不在列表里显示")
-                SettingDivider()
-                SwitchRow("不显示置顶帖", hidePinnedPosts, settings::setHidePinnedPosts, subtitle = "连同首页轮播的置顶一起不显示")
+        SettingFocus(focus?.let(::SettingFocusRequest)) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(TOP_GAP))
                 if (uid != null) {
+                    GroupTitle("首页显示的版块")
+                    HomeSectionsCard(chosen, vm::toggle, vm::retry)
+                }
+                GroupTitle("显示")
+                GroupCard() {
+                    SwitchRow("标出看过的帖子", markVisited, settings::setMarkVisited, subtitle = "帖子列表里看过的标题换一种颜色")
                     SettingDivider()
-                    SettingRow("屏蔽的人的回复") {
-                        Segmented(BLOCKED_REPLY_CHOICES, blockedReplies, label = ::blockedRepliesLabel, onSelect = settings::setBlockedReplies)
+                    SwitchRow("楼层作者的等级", showLevels, settings::setShowLevels)
+                    SettingDivider()
+                    SwitchRow("楼层签名", showSignatures, settings::setShowSignatures)
+                    SettingDivider()
+                    SettingRow("底部栏") {
+                        Segmented(SECOND_TAB_CHOICES, secondTab, label = ::secondTabLabel, onSelect = settings::setSecondTab)
                     }
                 }
-            }
-            GroupTitle("编辑")
-            GroupCard(Modifier.padding(bottom = 16.dp)) {
-                SwitchRow("草稿", offerDrafts, settings::setOfferDrafts)
+                GroupTitle("过滤")
+                GroupCard() {
+                    SwitchRow("隐藏高权限帖", hideHighLevelPosts, settings::setHideHighLevelPosts, subtitle = "阅读等级比我高的帖子不在列表里显示")
+                    SettingDivider()
+                    SwitchRow("不显示置顶帖", hidePinnedPosts, settings::setHidePinnedPosts, subtitle = "连同首页轮播的置顶一起不显示")
+                    if (uid != null) {
+                        SettingDivider()
+                        SettingRow("屏蔽的人的回复") {
+                            Segmented(BLOCKED_REPLY_CHOICES, blockedReplies, label = ::blockedRepliesLabel, onSelect = settings::setBlockedReplies)
+                        }
+                    }
+                }
+                GroupTitle("编辑")
+                GroupCard(Modifier.padding(bottom = 16.dp)) {
+                    SwitchRow("草稿", offerDrafts, settings::setOfferDrafts)
+                }
             }
         }
     }

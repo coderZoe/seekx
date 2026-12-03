@@ -29,13 +29,15 @@ import com.coderzoe.seekx.ui.SwitchRow
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.groupedBackground
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 
 /**
  * 消息通知的设置：通知整个被关掉时最上面一条提示；每种消息一个开关，关掉的那种不发；
  * 铃声、横幅和锁屏这些怎么提醒，点一行去系统里 SeekX 的通知设置；Telegram 提醒
  */
 @Composable
-fun NotificationSettingsScreen(forum: Forum, onBack: () -> Unit, onOpenTelegram: () -> Unit) {
+fun NotificationSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenTelegram: () -> Unit) {
     val context = LocalContext.current
     val allowed = rememberNotificationsAllowed()
     val enable = rememberEnableNotifications(forum.settings)
@@ -56,25 +58,27 @@ fun NotificationSettingsScreen(forum: Forum, onBack: () -> Unit, onOpenTelegram:
         },
         containerColor = MaterialTheme.colorScheme.groupedBackground,
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (allowed) {
-                Spacer(Modifier.height(TOP_GAP))
-            } else {
-                NotificationTip("通知已关闭，收不到提醒", enable, Modifier.padding(top = 8.dp, bottom = TOP_GAP))
-            }
-            GroupCard {
-                InboxKind.entries.forEachIndexed { index, kind ->
-                    if (index > 0) SettingDivider()
-                    SwitchRow(kind.label, kind !in muted, { forum.settings.setNotified(kind, it) })
+        SettingFocus(focus?.let(::SettingFocusRequest)) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (allowed) {
+                    Spacer(Modifier.height(TOP_GAP))
+                } else {
+                    NotificationTip("通知已关闭，收不到提醒", enable, Modifier.padding(top = 8.dp, bottom = TOP_GAP))
                 }
-            }
-            Spacer(Modifier.height(GROUP_CARD_GAP))
-            GroupCard {
-                ValueRow("铃声、横幅和锁屏", null) { context.openNotificationSettings() }
-            }
-            Spacer(Modifier.height(GROUP_CARD_GAP))
-            GroupCard(Modifier.padding(bottom = 16.dp)) {
-                ValueRow("Telegram 提醒", telegram.label, onClick = onOpenTelegram)
+                GroupCard {
+                    InboxKind.entries.forEachIndexed { index, kind ->
+                        if (index > 0) SettingDivider()
+                        SwitchRow(kind.label, kind !in muted, { forum.settings.setNotified(kind, it) })
+                    }
+                }
+                Spacer(Modifier.height(GROUP_CARD_GAP))
+                GroupCard {
+                    ValueRow("铃声、横幅和锁屏", null) { context.openNotificationSettings() }
+                }
+                Spacer(Modifier.height(GROUP_CARD_GAP))
+                GroupCard(Modifier.padding(bottom = 16.dp)) {
+                    ValueRow("Telegram 提醒", telegram.label, onClick = onOpenTelegram)
+                }
             }
         }
     }

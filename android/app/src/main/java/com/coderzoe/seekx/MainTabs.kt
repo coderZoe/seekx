@@ -114,20 +114,34 @@ internal fun MainTabs(forum: Forum, nav: Navigator) {
     }
 }
 
-/** "我"页的入口打开哪一页 */
+/** "我"页的入口和设置搜索打开哪一页 */
 private fun Navigator.open(entry: AccountEntry) = when (entry) {
     is AccountEntry.Login -> openLogin(entry.uid, entry.note)
     is AccountEntry.Profile -> openProfile(entry.uid, entry.name)
     AccountEntry.Collections -> push(Route.Collections)
     AccountEntry.History -> push(Route.History)
     AccountEntry.Blocks -> push(Route.Blocks)
-    AccountEntry.CheckIn -> push(Route.CheckIn)
+    is AccountEntry.CheckIn -> push(Route.CheckIn(entry.focus))
     AccountEntry.QuickTools -> push(Route.QuickTools)
-    AccountEntry.GeneralSettings -> push(Route.GeneralSettings)
-    AccountEntry.Notifications -> push(Route.NotificationSettings)
-    AccountEntry.Network -> push(Route.Network)
+    is AccountEntry.Tool -> open(entry.tool)
+    is AccountEntry.GeneralSettings -> push(Route.GeneralSettings(entry.focus))
+    is AccountEntry.Network -> push(Route.Network(entry.focus))
+    AccountEntry.CloudflareAddress -> push(Route.CloudflareAddress)
+    AccountEntry.ProxyServer -> push(Route.ProxyServer)
+    is AccountEntry.Notifications -> push(Route.NotificationSettings(entry.focus))
     AccountEntry.Security -> push(Route.AccountSecurity)
-    AccountEntry.About -> push(Route.About)
+    AccountEntry.ChangePassword -> push(Route.ChangePassword)
+    AccountEntry.TwoFactor -> push(Route.TwoFactor)
+    AccountEntry.Email -> push(Route.Email)
+    AccountEntry.Telegram -> push(Route.Telegram)
+    AccountEntry.SignInHistory -> push(Route.SignInHistory)
+    is AccountEntry.About -> push(Route.About(entry.focus))
+    AccountEntry.AboutNodeSeek -> push(Route.AboutNodeSeek)
+    AccountEntry.Privacy -> push(Route.Privacy)
+    AccountEntry.Licenses -> push(Route.Licenses)
+    AccountEntry.EditProfile -> push(Route.EditProfile)
+    AccountEntry.CoinRecords -> push(Route.CoinRecords)
+    AccountEntry.StardustRecords -> push(Route.StardustRecords)
 }
 
 /** 底部几个标签共用的提示，"再按一次退出"也在这里 */

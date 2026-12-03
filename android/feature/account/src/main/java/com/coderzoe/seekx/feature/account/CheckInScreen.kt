@@ -73,6 +73,8 @@ import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.pagedItems
 import com.coderzoe.seekx.ui.rememberNumberWidth
 import com.coderzoe.seekx.ui.softButton
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import kotlinx.coroutines.CoroutineScope
 
 private val BOARD_AVATAR = 34.dp
@@ -99,7 +101,7 @@ private const val MANUAL = "手动"
 
 /** 签到页，照网页的排行榜页：上面签到，中间自动签到，下面今日签到鸡腿排行榜 */
 @Composable
-fun CheckInScreen(forum: Forum, onBack: () -> Unit, onOpenProfile: (uid: Long, name: String?) -> Unit) {
+fun CheckInScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenProfile: (uid: Long, name: String?) -> Unit) {
     val vm: CheckInViewModel = viewModel { CheckInViewModel(forum.attendance) }
     val board by forum.attendance.board.collectAsStateWithLifecycle()
     val auto by forum.attendance.autoCheckIn.collectAsStateWithLifecycle()
@@ -119,18 +121,20 @@ fun CheckInScreen(forum: Forum, onBack: () -> Unit, onOpenProfile: (uid: Long, n
         snackbarHost = { ToastHost(vm.toasts) },
         containerColor = MaterialTheme.colorScheme.groupedBackground,
     ) { padding ->
-        val width = Modifier.pageWidth()
-        RefreshBox(refreshing = vm.list.refreshing, onRefresh = vm.list::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                state = state,
-                contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                item(key = "status") { Status(board, vm.checkIn.busy, vm.checkIn::start, width) }
-                auto?.let { item(key = "auto") { WayCard(it, vm::setWay, Modifier.padding(top = 14.dp)) } }
-                item(key = "title") { GroupTitle(NodeSeek.CHECK_IN_BOARD_TITLE) }
-                ranks(vm.list, width, placeWidth, onOpenProfile)
+        SettingFocus(focus?.let(::SettingFocusRequest)) {
+            val width = Modifier.pageWidth()
+            RefreshBox(refreshing = vm.list.refreshing, onRefresh = vm.list::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = state,
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    item(key = "status") { Status(board, vm.checkIn.busy, vm.checkIn::start, width) }
+                    auto?.let { item(key = "auto") { WayCard(it, vm::setWay, Modifier.padding(top = 14.dp)) } }
+                    item(key = "title") { GroupTitle(NodeSeek.CHECK_IN_BOARD_TITLE) }
+                    ranks(vm.list, width, placeWidth, onOpenProfile)
+                }
             }
         }
     }
