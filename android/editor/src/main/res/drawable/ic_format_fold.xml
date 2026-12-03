@@ -1,0 +1,18 @@
+<!-- 插入折叠块、标签页：一个立方体，和网页上这个按钮一样，照工具栏 IconPark 图标的线条画 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M41,14L24,4L7,14V34L24,44L41,34V14Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M7,14L24,24L41,14M24,24V44"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

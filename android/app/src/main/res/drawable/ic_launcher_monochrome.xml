@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主题图标用的单色层：和前景一样的形状，系统只看不透明度；转动的弧淡一半，和彩色图标里浅灰的弧一样分出主次 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="54" android:translateY="54">
+        <group android:scaleX="0.408" android:scaleY="0.408">
+            <group android:translateY="16.15">
+                <path
+                    android:pathData="M36.24,-80A38.5,38.5 0,0 1,36.24 -54M-36.24,-80A38.5,38.5 0,0 0,-36.24 -54M45.89,-80A47.7,47.7 0,0 1,45.89 -54M-45.89,-80A47.7,47.7 0,0 0,-45.89 -54"
+                    android:strokeColor="#80000000"
+                    android:strokeWidth="4.6"
+                    android:strokeLineCap="round" />
+                <path
+                    android:pathData="M0,-50V-67"
+                    android:strokeColor="#FF000000"
+                    android:strokeWidth="5"
+                    android:strokeLineCap="round" />
+                <path
+                    android:fillColor="#FF000000"
+                    android:pathData="M0,-67A14.31,4.25 -19.38,0 1,27 -76.5A14.31,4.25 -19.38,0 1,0 -67ZM0,-67A14.31,4.25 19.38,0 1,27 -57.5A14.31,4.25 19.38,0 1,0 -67ZM0,-67A14.31,4.25 19.38,0 1,-27 -76.5A14.31,4.25 19.38,0 1,0 -67ZM0,-67A14.31,4.25 -19.38,0 1,-27 -57.5A14.31,4.25 -19.38,0 1,0 -67ZM-5.2,-67A5.2,5.2 0,1 1,5.2 -67A5.2,5.2 0,1 1,-5.2 -67Z" />
+                <path
+                    android:fillColor="#FF000000"
+                    android:fillType="evenOdd"
+                    android:pathData="M-50,0A50,50 0,1 0,50 0A50,50 0,1 0,-50 0ZM-27.1,-16.1A7.3,7.3 0,0 1,-12.5 -16.1V-3.7A7.3,7.3 0,0 1,-27.1 -3.7ZM12.5,-16.1A7.3,7.3 0,0 1,27.1 -16.1V-3.7A7.3,7.3 0,0 1,12.5 -3.7Z" />
+            </group>
+        </group>
+    </group>
+</vector>

@@ -1,0 +1,13 @@
+<!-- 圆形气泡，左下角一个小尾巴，里面两个点是镂空的。画布收到图形的边界，图形最长的一边占 84% -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="23"
+    android:viewportHeight="23">
+    <group android:translateX="-0.5" android:translateY="-0.15">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M7.6,18.8A9,9 0,1 0,4.3 15.6L3.3,20.3Q3.1,21.3 4.1,21L7.6,18.8ZM8.8,11.1m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0ZM15.2,11.1m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0Z" />
+    </group>
+</vector>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 安卓 12 以下打开时的窗口底：页面底色，正中间是静止的标志，和安卓 12 起启动屏里的标志一样大、一样位置 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item android:drawable="@drawable/splash_mark" android:gravity="center" />
+</layer-list>

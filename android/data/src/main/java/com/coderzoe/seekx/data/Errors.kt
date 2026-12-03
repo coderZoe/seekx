@@ -1,0 +1,76 @@
+package com.coderzoe.seekx.data
+
+import com.coderzoe.seekx.core.SiteRefusal
+import com.coderzoe.seekx.core.UnreadableReply
+import kotlinx.coroutines.CancellationException
+import java.io.IOException
+
+/** 这个操作要先登录 */
+internal class LoginRequiredException(message: String) : Exception(message)
+
+/** 一件事没做成：what 是这件事，cause 是没做成的原因 */
+internal class Failure(val what: String, cause: Throwable) : Exception(cause)
+
+/** 做 block，没做成时包成 [Failure]，给用户看的说明前面带上这件事的名字 */
+internal suspend fun <T> failing(what: String, block: suspend () -> T): T = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    throw Failure(what, e)
+}
+
+/** 访问站点失败，message 可以直接给用户看 */
+internal open class SiteError(message: String) : IOException(message)
+
+/** 页面不存在，或者已经没有查看权限 */
+internal class PageGone(message: String) : SiteError(message)
+
+/** 请求太快，站点一再拒绝 */
+internal class SiteBusy : SiteError("站点繁忙，稍后再试")
+
+/** 照网页先在本机做的检查没过，message 是网页的原话 */
+internal class CheckFailed(message: String) : Exception(message)
+
+/** 图床或要上传的图片出了问题，message 可以直接给用户看 */
+internal class ImageError(message: String) : Exception(message)
+
+/** NodeImage 的登录失效了，要重新授权 */
+internal class ImageLoginRequired : Exception("NodeImage 登录已失效，请重新授权")
+
+/** 内容已经不存在或者没有查看权限，重试也没用 */
+val Throwable.isGone: Boolean get() = this is PageGone
+
+/** 网页的渲染进程意外退出时给用户看的说明，见 [SiteWebViewClient] */
+internal const val PAGE_GONE = "网页意外退出，请重试"
+
+/** 免代理直连时被站点要求整页验证：过验证的网页不走直连，连不上站点 */
+internal const val DIRECT_BLOCKS_CHALLENGE = "直连时过不了站点的整页验证，请开代理后再试"
+
+/** 免代理直连时绑 Telegram：放登录组件的站点网页不走直连，连不上站点 */
+internal const val DIRECT_BLOCKS_TELEGRAM = "直连时绑不了 Telegram，请开代理后再试"
+
+/** 网络出错时给用户看的说明 */
+internal const val NETWORK_TROUBLE = "网络连接异常"
+
+/** 换账号前发起、换完才轮到的写请求不再发出，给用户看的说明 */
+internal const val ACCOUNT_SWITCHED = "已经换了账号，没有发出"
+
+/** 站点的回复读不懂时给用户看的说明 */
+private const val UNREADABLE = "站点返回异常"
+
+/** 给用户看的错误说明，只说一句结果：带着的说明、网络出错、回复读不懂，或者哪件事没做成 */
+fun Throwable.userMessage(): String = when {
+    this is Failure -> cause?.takeIf { it.explainsItself }?.userMessage() ?: "${what}失败"
+    carriesMessage -> message.orEmpty()
+    this is IOException -> NETWORK_TROUBLE
+    this is UnreadableReply -> UNREADABLE
+    else -> "出错了"
+}
+
+/** 带着给用户看的说明 */
+private val Throwable.carriesMessage: Boolean
+    get() = this is SiteRefusal || this is CheckFailed || this is LoginRequiredException || this is SiteError || this is ImageError || this is ImageLoginRequired
+
+/** 自己就说得清怎么了，包在 [Failure] 里时说它自己的：带着说明，或者网络出错 */
+private val Throwable.explainsItself: Boolean get() = carriesMessage || this is IOException

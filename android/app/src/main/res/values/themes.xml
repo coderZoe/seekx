@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app 的主题：窗口底色就是页面底色，深色模式见 values-night -->
+    <style name="Theme.SeekX" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+
+    <!-- 打开时的主题：冷启动时系统先铺的那一屏，页面底色中间放静止的标志（安卓 12 起见 values-v31）；页面建好时换回 Theme.SeekX -->
+    <style name="Theme.SeekX.Starting">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+    </style>
+</resources>

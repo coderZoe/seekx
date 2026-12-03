@@ -1,0 +1,22 @@
+<!-- IconPark "dashboard-one"，网页侧边栏的分区图标，Apache-2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="49"
+    android:viewportHeight="48">
+    <path android:pathData="M24.778 7c-11.046 0-20 8.954-20 20 0 5.230 1.713 10.436 5 14h30c3.286-3.564 5-8.770 5-14 0-11.046-8.954-20-20-20Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M20.778 30.0A4 4 0 1 0 28.778 30.0A4 4 0 1 0 20.778 30.0Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M24.778 20v6m0-14v2m-15 14h2m2-10 1.414 1.414M37.778 28h2m-5-8.586L36.192 18"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

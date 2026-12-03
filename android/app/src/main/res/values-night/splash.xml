@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色下的启动屏：页面底色和 ui 的 Palette.LogoInkOnDark、LogoArcOnDark -->
+    <color name="splash_background">#111418</color>
+    <color name="splash_ink">#ECEDF4</color>
+    <color name="splash_arc">#696B70</color>
+</resources>

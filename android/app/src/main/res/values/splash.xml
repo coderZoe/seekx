@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 冷启动时系统先铺的那一屏：底色和页面底色一样（ui 的 BrandColors 里的 background），标志的颜色和 ui 的 Palette.LogoInk、LogoArc 一样 -->
+    <color name="splash_background">#F8F9FF</color>
+    <color name="splash_ink">#111418</color>
+    <color name="splash_arc">#BFBFBF</color>
+</resources>

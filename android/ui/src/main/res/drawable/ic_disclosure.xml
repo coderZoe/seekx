@@ -1,0 +1,11 @@
+<!-- 折叠块标题前的小三角，朝右；展开时转向下 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="6.4dp"
+    android:height="8dp"
+    android:autoMirrored="true"
+    android:viewportWidth="8"
+    android:viewportHeight="10">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M0,0.8v8.4a0.8,0.8 0,0 0,1.24 0.67l6.3,-4.2a0.8,0.8 0,0 0,0 -1.34L1.24,0.13A0.8,0.8 0,0 0,0 0.8Z" />
+</vector>

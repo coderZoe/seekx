@@ -1,0 +1,16 @@
+.DS_Store
+.gradle/
+.kotlin/
+build/
+captures/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.idea/
+*.iml
+.claude/
+CLAUDE.md
+design/
+shared/
+android/**/src/test/
