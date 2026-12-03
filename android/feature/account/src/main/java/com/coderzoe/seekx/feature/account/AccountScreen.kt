@@ -205,6 +205,7 @@ fun AccountScreen(forum: Forum, onOpen: (AccountEntry) -> Unit, toasts: ToastSta
             accounts = accounts,
             current = account?.uid,
             switchTo = forum.login::switchTo,
+            remove = forum.login::remove,
             onNeedsLogin = openLogin,
             onAdd = { openLogin(null, null) },
             onDismiss = { switching = false },

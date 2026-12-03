@@ -115,13 +115,7 @@ class Login internal constructor(
         val leaving = site.use(site.open(sessionStore.webData))
         if (webData.separate) sessionStore.notifyLoginChanged()
         scope.launch {
-            try {
-                site.post(NodeSeek.signOutRequest(), on = leaving)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Diagnostics.failed("让站点结束这次登录", e)
-            }
+            endLogin(leaving)
             leaving.close()
             withContext(Dispatchers.IO) { credentials.clear(uid) }
             if (webData.separate) {
@@ -131,6 +125,36 @@ class Login internal constructor(
                 sessionStore.notifyLoginChanged()
                 sessionStore.accounts.value.firstOrNull()?.let { autoSignIn(it.user.uid) }
             }
+        }
+    }
+
+    /**
+     * 从手机上移除记着的 uid 这个账号：是当前账号时就是 [logout]；别的账号和退出登录一样，不再记着它，连同它那套网页数据和记住的密码，
+     * 后台让站点结束它的登录。WebView 不能分开多套时别的账号没有自己的登录，不用结束
+     */
+    fun remove(uid: Long) {
+        if (sessionStore.session.value.account?.uid == uid) return logout()
+        val removed = sessionStore.remove(uid, selectNext = false) ?: return
+        val own = removed.webData?.takeIf { webData.separate }
+        scope.launch {
+            if (own != null) {
+                val leaving = site.open(own)
+                endLogin(leaving)
+                leaving.close()
+                webData.discard(own)
+            }
+            withContext(Dispatchers.IO) { credentials.clear(uid) }
+        }
+    }
+
+    /** 让站点结束 session 这一套网页数据上的登录，没成功只记日志：本机已经不记着这个账号了 */
+    private suspend fun endLogin(session: WebSession) {
+        try {
+            site.post(NodeSeek.signOutRequest(), on = session)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diagnostics.failed("让站点结束这次登录", e)
         }
     }
 
