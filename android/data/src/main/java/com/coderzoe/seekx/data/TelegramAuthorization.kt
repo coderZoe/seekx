@@ -15,7 +15,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val BRIDGE = "SeekXTelegram"
 
@@ -37,7 +42,10 @@ internal class TelegramAuthorization(private val context: Context, private val w
     /** 要给用户看的 Telegram 授权页，没在取授权时为 null */
     val page: StateFlow<WebView?> = shown
 
-    /** 用 botId 取一次授权，组件没拿到授权时抛出带网页原话的 [SiteRefusal]，直连时连不上站点抛出带原因的 SiteError */
+    /**
+     * 用 botId 取一次授权，组件没拿到授权时抛出带网页原话的 [SiteRefusal]，直连时连不上站点抛出带原因的 SiteError；
+     * 授权页 [TELEGRAM_PAGE_TIMEOUT_MS] 内没交给用户时抛出 [TELEGRAM_UNREACHABLE]，交出来以后等用户操作，不计时
+     */
     suspend fun run(botId: String): TelegramAuth = withContext(Dispatchers.Main) {
         webViews.ensureSiteReachable(DIRECT_BLOCKS_TELEGRAM)
         val result = CompletableDeferred<TelegramAuth>()
@@ -46,6 +54,8 @@ internal class TelegramAuthorization(private val context: Context, private val w
         try {
             pacer.acquire(SiteWork.current())
             host.loadUrl(NodeSeek.SETTING_PAGE.url)
+            withTimeoutOrNull(TELEGRAM_PAGE_TIMEOUT_MS) { merge<Any>(shown.filterNotNull(), flow { emit(result.await()) }).first() }
+                ?: throw SiteError(TELEGRAM_UNREACHABLE)
             result.await()
         } finally {
             closing = null

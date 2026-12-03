@@ -21,6 +21,7 @@ import com.google.android.play.core.install.model.UpdateAvailability
 import com.google.android.play.core.ktx.requestAppUpdateInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 新版本走到哪一步：没在更新、正在问 Play、下载中（progress 是 0 到 1，还不知道总大小时为 null）、下好了等安装、下载失败 */
 sealed interface UpdateState {
@@ -31,8 +32,17 @@ sealed interface UpdateState {
     data object Failed : UpdateState
 }
 
-/** 点"检查更新"的结果：已是最新；问不了 Play（没装 Play 商店、不是从 Play 装的）；其余由 Play 的确认框和 [AppUpdates.state] 接着显示 */
-enum class CheckResult { Latest, NoPlay, Handled }
+/** 点"检查更新"的结果：已是最新；问不了 Play（没装 Play 商店、不是从 Play 装的）；Play 在 [PLAY_ANSWER_TIMEOUT_MS] 内没回答（连不上 Google）；其余由 Play 的确认框和 [AppUpdates.state] 接着显示 */
+enum class CheckResult { Latest, NoPlay, NoAnswer, Handled }
+
+/** 问 Play 得到的：更新情况；问不了；没回答 */
+private sealed interface PlayAnswer {
+    class Answered(val info: AppUpdateInfo) : PlayAnswer
+
+    data object Unavailable : PlayAnswer
+
+    data object Silent : PlayAnswer
+}
 
 /**
  * 检查更新：Google Play 的应用内更新，后台下载。关于页点"检查更新"时问手机上的 Play 有没有新版本，
@@ -56,9 +66,16 @@ class AppUpdates(context: Context) {
     /** 问 Play 有没有新版本：有就弹 Play 的确认框；已经在下或已经下好就照实显示 */
     suspend fun check(launcher: ActivityResultLauncher<IntentSenderRequest>): CheckResult {
         state = UpdateState.Checking
-        val info = askPlay()
-        state = UpdateState.Idle
-        if (info == null) return CheckResult.NoPlay
+        val answer = try {
+            askPlay()
+        } finally {
+            state = UpdateState.Idle
+        }
+        val info = when (answer) {
+            is PlayAnswer.Answered -> answer.info
+            PlayAnswer.Unavailable -> return CheckResult.NoPlay
+            PlayAnswer.Silent -> return CheckResult.NoAnswer
+        }
         if (take(info)) return CheckResult.Handled
         if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE || !info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) return CheckResult.Latest
         manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build())
@@ -74,22 +91,22 @@ class AppUpdates(context: Context) {
         promptDismissed = true
     }
 
-    /** 回到前台：上次没装的又可以提示；看看 Play 那边是不是正在下或已经下好（比如下载时 app 被关掉过） */
+    /** 回到前台：上次没装的又可以提示；看看 Play 那边是不是正在下或已经下好（比如下载时 app 被关掉过），Play 问不了或没回答就算了 */
     internal suspend fun refresh() {
         promptDismissed = false
-        askPlay()?.let(::take)
+        (askPlay() as? PlayAnswer.Answered)?.let { take(it.info) }
     }
 
     /**
-     * 问 Play 这个 app 的更新情况，问不了时为 null：没装 Play 商店、Play 太旧、连不上 Play 的服务时，库抛的错误不止一种
+     * 问 Play 这个 app 的更新情况，最多等 [PLAY_ANSWER_TIMEOUT_MS]。没装 Play 商店、Play 太旧、连不上 Play 的服务时，库抛的错误不止一种
      * （连不上服务时抛的是库内部的错误，不是 InstallException），对 app 来说都是问不了
      */
-    private suspend fun askPlay(): AppUpdateInfo? = try {
-        manager.requestAppUpdateInfo()
+    private suspend fun askPlay(): PlayAnswer = try {
+        withTimeoutOrNull(PLAY_ANSWER_TIMEOUT_MS) { PlayAnswer.Answered(manager.requestAppUpdateInfo()) } ?: PlayAnswer.Silent
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        null
+        PlayAnswer.Unavailable
     }
 
     /** Play 那边正在下或已经下好时照它显示，返回是不是这两种 */

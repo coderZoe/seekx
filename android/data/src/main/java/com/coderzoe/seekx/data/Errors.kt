@@ -50,6 +50,9 @@ internal const val DIRECT_BLOCKS_CHALLENGE = "直连时过不了站点的整页�
 /** 免代理直连时绑 Telegram：放登录组件的站点网页不走直连，连不上站点 */
 internal const val DIRECT_BLOCKS_TELEGRAM = "直连时绑不了 Telegram，请开代理后再试"
 
+/** 绑 Telegram 时，登录组件在 [TELEGRAM_PAGE_TIMEOUT_MS] 内没把授权页交出来 */
+internal const val TELEGRAM_UNREACHABLE = "连不上 Telegram，请检查网络后再试"
+
 /** 网络出错时给用户看的说明 */
 internal const val NETWORK_TROUBLE = "网络连接异常"
 

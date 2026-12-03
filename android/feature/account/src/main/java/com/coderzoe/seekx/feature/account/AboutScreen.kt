@@ -100,6 +100,7 @@ fun AboutScreen(
                 when (updates.check(updateFlow)) {
                     CheckResult.Latest -> toasts.show(Toast.hint("已是最新版本"))
                     CheckResult.NoPlay -> context.openStorePage(toasts::show)
+                    CheckResult.NoAnswer -> toasts.show(Toast.failed("连不上 Google Play"))
                     CheckResult.Handled -> Unit
                 }
             }

@@ -114,6 +114,12 @@ internal const val RELAY_HEAD_MAX_BYTES = 8_192
 /** 被 Cloudflare 拦下时，过验证的隐藏网页最多等多久第一次加载完。验证页要跑 Cloudflare 的脚本，网络慢时更久，给得宽一些 */
 internal const val CHALLENGE_PAGE_LOAD_TIMEOUT_MS = 45_000L
 
+/**
+ * 绑 Telegram 时，后台打开站点设置页、加载 Telegram 的登录组件，到授权页交给用户最多等多久。和过验证的隐藏网页一样给 45 秒：
+ * 要开一个站点网页、再从 telegram.org 取脚本，网络慢时更久；连不上 telegram.org 时组件既不报错也不回应，不设上限会一直等。授权页出来以后由用户操作，不再计时
+ */
+internal const val TELEGRAM_PAGE_TIMEOUT_MS = 45_000L
+
 
 /**
  * 短信动态验证时隔多久问一次站点收到短信没有，照网页的 5 秒。用户发出短信后什么时候到站点不知道，站点收到时也不会告诉 app，
