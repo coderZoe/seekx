@@ -101,8 +101,8 @@ enum InlineContentParsers {
 
     // 尖括号里的链接
 
-    private static let uri = Pattern("^[a-zA-Z][a-zA-Z0-9.+-]{1,31}:[^<>\\x00-\\x20]*$")
-    private static let email = Pattern(
+    private static let uri = UTF16Regex("^[a-zA-Z][a-zA-Z0-9.+-]{1,31}:[^<>\\x00-\\x20]*$")
+    private static let email = UTF16Regex(
         "^([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)$"
     )
 

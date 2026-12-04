@@ -5,21 +5,20 @@ public typealias Chars = [UInt16]
 
 extension UInt16 {
     /// ASCII 字符的码元，写在 switch 的 case 里用
-    @inlinable
-    public static func ascii(_ c: Unicode.Scalar) -> UInt16 { UInt16(c.value) }
+    static func ascii(_ c: Unicode.Scalar) -> UInt16 { UInt16(c.value) }
 }
 
 extension String {
     /// 这段文字的 UTF-16 码元
-    public var chars: Chars { Array(utf16) }
+    var chars: Chars { Array(utf16) }
 
     /// 由 UTF-16 码元组成的文字
-    public init<C: Collection>(chars: C) where C.Element == UInt16 {
+    init<C: Collection>(chars: C) where C.Element == UInt16 {
         self.init(decoding: chars, as: UTF16.self)
     }
 
-    /// 和 Java 的 trim 一样：去掉两头码元不大于空格的字符
-    var javaTrimmed: String {
+    /// 去掉两头的空格和控制字符（码元不大于空格的），commonmark-java 就是这样去的
+    var trimmingSpacesAndControls: String {
         let units = chars
         var start = 0
         var end = units.count
@@ -168,8 +167,8 @@ enum Characters {
     }
 }
 
-/// Java 写法的正则：在码元上找，下标都是 UTF-16 的
-struct Pattern: @unchecked Sendable {
+/// 正则，位置按 UTF-16 码元数，和这里的 Chars 一样；底下是系统的 NSRegularExpression，写法和 commonmark-java 用的 Java 正则一样
+struct UTF16Regex: @unchecked Sendable {
     private let regex: NSRegularExpression
     private let whole: NSRegularExpression
 

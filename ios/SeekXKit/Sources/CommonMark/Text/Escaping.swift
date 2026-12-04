@@ -5,9 +5,9 @@ enum Escaping {
     static let escapable = "[!\"#$%&'()*+,./:;<=>?@\\[\\\\\\]^_`{|}~-]"
     static let entity = "&(?:#x[a-f0-9]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,31});"
 
-    private static let backslashOrAmp = Pattern("[\\\\&]")
-    private static let entityOrEscapedChar = Pattern("\\\\" + escapable + "|" + entity, caseInsensitive: true)
-    private static let whitespace = Pattern("[ \\t\\r\\n]+")
+    private static let backslashOrAmp = UTF16Regex("[\\\\&]")
+    private static let entityOrEscapedChar = UTF16Regex("\\\\" + escapable + "|" + entity, caseInsensitive: true)
+    private static let whitespace = UTF16Regex("[ \\t\\r\\n]+")
 
     /// 网页里要转义的四个字符
     static func escapeHtml(_ input: String) -> String {
@@ -52,7 +52,7 @@ enum Escaping {
 
     /// 链接标签比较时的写法：去掉两头空白，大小写统一，连着的空白合成一个空格
     static func normalizeLabelContent(_ input: String) -> String {
-        let caseFolded = input.javaTrimmed.lowercased().uppercased()
+        let caseFolded = input.trimmingSpacesAndControls.lowercased().uppercased()
         let ns = caseFolded as NSString
         let matches = whitespace.matches(in: caseFolded)
         guard !matches.isEmpty else { return caseFolded }

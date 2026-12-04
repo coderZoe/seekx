@@ -258,7 +258,7 @@ final class FencedCodeBlockParser: BlockParser {
 
     func closeBlock() {
         // 第一行是围栏后面的说明（语言）
-        code.info = Escaping.unescapeString((firstLine ?? "").javaTrimmed)
+        code.info = Escaping.unescapeString((firstLine ?? "").trimmingSpacesAndControls)
         code.literal = otherLines
     }
 
@@ -362,14 +362,14 @@ final class HtmlBlockParser: BlockParser {
     private static let closeTag = "</" + tagName + space + "*[>]"
 
     /// 七种网页块各自的开头和结尾，结尾为 nil 的到空行为止
-    private static let blockPatterns: [(opener: Pattern, closer: Pattern?)] = [
-        (Pattern("^<(?:script|pre|style|textarea)(?:" + space + "|>|$)", caseInsensitive: true),
-         Pattern("</(?:script|pre|style|textarea)>", caseInsensitive: true)),
-        (Pattern("^<!--"), Pattern("-->")),
-        (Pattern("^<[?]"), Pattern("\\?>")),
-        (Pattern("^<![A-Z]"), Pattern(">")),
-        (Pattern("^<!\\[CDATA\\["), Pattern("\\]\\]>")),
-        (Pattern("^</?(?:" +
+    private static let blockPatterns: [(opener: UTF16Regex, closer: UTF16Regex?)] = [
+        (UTF16Regex("^<(?:script|pre|style|textarea)(?:" + space + "|>|$)", caseInsensitive: true),
+         UTF16Regex("</(?:script|pre|style|textarea)>", caseInsensitive: true)),
+        (UTF16Regex("^<!--"), UTF16Regex("-->")),
+        (UTF16Regex("^<[?]"), UTF16Regex("\\?>")),
+        (UTF16Regex("^<![A-Z]"), UTF16Regex(">")),
+        (UTF16Regex("^<!\\[CDATA\\["), UTF16Regex("\\]\\]>")),
+        (UTF16Regex("^</?(?:" +
             "address|article|aside|" +
             "base|basefont|blockquote|body|" +
             "caption|center|col|colgroup|" +
@@ -386,15 +386,15 @@ final class HtmlBlockParser: BlockParser {
             "table|tbody|td|tfoot|th|thead|title|tr|track|" +
             "ul" +
             ")(?:" + space + "|[/]?[>]|$)", caseInsensitive: true), nil),
-        (Pattern("^(?:" + openTag + "|" + closeTag + ")" + space + "*$", caseInsensitive: true), nil),
+        (UTF16Regex("^(?:" + openTag + "|" + closeTag + ")" + space + "*$", caseInsensitive: true), nil),
     ]
 
     private let html = HtmlBlock()
-    private let closingPattern: Pattern?
+    private let closingPattern: UTF16Regex?
     private var finished = false
     private var lines: [String] = []
 
-    private init(closingPattern: Pattern?) {
+    private init(closingPattern: UTF16Regex?) {
         self.closingPattern = closingPattern
     }
 
