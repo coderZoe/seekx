@@ -14,3 +14,7 @@ CLAUDE.md
 design/
 shared/
 android/**/src/test/
+.build/
+.swiftpm/
+xcuserdata/
+ios/Tests/
