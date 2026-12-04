@@ -1,7 +1,6 @@
 package com.coderzoe.seekx.core
 
 import java.net.URI
-import java.net.URLDecoder
 import kotlin.random.Random
 import kotlinx.serialization.json.put
 
@@ -131,7 +130,7 @@ internal object SignIn {
         val uri = runCatching { URI("${NodeSeek.BASE_URL}/").resolve(url) }.getOrNull() ?: return null
         if (uri.host != NodeSeek.HOST || uri.path != EMAIL_SIGN_IN_PAGE) return null
         val email = uri.rawQuery?.split('&')?.firstOrNull { it.startsWith(EMAIL_PARAM) }?.removePrefix(EMAIL_PARAM)
-        return SignInReply.Email(email?.let { URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotEmpty() })
+        return SignInReply.Email(email?.let(::decodeForm)?.takeIf { it.isNotEmpty() })
     }
 
     fun smsChallenge(random: Random = Random.Default) = SmsChallenge((1..SMS_CODE_DIGITS).joinToString("") { random.nextInt(10).toString() })

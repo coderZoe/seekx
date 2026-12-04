@@ -1,6 +1,7 @@
 package com.coderzoe.seekx.core
 
 import java.net.IDN
+import java.net.URLDecoder
 import org.commonmark.node.AbstractVisitor
 import org.commonmark.node.Image
 import org.commonmark.node.Link
@@ -89,6 +90,13 @@ internal fun linkText(url: String): String = percentDecode(recodeHost(url) { if 
 
 /** 链接的地址：域名换成 xn--，不能直接写在地址里的字编成 %XX，已经编过的不再编 */
 internal fun linkHref(url: String): String = percentEncode(recodeHost(url) { host -> if (host.all { it.code < 0x80 }) host else IDN.toASCII(host) })
+
+/** 解开表单编码（+ 是空格，%XX 按 UTF-8 解开），和 URLDecoder 一样；% 后面不是两位十六进制数时为 null，不抛出 */
+internal fun decodeForm(text: String): String? = try {
+    URLDecoder.decode(text, Charsets.UTF_8.name())
+} catch (_: IllegalArgumentException) {
+    null
+}
 
 /** 和 encodeURIComponent 一样编码 */
 internal fun percentEncodeComponent(text: String): String = buildString {

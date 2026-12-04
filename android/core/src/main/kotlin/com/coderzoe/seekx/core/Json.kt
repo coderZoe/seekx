@@ -1,6 +1,7 @@
 package com.coderzoe.seekx.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -16,6 +17,12 @@ internal fun parseJsonObject(text: String): JsonObject? =
     runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
 
 internal fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** 键对应的数字、字符串或真假写成的文字（数字照原样写）；null、对象和数组为 null */
+internal fun JsonObject.text(key: String) = this[key]?.text()
+
+/** 数字、字符串或真假写成的文字；null、对象和数组为 null（JsonNull 也是 JsonPrimitive，它的 content 是 "null"，不能直接取） */
+internal fun JsonElement.text(): String? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
 internal fun JsonObject.int(key: String) = (this[key] as? JsonPrimitive)?.intOrNull
 internal fun JsonObject.long(key: String) = (this[key] as? JsonPrimitive)?.longOrNull
 internal fun JsonObject.bool(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull

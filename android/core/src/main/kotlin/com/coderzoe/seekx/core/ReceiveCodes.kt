@@ -1,6 +1,5 @@
 package com.coderzoe.seekx.core
 
-import java.net.URLDecoder
 import java.net.URLEncoder
 import kotlin.random.Random
 
@@ -78,23 +77,19 @@ internal object ReceiveCodes {
     /** 收款码里的数字：只有数字、放得进 Long */
     private fun number(text: String) = text.takeIf(DIGITS::matches)?.toLongOrNull()
 
-    /** 网页的 URLSearchParams：按 & 和 = 拆开，+ 当空格，同名的取第一个 */
-    private fun queryParams(query: String): Map<String, String>? = try {
-        query.split("&").filter { it.isNotEmpty() }.reversed().associate { pair ->
-            val key = pair.substringBefore("=")
-            val value = if ('=' in pair) pair.substringAfter("=") else ""
-            URLDecoder.decode(key, Charsets.UTF_8.name()) to URLDecoder.decode(value, Charsets.UTF_8.name())
+    /** 网页的 URLSearchParams：按 & 和 = 拆开，+ 当空格，同名的取第一个；写错时为 null */
+    private fun queryParams(query: String): Map<String, String>? {
+        val params = mutableMapOf<String, String>()
+        for (pair in query.split("&").filter { it.isNotEmpty() }) {
+            val key = decodeForm(pair.substringBefore("=")) ?: return null
+            val value = decodeForm(if ('=' in pair) pair.substringAfter("=") else "") ?: return null
+            params.putIfAbsent(key, value)
         }
-    } catch (e: IllegalArgumentException) {
-        null
+        return params
     }
 
     /** 网页的 decodeURIComponent：只解 %XX，+ 照原样；写错时为 null，网页这时也不显示这张卡片 */
-    private fun decodeComponent(text: String): String? = try {
-        URLDecoder.decode(text.replace("+", "%2B"), Charsets.UTF_8.name())
-    } catch (e: IllegalArgumentException) {
-        null
-    }
+    private fun decodeComponent(text: String): String? = decodeForm(text.replace("+", "%2B"))
 
     /** 网页的 encodeURIComponent：字母数字和 -_.!~*'() 不编码，空格编成 %20 */
     private fun encodeComponent(text: String): String = URLEncoder.encode(text, Charsets.UTF_8.name())

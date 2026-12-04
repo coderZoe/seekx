@@ -27,7 +27,7 @@ internal object TelegramLink {
 
     /** 机器人的编号，原样交给登录组件 */
     fun botId(text: String): String =
-        (Responses.accepted(text, BIND_FAILED)["botId"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: throw SiteRefusal(BIND_FAILED)
+        Responses.accepted(text, BIND_FAILED).text("botId")?.takeIf { it.isNotBlank() } ?: throw SiteRefusal(BIND_FAILED)
 
     /** 绑定的 Telegram 账号的名字：名和姓连起来，没有姓时只有名 */
     fun name(text: String): String {

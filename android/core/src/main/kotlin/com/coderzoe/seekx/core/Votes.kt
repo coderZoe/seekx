@@ -2,7 +2,6 @@ package com.coderzoe.seekx.core
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -83,7 +82,7 @@ internal object Votes {
                     text = item.str("text").orEmpty(),
                     chosen = item.bool("voted") ?: false,
                     count = item.int("count"),
-                    voters = (item["voters"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.toLongOrNull() },
+                    voters = (item["voters"] as? JsonArray).orEmpty().mapNotNull { it.text()?.toLongOrNull() },
                 )
             },
         )

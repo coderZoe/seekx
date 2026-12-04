@@ -3,7 +3,6 @@ package com.coderzoe.seekx.core
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 /** 图床接受的图片格式，按文件开头的几个字节识别 */
@@ -96,7 +95,7 @@ internal object NodeImage {
     fun parseList(status: Int, text: String): ImageHostReply<List<HostedImage>> = reply(status, text, refused = "获取图片列表失败") { json ->
         (json["images"] as? JsonArray)?.filterIsInstance<JsonObject>()?.mapNotNull { item ->
             HostedImage(
-                id = (item["image_id"] as? JsonPrimitive)?.content ?: return@mapNotNull null,
+                id = item.text("image_id") ?: return@mapNotNull null,
                 filename = item.str("filename").orEmpty(),
                 size = item.long("size"),
                 url = (item["links"] as? JsonObject)?.str("direct") ?: return@mapNotNull null,

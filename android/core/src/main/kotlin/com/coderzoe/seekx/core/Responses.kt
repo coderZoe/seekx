@@ -1,7 +1,6 @@
 package com.coderzoe.seekx.core
 
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** 站点拒绝了这次操作，message 是站点的原话，站点没给时是网页这时的说法 */
 open class SiteRefusal(message: String) : Exception(message)
@@ -27,7 +26,7 @@ internal object Responses {
     /** 读取接口的响应，站点拒绝时抛出 [SiteRefusal]，原因用站点的原话，站点没给时用 refused */
     fun accepted(text: String, refused: String = "操作失败"): JsonObject {
         val json = parseJsonObject(text) ?: throw UnreadableReply()
-        if (json.bool("success") != true) throw SiteRefusal(json.message() ?: refused)
+        if (json.bool("success") != true) throw SiteRefusal(json.text("message") ?: refused)
         return json
     }
 
@@ -35,7 +34,7 @@ internal object Responses {
     fun refusal(text: String): SiteRefusal? {
         val json = parseJsonObject(text) ?: return null
         if (json.bool("success") == true) return null
-        return json.message()?.let(::SiteRefusal)
+        return json.text("message")?.let(::SiteRefusal)
     }
 
     fun isChallenge(status: Int, body: String, cfMitigated: String?): Boolean =
@@ -49,6 +48,4 @@ internal object Responses {
         if (url == null || !url.startsWith(SCAN_WARNING_PAGE)) return null
         return url.substringAfter(BLOCKED_PARAM, "")
     }
-
-    private fun JsonObject.message(): String? = (this["message"] as? JsonPrimitive)?.content
 }

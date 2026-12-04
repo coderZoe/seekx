@@ -3,7 +3,6 @@ package com.coderzoe.seekx.core
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
-import java.net.URLDecoder
 
 /** 把站点渲染好的正文 HTML 解析成内容块；postId 是正文所在的帖子，指向这个帖子某一层的链接变成楼层引用，不在帖子里的内容为 null */
 internal class ContentParser(private val postId: Long?) {
@@ -156,7 +155,8 @@ internal class ContentParser(private val postId: Long?) {
         return Block.Details(summary?.text()?.trim().orEmpty(), details.hasAttr("open"), parseNodes(details.childNodes().filter { it !== summary }))
     }
 
-    private fun decode(text: String) = URLDecoder.decode(text, "UTF-8")
+    /** 跳转链接里编码过的真实地址；写错了解不开时照原文 */
+    private fun decode(text: String) = decodeForm(text) ?: text
 
     private data class InlineStyle(
         val bold: Boolean = false,
