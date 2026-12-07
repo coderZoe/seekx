@@ -31,6 +31,9 @@ public final class Forum {
     /// 找人和搜帖子共用的站点搜索限速
     private let searches = SearchPacing()
 
+    /// 登录状态、登录和退出、记住的账号
+    public let login: Login
+
     /// 帖子列表、搜索、帖子页
     public let posts: Posts
 
@@ -42,10 +45,8 @@ public final class Forum {
         site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
         categories = Categories(site: site)
         pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories)
+        login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore)
         posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
     }
-
-    /// 登录状态
-    public var session: SessionState { sessionStore.session }
 
 }

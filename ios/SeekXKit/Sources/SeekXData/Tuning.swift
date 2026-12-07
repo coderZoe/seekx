@@ -36,3 +36,10 @@ let verificationQuiet: Duration = .milliseconds(1200)
 
 /// 被 Cloudflare 拦下时，过验证的隐藏网页最多等多久第一次加载完。验证页要跑 Cloudflare 的脚本，网络慢时更久，给得宽一些
 let challengePageLoadTimeout: Duration = .seconds(45)
+
+/// 短信动态验证时隔多久问一次站点收到短信没有，照网页的 5 秒。用户发出短信后什么时候到站点不知道，站点收到时也不会告诉 app，
+/// 只能去问；一次问一个请求，5 秒一次只占名额的 8%（每秒 0.2 个 ÷ 2.5 个）
+let smsCheckInterval: Duration = .seconds(5)
+
+/// 短信动态验证最多问几次，照网页的 12 次：连同间隔一共 1 分钟，短信一般几秒到几十秒送到，1 分钟还没到多半是号码或内容不对
+let smsCheckTimes = 12
