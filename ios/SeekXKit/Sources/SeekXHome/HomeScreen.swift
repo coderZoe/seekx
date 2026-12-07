@@ -69,7 +69,6 @@ public struct HomeScreen: View {
     @State private var model: HomeModel
     @State private var drawerOpen = false
     @State private var scrolled = false
-    @Environment(\.scenePhase) private var scenePhase
 
     public init(forum: Forum, toasts: ToastState, reselected: Int, onSearch: @escaping () -> Void, onOpenPost: @escaping (PostSummary) -> Void) {
         self.forum = forum
@@ -107,10 +106,7 @@ public struct HomeScreen: View {
         .modal(isPresented: $drawerOpen) {
             CategoryDrawer(categories: forum.categories.all, selected: model.view.category, onSelect: model.selectCategory)
         }
-        // 有地方看屏蔽名单时，上次没取到的再取一次：打开首页、回到前台
-        .task(id: scenePhase) {
-            if scenePhase == .active { forum.blocks.retryIfFailed() }
-        }
+        .retriesBlockList(forum.blocks)
     }
 }
 

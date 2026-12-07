@@ -70,6 +70,10 @@ struct MainTabs: View {
             } onOpenPost: { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
             }
+        case .award:
+            AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.award, default: 0]) { post in
+                nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
+            }
         default: Placeholder(text: "\(tab.label)之后做")
         }
     }

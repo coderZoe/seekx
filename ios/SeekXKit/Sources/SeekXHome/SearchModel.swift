@@ -111,9 +111,3 @@ final class SearchModel {
         }
     }
 }
-
-/// 左滑屏蔽一个帖子：记进屏蔽的帖子，列表里就不再显示，提示一声、能撤销。首页列表和搜索结果都用它
-func blockPost(_ post: PostSummary, in blockedPosts: BlockedPosts, toasts: ToastState) {
-    blockedPosts.block(post)
-    toasts.show(.done("已屏蔽这个帖子") { blockedPosts.unblock(post.id) })
-}

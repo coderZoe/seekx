@@ -265,6 +265,30 @@ private struct PageStatus: View {
     }
 }
 
+/// 左滑屏蔽一个帖子：记进屏蔽的帖子，列表里就不再显示，提示一声、能撤销。首页、推荐阅读和搜索结果都用它
+func blockPost(_ post: PostSummary, in blockedPosts: BlockedPosts, toasts: ToastState) {
+    blockedPosts.block(post)
+    toasts.show(.done("已屏蔽这个帖子") { blockedPosts.unblock(post.id) })
+}
+
+extension View {
+    /// 按屏蔽名单过滤帖子的页面：页面出现、回到前台时，屏蔽名单上次没取到的再取一次
+    func retriesBlockList(_ blocks: Blocks) -> some View {
+        modifier(BlockListRetry(blocks: blocks))
+    }
+}
+
+private struct BlockListRetry: ViewModifier {
+    let blocks: Blocks
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.task(id: scenePhase) {
+            if scenePhase == .active { blocks.retryIfFailed() }
+        }
+    }
+}
+
 /// 搜索框里的字按空格（半角、全角）分成的几个词
 private func searchWords(_ query: String) -> [String] {
     query.split(whereSeparator: { $0 == " " || $0 == "\u{3000}" }).map(String.init)
