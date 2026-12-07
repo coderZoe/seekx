@@ -1,0 +1,62 @@
+import Observation
+import SwiftUI
+
+/// 页面
+enum Route: Hashable {
+    /// 登录页：uid 是要重新登录的账号（填好它记住的账号密码），添加账号时为 nil；note 是打开时要告诉用户的话
+    case login(uid: Int?, note: String?)
+    /// 帖子页
+    case post(id: Int, title: String?, floor: Int?)
+}
+
+/// 底部栏的一格和它的名字
+enum Tab: String, CaseIterable {
+    case home, award, mail, messages, account
+
+    var label: String {
+        switch self {
+        case .home: "首页"
+        case .award: "推荐"
+        case .mail: "邮箱"
+        case .messages: "消息"
+        case .account: "我"
+        }
+    }
+}
+
+/// 页面开在哪一栏：iPad 宽的时候分左右两栏，左栏是根页和底部栏，别的页面都开在右栏
+enum Column {
+    case list, detail
+}
+
+extension EnvironmentValues {
+    /// 这一页在哪一栏
+    @Entry var column = Column.list
+}
+
+/// app 的页面跳转：主页面在看底部栏的哪一格，压在上面的页面
+@Observable
+final class Navigator {
+    /// 主页面在看底部栏的哪一格
+    var tab = Tab.home
+
+    /// 压在主页面上的页面；iPad 分两栏时是右栏里的页面
+    var path: [Route] = []
+
+    /// 现在分没分两栏
+    var split = false
+
+    /// 从 column 那一栏打开 route：分两栏时从左栏打开的换掉右栏里所有的页面，从右栏打开的压在右栏上面；不分栏时都压在最上面
+    func open(_ route: Route, from column: Column) {
+        if split, column == .list {
+            path = [route]
+        } else {
+            path.append(route)
+        }
+    }
+
+    /// 关掉最上面那一页
+    func close() {
+        if !path.isEmpty { path.removeLast() }
+    }
+}

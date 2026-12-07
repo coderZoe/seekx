@@ -5,7 +5,7 @@ import SwiftUI
 struct SeekXApp: App {
     var body: some Scene {
         WindowGroup {
-            Color.clear
+            AppRoot()
         }
     }
 }
