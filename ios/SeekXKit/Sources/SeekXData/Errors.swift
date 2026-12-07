@@ -1,0 +1,85 @@
+@_spi(SiteAccess) import SeekXCore
+import Foundation
+
+/// 数据层出的错，message 都能直接给用户看
+nonisolated public enum DataError: Error, Equatable {
+    /// 访问站点失败
+    case site(String)
+    /// 页面不存在，或者已经没有查看权限，重试也没用
+    case gone(String)
+    /// 请求太快，站点一再拒绝
+    case busy
+    /// 用户取消了人机验证
+    case verificationCancelled
+    /// 这个操作要先登录
+    case loginRequired(String)
+    /// 照网页先在本机做的检查没过，message 是网页的原话
+    case checkFailed(String)
+    /// 图床或要上传的图片出了问题
+    case image(String)
+    /// NodeImage 的登录失效了，要重新授权
+    case imageLoginRequired
+
+    var message: String {
+        switch self {
+        case .site(let message), .gone(let message), .loginRequired(let message), .checkFailed(let message), .image(let message): message
+        case .busy: "站点繁忙，稍后再试"
+        case .verificationCancelled: "人机验证已取消"
+        case .imageLoginRequired: "NodeImage 登录已失效，请重新授权"
+        }
+    }
+}
+
+/// 一件事没做成：what 是这件事，cause 是没做成的原因
+nonisolated struct Failure: Error {
+    let what: String
+    let cause: Error
+}
+
+/// 做 body，没做成时包成 `Failure`，给用户看的说明前面带上这件事的名字
+func failing<T>(_ what: String, _ body: () async throws -> T) async throws -> T {
+    do {
+        return try await body()
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+        throw Failure(what: what, cause: error)
+    }
+}
+
+/// 网页的渲染进程意外退出时给用户看的说明
+nonisolated let pageGoneMessage = "网页意外退出，请重试"
+
+/// 网络出错时给用户看的说明
+nonisolated let networkTrouble = "网络连接异常"
+
+/// 换账号前发起、换完才轮到的写请求不再发出，给用户看的说明
+nonisolated let accountSwitched = "已经换了账号，没有发出"
+
+/// 站点的回复读不懂时给用户看的说明
+nonisolated private let unreadable = "站点返回异常"
+
+nonisolated extension Error {
+    /// 给用户看的错误说明，只说一句结果：带着的说明、网络出错、回复读不懂，或者哪件事没做成
+    public var userMessage: String {
+        switch self {
+        case let failure as Failure: failure.cause.explainsItself ? failure.cause.userMessage : "\(failure.what)失败"
+        case let error as DataError: error.message
+        case let refusal as SiteRefusal: refusal.message
+        case is URLError: networkTrouble
+        case is UnreadableReply: unreadable
+        default: "出错了"
+        }
+    }
+
+    /// 内容已经不存在或者没有查看权限，重试也没用
+    public var isGone: Bool {
+        if case .gone = self as? DataError { return true }
+        return false
+    }
+
+    /// 自己就说得清怎么了，包在 `Failure` 里时说它自己的：带着说明，或者网络出错
+    fileprivate var explainsItself: Bool {
+        self is DataError || self is SiteRefusal || self is URLError
+    }
+}

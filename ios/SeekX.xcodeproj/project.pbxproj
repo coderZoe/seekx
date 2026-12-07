@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		5EE000000000000000000012 /* SeekXUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE000000000000000000011 /* SeekXUI */; };
+		5EE000000000000000000014 /* SeekXData in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE000000000000000000013 /* SeekXData */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +29,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5EE000000000000000000012 /* SeekXUI in Frameworks */,
+				5EE000000000000000000014 /* SeekXData in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +73,7 @@
 			name = SeekX;
 			packageProductDependencies = (
 				5EE000000000000000000011 /* SeekXUI */,
+				5EE000000000000000000013 /* SeekXData */,
 			);
 			productName = SeekX;
 			productReference = 5EE000000000000000000005 /* SeekX.app */;
@@ -285,6 +288,10 @@
 		5EE000000000000000000011 /* SeekXUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SeekXUI;
+		};
+		5EE000000000000000000013 /* SeekXData */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SeekXData;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

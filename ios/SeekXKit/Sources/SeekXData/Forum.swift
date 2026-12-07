@@ -1,0 +1,51 @@
+@_spi(SiteAccess) import SeekXCore
+import Foundation
+
+/// 论坛数据的入口：把各块业务组装起来，界面从这里拿到要用的那一块。在主线程建和用
+public final class Forum {
+    /// 手机上记着的账号和当前是哪一个
+    private let sessionStore = SessionStore()
+
+    /// 站点令牌，每套网页数据一份
+    private let siteTokens = SiteTokenStore()
+
+    /// 每个账号一套的网页数据，一开始用当前账号那一套
+    private let webData: WebData
+
+    /// app 里的网页
+    private let webViews: WebViews
+
+    /// 站点请求的名额
+    private let pacer = RequestPacer()
+
+    /// 站点的 Cloudflare 人机验证：要用户点的时候，app 最外层把验证页盖在当前页面上
+    public let verification: HumanVerification
+
+    private let site: SiteClient
+
+    /// 站点的分区
+    public let categories: Categories
+
+    private let pageInfo: PageInfoReader
+
+    /// 找人和搜帖子共用的站点搜索限速
+    private let searches = SearchPacing()
+
+    /// 帖子列表、搜索、帖子页
+    public let posts: Posts
+
+    public init() {
+        webData = WebData(tokens: siteTokens)
+        webData.selected = sessionStore.webData
+        webViews = WebViews(data: webData)
+        verification = HumanVerification(webViews: webViews)
+        site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
+        categories = Categories(site: site)
+        pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories)
+        posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
+    }
+
+    /// 登录状态
+    public var session: SessionState { sessionStore.session }
+
+}

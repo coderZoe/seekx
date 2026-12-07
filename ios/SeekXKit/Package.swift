@@ -8,6 +8,7 @@ let package = Package(
     products: [
         .library(name: "SeekXCore", targets: ["SeekXCore"]),
         .library(name: "SeekXUI", targets: ["SeekXUI"]),
+        .library(name: "SeekXData", targets: ["SeekXData"]),
     ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.5"),
@@ -16,5 +17,6 @@ let package = Package(
         .target(name: "CommonMark", exclude: ["LICENSE"], resources: [.copy("Resources/entities.txt")]),
         .target(name: "SeekXCore", dependencies: ["CommonMark", "SwiftSoup"]),
         .target(name: "SeekXUI", dependencies: ["SeekXCore"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .target(name: "SeekXData", dependencies: ["SeekXCore"], swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]
 )

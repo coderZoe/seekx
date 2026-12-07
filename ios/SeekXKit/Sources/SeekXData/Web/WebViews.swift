@@ -1,0 +1,87 @@
+@_spi(SiteAccess) import SeekXCore
+import UIKit
+import WebKit
+
+/// 建 app 里的网页：都用 webData 这套网页数据（默认是现在用的那一套），深浅色照建的那一刻 app 的外观设置。
+/// iOS 的网页不让第三方 app 用站点的 Service Worker（只有声明了"app 绑定域名"的才能用），不用另外拦
+final class WebViews {
+    private let data: WebData
+    private var probe: WKWebView?
+    private var cachedUserAgent: String?
+
+    /// 建网页那一刻的外观：跟随系统时是 `.unspecified`
+    var appearance: () -> UIUserInterfaceStyle = { .unspecified }
+
+    init(data: WebData) {
+        self.data = data
+    }
+
+    /// 访问站点用的，在现在用的那套网页数据上
+    func site() -> WKWebView {
+        site(data.selected)
+    }
+
+    /// 访问站点用的：开脚本，Cookie 和这套网页数据上的原生请求共用一份
+    func site(_ webData: UUID?) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = data.store(webData)
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.overrideUserInterfaceStyle = appearance()
+        return view
+    }
+
+    /// 网页自己的浏览器标识，原生请求也带它：Cloudflare 发的通行 Cookie 认浏览器标识，两边要一样
+    func userAgent() async throws -> String {
+        if let cachedUserAgent { return cachedUserAgent }
+        let view = probe ?? WKWebView(frame: .zero)
+        probe = view
+        let agent = try await view.evaluateJavaScript("navigator.userAgent") as? String ?? ""
+        probe = nil
+        cachedUserAgent = agent
+        return agent
+    }
+}
+
+/// 站点网页的页面事件：加载完调 onFinished；页面没加载出来时调 onLoadFailed（给用户看的原因），网页的进程退出时调 onGone。
+/// 站点把整页跳去禁止扫描的提醒页也算没加载出来，原因是站点的原话，跳过去的那一页不打开
+final class SiteNavigation: NSObject, WKNavigationDelegate {
+    var onFinished: (WKWebView) -> Void = { _ in }
+    var onLoadFailed: (String) -> Void = { _ in }
+    var onGone: () -> Void = {}
+    /// 只放验证框的页面不让框上的链接把整页跳走
+    var keepsPage = false
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard action.targetFrame?.isMainFrame ?? false else { return .allow }
+        if NodeSeek.scanBlocked(action.request.url?.absoluteString) != nil {
+            onLoadFailed(NodeSeek.scanWarning)
+            return .cancel
+        }
+        if keepsPage, webView.url != nil, action.navigationType == .linkActivated { return .cancel }
+        return .allow
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        onFinished(webView)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        failed(webView, error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        failed(webView, error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        onGone()
+    }
+
+    /// 整页没加载出来；自己取消的（跳去提醒页时）不算
+    private func failed(_ webView: WKWebView, _ error: Error) {
+        let error = error as NSError
+        if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
+        if let url = webView.url { Diagnostics.networkFailed(Diagnostics.place(of: url), "网页没加载出来：\(error.localizedDescription)（\(error.code)）") }
+        onLoadFailed(networkTrouble)
+    }
+}
