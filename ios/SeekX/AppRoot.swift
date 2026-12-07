@@ -63,7 +63,7 @@ struct AppRoot: View {
     private func page(_ route: Route) -> some View {
         Group {
             switch route {
-            case .login: Placeholder(text: "登录页之后做")
+            case .login(let uid, let note): LoginScreen(forum: forum, uid: uid, note: note) { nav.close() }
             case .post(_, let title, _): Placeholder(text: title ?? "帖子")
             }
         }

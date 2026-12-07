@@ -1,0 +1,196 @@
+import Observation
+import SeekXCore
+import SeekXData
+import SeekXUI
+
+/// 登录页露出来的是哪一步
+enum LoginStep: Equatable {
+    /// 账号密码
+    case password
+    /// 账号开了两步验证，填验证器里的 6 位数字
+    case twoFactor
+    /// 填邮箱验证码登录：fixedEmail 是站点带过来的邮箱，自己选邮箱动态验证时为 nil、邮箱由用户填；required 为 true 是站点要求这次登录验证邮箱，false 是用户自己改用邮箱
+    case email(fixedEmail: String?, required: Bool)
+    /// 短信动态验证：用要登录的手机号把 challenge 发出去
+    case sms(SmsChallenge)
+}
+
+/// 两步验证码几位
+let otpLength = 6
+
+/// 短信动态验证默认的国家码
+private let defaultCountryCode = "86"
+
+/// 用户名或密码没填时的提示，照站点
+private let credentialsMissing = "用户名及密码不能为空"
+
+/// 登录页的状态，随页面关闭一起结束：一次登录（`SignIn`），按站点的回复在账号密码、两步验证、邮箱验证码、短信动态验证之间换，
+/// 人机验证由 app 统一的验证卡片露出来。账号密码只放在内存里，登录成功且勾选记住时才加密保存；uid 是要重新登录的账号，填好它记住的账号密码
+@Observable
+final class LoginModel {
+    var username = ""
+    var password = ""
+    var otp = ""
+    var email = ""
+    var countryCode = defaultCountryCode
+    var phone = ""
+    var rememberPassword = true
+    let toasts = ToastState()
+
+    private(set) var hasSaved = false
+    private(set) var step = LoginStep.password
+
+    /// 交给站点了、在等它回话
+    private(set) var busy = false
+    private(set) var error: String?
+
+    /// 两步验证码没通过时站点给的改用邮箱登录的入口，没给时为 nil
+    private(set) var emailFallback: EmailSignIn?
+
+    /// 登录成了，页面该关了
+    private(set) var finished = false
+
+    /// 邮箱登录的验证码：发到邮箱，过 60 秒才能再发，结果写在验证码框下面
+    @ObservationIgnored private(set) var emailCode: EmailCode!
+
+    @ObservationIgnored private let forum: Forum
+    @ObservationIgnored private let uid: Int?
+    @ObservationIgnored private var signIn: SignIn!
+    @ObservationIgnored private var talking: Task<Void, Never>?
+
+    init(forum: Forum, uid: Int?) {
+        self.forum = forum
+        self.uid = uid
+        signIn = forum.login.openSignIn(uid: uid) { [weak self] in self?.finished = true }
+        emailCode = EmailCode { [weak self] address in try await self?.signIn.sendEmailCode(address) }
+        if let uid, let saved = forum.login.savedCredentials(uid) {
+            username = saved.username
+            password = saved.password
+            hasSaved = true
+        }
+    }
+
+    isolated deinit {
+        talking?.cancel()
+        signIn.destroy()
+    }
+
+    func submitPassword() {
+        guard !busy else { return }
+        guard !username.trimmingCharacters(in: .whitespaces).isEmpty, !password.isEmpty else {
+            error = credentialsMissing
+            return
+        }
+        let (name, secret, remember) = (username, password, rememberPassword)
+        talk { [signIn] in self.reach(try await signIn!.password(username: name, password: secret, remember: remember)) }
+    }
+
+    /// 交两步验证码；站点说这次登录过期了时回到账号密码，给了改用邮箱的入口时记下
+    func submitOtp() {
+        guard !busy, otp.count == otpLength else { return }
+        let code = otp
+        talk { [signIn] in
+            do {
+                self.reach(try await signIn!.otp(code))
+            } catch let refusal as OtpRefusal {
+                if let fallback = refusal.emailFallback { self.emailFallback = fallback }
+                if refusal.expired {
+                    self.step = .password
+                    self.otp = ""
+                }
+                throw refusal
+            }
+        }
+    }
+
+    /// 两步验证填不出来，照站点给的入口改用邮箱登录
+    func useEmailInstead() {
+        guard let fallback = emailFallback else { return }
+        arrive(.email(fixedEmail: fallback.email, required: false))
+    }
+
+    func openEmail() {
+        arrive(.email(fixedEmail: nil, required: false))
+    }
+
+    /// 换到短信动态验证：换一条要发的短信
+    func openSms() {
+        arrive(.sms(signIn.newSmsChallenge()))
+    }
+
+    /// 从别的步骤回到账号密码；已经在账号密码时返回 false，由页面自己关掉
+    func back() -> Bool {
+        guard step != .password else { return false }
+        talking?.cancel()
+        arrive(.password)
+        otp = ""
+        emailCode.code = ""
+        return true
+    }
+
+    func sendEmailCode() {
+        error = nil
+        emailCode.send(emailAddress)
+    }
+
+    func submitEmailCode() {
+        guard !busy else { return }
+        let (address, code) = (emailAddress, emailCode.code.trimmingCharacters(in: .whitespaces))
+        talk { [signIn] in try await signIn!.email(address, code: code) }
+    }
+
+    /// 用户发完短信了，问站点收到没有
+    func checkSms() {
+        guard !busy else { return }
+        let code = countryCode.filter(\.isNumber)
+        let number = phone.filter(\.isNumber)
+        error = NodeSeek.smsPhoneProblem(countryCode: code, number: number)
+        guard error == nil else { return }
+        talk { [signIn] in try await signIn!.checkSms(countryCode: code, number: number) }
+    }
+
+    func forgetSaved() {
+        guard let uid else { return }
+        forum.login.forgetCredentials(uid)
+        username = ""
+        password = ""
+        hasSaved = false
+    }
+
+    /// 邮箱登录用的邮箱：站点带过来的，或者用户填的
+    private var emailAddress: String {
+        if case .email(let fixed?, _) = step { return fixed }
+        return email.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 站点让走到的下一步；登录成了时页面随即关掉
+    private func reach(_ reply: SignInReply) {
+        switch reply {
+        case .done: break
+        case .twoFactor: arrive(.twoFactor)
+        case .email(let sign): arrive(.email(fixedEmail: sign.email, required: true))
+        }
+    }
+
+    private func arrive(_ next: LoginStep) {
+        step = next
+        error = nil
+        busy = false
+    }
+
+    /// 把这一步交给站点，等它回话；人机验证被取消时停下，出错时显示原因
+    private func talk(_ action: @escaping () async throws -> Void) {
+        error = nil
+        busy = true
+        talking = Task {
+            do {
+                try await action()
+            } catch is CancellationError {
+                busy = false
+            } catch {
+                busy = false
+                self.error = error.userMessage
+            }
+        }
+    }
+}

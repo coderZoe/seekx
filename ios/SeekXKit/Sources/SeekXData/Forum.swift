@@ -45,7 +45,7 @@ public final class Forum {
         site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
         categories = Categories(site: site)
         pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories)
-        login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore)
+        login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
     }
 

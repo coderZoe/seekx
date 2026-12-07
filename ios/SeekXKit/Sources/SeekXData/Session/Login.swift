@@ -26,13 +26,17 @@ public final class Login {
     private let verification: HumanVerification
     private let credentials = CredentialStore()
     private let sessionStore: SessionStore
+    private let webViews: WebViews
+    private let pacer: RequestPacer
 
-    init(site: SiteClient, webData: WebData, siteTokens: SiteTokenStore, verification: HumanVerification, sessionStore: SessionStore) {
+    init(site: SiteClient, webData: WebData, siteTokens: SiteTokenStore, verification: HumanVerification, sessionStore: SessionStore, webViews: WebViews, pacer: RequestPacer) {
         self.site = site
         self.webData = webData
         self.siteTokens = siteTokens
         self.verification = verification
         self.sessionStore = sessionStore
+        self.webViews = webViews
+        self.pacer = pacer
     }
 
     /// 现在的登录状态
@@ -66,6 +70,16 @@ public final class Login {
             signedIn(account, on: session)
             onLoggedIn()
         }
+    }
+
+    /// 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone
+    public func openWebSignIn(_ way: WebSignIn, onLoggedIn: @escaping () -> Void, onGone: @escaping () -> Void) -> WebSignInPage {
+        let id = webData.create()
+        return WebSignInPage(webViews: webViews, pacer: pacer, way: way, webData: id, onUnused: { [weak self] in self?.webData.discard(id) }, onLoggedIn: { [weak self] account in
+            guard let self else { return }
+            signedIn(account, on: site.open(id))
+            onLoggedIn()
+        }, onGone: onGone)
     }
 
     /// 换成手机上记着的 uid 这个账号：它的登录没失效时马上换过去；

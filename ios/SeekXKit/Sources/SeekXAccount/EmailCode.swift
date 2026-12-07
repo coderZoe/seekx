@@ -1,0 +1,104 @@
+import Observation
+import SeekXCore
+import SeekXData
+import SeekXUI
+import SwiftUI
+
+/// 邮箱验证码：填码的框和发码，发码交给 sendTo（过人机验证再让站点发），和网页一样发之前查邮箱像不像邮箱、过 60 秒才能再发。
+/// 发码是表单的中间一步，结果写在验证码框下面（`EmailCodeNote`）：没发出去的原因，或者倒数期间的已经发送
+@Observable
+final class EmailCode {
+    /// 填的验证码
+    var code = ""
+
+    /// 还要过几秒才能再发，0 时可以发
+    private(set) var resendIn = 0
+
+    /// 没发出去的原因，下次发码前一直留着
+    private(set) var error: String?
+
+    /// 正在发
+    private(set) var sending = false
+
+    @ObservationIgnored private let sendTo: (String) async throws -> Void
+    @ObservationIgnored private var countdown: Task<Void, Never>?
+
+    init(sendTo: @escaping (String) async throws -> Void) {
+        self.sendTo = sendTo
+    }
+
+    /// 刚发出去、还在倒数时验证码框下面写的网页原话
+    var sent: String? { resendIn > 0 ? NodeSeek.emailCodeSent : nil }
+
+    /// 照网页先查 address 像不像邮箱，再把验证码发过去
+    func send(_ address: String) {
+        guard resendIn == 0, !sending else { return }
+        error = NodeSeek.emailAddressProblem(address)
+        guard error == nil else { return }
+        sending = true
+        Task {
+            defer { sending = false }
+            do {
+                try await sendTo(address)
+                countDown()
+            } catch {
+                self.error = error.userMessage
+            }
+        }
+    }
+
+    private func countDown() {
+        countdown?.cancel()
+        countdown = Task {
+            for left in stride(from: NodeSeek.emailCodeIntervalSeconds, through: 1, by: -1) {
+                resendIn = left
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+            }
+            resendIn = 0
+        }
+    }
+
+    isolated deinit {
+        countdown?.cancel()
+    }
+}
+
+/// 填邮箱验证码的框，右边是发码的按钮，下面是发码的结果；note 是还没有结果时下面写的说明
+struct EmailCodeField: View {
+    @Bindable var code: EmailCode
+    let onSend: () -> Void
+    var note: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            FormField(text: $code.code, placeholder: "验证码") {
+                EmailCodeSendButton(code: code, onSend: onSend)
+            }
+            .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+            EmailCodeNote(code: code, note: note)
+        }
+    }
+}
+
+/// 验证码框下面的一行：没发出去的原因，倒数期间的已经发送，都没有时写 note
+struct EmailCodeNote: View {
+    let code: EmailCode
+    var note: String?
+
+    var body: some View {
+        FormResult(error: code.error, done: code.sent, note: note)
+    }
+}
+
+/// 发码的按钮："发送验证码"，发出后倒数"重新发送(Ns)"
+struct EmailCodeSendButton: View {
+    let code: EmailCode
+    let onSend: () -> Void
+
+    var body: some View {
+        PlainTextButton(code.resendIn > 0 ? "重新发送(\(code.resendIn)s)" : "发送验证码", busy: code.sending, action: onSend)
+            .disabled(code.resendIn > 0)
+    }
+}
