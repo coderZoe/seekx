@@ -5,6 +5,9 @@ import SwiftUI
 
 private let cardRadius: CGFloat = 14
 private let cardAvatar: CGFloat = 22
+
+/// 左滑露出的"屏蔽"有多宽，宽一些按钮离屏幕右边远，好点
+private let blockWidth: CGFloat = 124
 private let authorGap: CGFloat = 6
 
 /// 占位卡片标题第二行的长度
@@ -16,7 +19,7 @@ private let boneCards = 10
 /// 列表最上面的锚点，回到顶部时滚到这里
 let listTop = "top"
 
-/// 连续滑动的帖子列表：最上面是轮播置顶，下面是按 filter 显示的帖子，看过的（marked）标题淡一些；能下拉刷新，滑到快底时接着取
+/// 连续滑动的帖子列表：最上面是轮播置顶，下面是按 filter 显示的帖子，看过的（marked）标题淡一些，普通帖子能左滑屏蔽；能下拉刷新，滑到快底时接着取
 struct PostList: View {
     let posts: PagedList<PostSummary, Int>
     let rotating: [PostSummary]
@@ -26,6 +29,8 @@ struct PostList: View {
     let reselected: Int
     @Binding var scrolled: Bool
     let onOpenPost: (PostSummary) -> Void
+    let onBlock: (PostSummary) -> Void
+    @State private var swipes = SwipeGroup()
 
     var body: some View {
         let shown = posts.items.filter(filter.shows)
@@ -38,24 +43,42 @@ struct PostList: View {
                     Color.clear.frame(height: 0).id(listTop)
                     if !shownRotating.isEmpty {
                         RotatingPinned(posts: shownRotating, marked: marked, onOpenPost: onOpenPost)
+                            .closesSwipe(in: swipes)
                             .pinnedMargin()
                     }
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, post in
                         Group {
                             if post.pinned {
                                 PinnedStrip(post: post, seen: marked.contains(post.id)) { onOpenPost(post) }
+                                    .closesSwipe(in: swipes)
                                     .pinnedMargin()
                             } else {
-                                Button { onOpenPost(post) } label: { PostCard(post: post, seen: marked.contains(post.id)) }
-                                    .buttonStyle(.highlight)
-                                    .clipShape(RoundedRectangle(cornerRadius: cardRadius))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 4)
+                                SwipeAction(
+                                    id: post.id,
+                                    group: swipes,
+                                    label: "屏蔽",
+                                    icon: Image(icon: .block),
+                                    color: Theme.destructiveTile,
+                                    contentColor: Theme.destructive,
+                                    width: blockWidth,
+                                    radius: cardRadius,
+                                    onAction: { onBlock(post) },
+                                    onClick: { onOpenPost(post) }
+                                ) {
+                                    PostCard(post: post, seen: marked.contains(post.id))
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 4)
                             }
                         }
                         .loadsMore(posts, at: index, of: shown.count)
                     }
                     PagingStatus(posts).padding(20)
+                }
+                // 列表一滚动、从头重新取，露着的"屏蔽"就合上
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).minY }) { _ in swipes.close() }
+                .onChange(of: posts.refreshing) { _, refreshing in
+                    if refreshing { swipes.close() }
                 }
                 .padding(.vertical, 6)
                 .onChange(of: reselected) {

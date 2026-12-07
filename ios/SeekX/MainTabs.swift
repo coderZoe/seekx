@@ -51,7 +51,7 @@ struct MainTabs: View {
     private func page(_ tab: Tab) -> some View {
         switch tab {
         case .home:
-            HomeScreen(forum: forum, reselected: reselects[.home, default: 0]) { post in
+            HomeScreen(forum: forum, toasts: toasts, reselected: reselects[.home, default: 0]) { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
             }
         default: Placeholder(text: "\(tab.label)之后做")
