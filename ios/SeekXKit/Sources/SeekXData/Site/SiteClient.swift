@@ -208,6 +208,8 @@ final class SiteClient {
         do {
             (data, response) = try await urlSession.data(for: request, delegate: redirects)
         } catch let error as URLError {
+            // 请求所在的任务被取消时，系统报的是"已取消"的网络错误：照取消往上报，不算网络出错
+            if error.code == .cancelled, Task.isCancelled { throw CancellationError() }
             Diagnostics.networkFailed(Diagnostics.place(of: url), "\(error.code.rawValue)：\(error.localizedDescription)")
             throw error
         }
