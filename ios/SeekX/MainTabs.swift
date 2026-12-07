@@ -42,6 +42,7 @@ struct MainTabs: View {
             } onCompose: {
                 compose()
             }
+            .barTextSize()
         }
         .background(Theme.surface)
     }
@@ -89,6 +90,9 @@ private struct BottomBar: View {
             .buttonStyle(.fade)
             .frame(maxWidth: .infinity)
             .accessibilityLabel("发帖")
+            .accessibilityShowsLargeContentViewer {
+                Label { Text("发帖") } icon: { Image(icon: .add) }
+            }
             item(.messages, unread: unread)
             item(.account)
         }
@@ -110,6 +114,7 @@ private struct BottomBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityShowsLargeContentViewer()
     }
 }
 

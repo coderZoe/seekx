@@ -138,7 +138,7 @@ public struct PlainTextButton: View {
     }
 }
 
-/// 只有图标的按钮，图标颜色默认跟着外面的字色：按下时变淡，不能点时整个淡到 38%
+/// 只有图标的按钮，图标颜色默认跟着外面的字色：按下时变淡，不能点时整个淡到 38%；字号调到辅助功能那几档时长按由系统放大显示图标和 label
 public struct PlainIconButton<Content: View>: View {
     private let label: String
     private let action: () -> Void
@@ -161,6 +161,9 @@ public struct PlainIconButton<Content: View>: View {
         .buttonStyle(.plainFade)
         .opacity(isEnabled ? 1 : Theme.disabledAlpha)
         .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer {
+            Label { Text(label) } icon: { content }
+        }
     }
 }
 

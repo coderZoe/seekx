@@ -46,11 +46,13 @@ public struct TopBar<Title: View, Navigation: View, Actions: View>: View {
             HStack(spacing: 0) { navigation }
             HStack(spacing: 0) { title }
                 .lineLimit(1)
+                .accessibilityShowsLargeContentViewer()
                 .frame(maxWidth: centered ? nil : .infinity, alignment: centered ? .center : .leading)
             HStack(spacing: 0) { actions }
         }
         .padding(.horizontal, barPadding)
         .textStyle(.titleLarge)
+        .barTextSize()
         .foregroundStyle(Theme.onSurface)
         .background(color, ignoresSafeAreaEdges: .top)
         .overlay(alignment: .bottom) {

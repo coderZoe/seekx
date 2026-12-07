@@ -81,6 +81,12 @@ extension View {
     public func textStyle(_ style: TextStyle) -> some View {
         modifier(TextStyleModifier(style: style))
     }
+
+    /// 栏（顶栏、底部栏）里的字最多放大到辅助功能以外最大的那一档：栏的宽高是定的，字再大就放不下。
+    /// 系统的标签栏、导航栏也是这样，更大的字号靠长按栏里的项目，由系统弹出放大的样子（大内容查看器）
+    public func barTextSize() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
 }
 
 private struct TextStyleModifier: ViewModifier {
