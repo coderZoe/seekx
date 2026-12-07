@@ -142,7 +142,7 @@ public struct UnreadBadge: View {
 
     public var body: some View {
         let height = Self.height(typeSize)
-        Text(count > maxShown ? "\(maxShown)+" : "\(count)")
+        Text(verbatim: count > maxShown ? "\(maxShown)+" : String(count))
             .textStyle(.labelSmall)
             .foregroundStyle(Theme.onUnreadMark)
             .padding(.horizontal, 4)

@@ -26,7 +26,7 @@ public struct Stat: View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             Group {
                 if let value {
-                    Text("\(value)")
+                    Text(verbatim: String(value))
                 } else if waiting {
                     // 一个看不见的数字撑出高度和基线，等数字的时候名字已经在原位，数字来了不跳
                     Text("0").hidden().frame(width: statBone).overlay { TextBone(numberStyle) }
