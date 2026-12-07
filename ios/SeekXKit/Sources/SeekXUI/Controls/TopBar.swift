@@ -41,9 +41,10 @@ public struct TopBar<Title: View, Navigation: View, Actions: View>: View {
     }
 
     public var body: some View {
+        // 三格各包一层：没有按钮的那一格也算一块，排版时总是左、中、右三块
         BarLayout(centered: centered, minHeight: height) {
-            navigation
-            title
+            HStack(spacing: 0) { navigation }
+            HStack(spacing: 0) { title }
                 .lineLimit(1)
                 .frame(maxWidth: centered ? nil : .infinity, alignment: centered ? .center : .leading)
             HStack(spacing: 0) { actions }

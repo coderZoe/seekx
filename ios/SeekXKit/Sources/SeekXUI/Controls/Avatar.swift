@@ -1,0 +1,52 @@
+import SeekXCore
+import SwiftUI
+
+extension EnvironmentValues {
+    /// 按地址取站点的图，取不到时为 nil；app 最外层从数据层接过来
+    @Entry public var siteImage: @MainActor @Sendable (String) async -> UIImage? = { _ in nil }
+}
+
+/// 一个人的头像：圆形，取到之前是浅灰的圆；uid 为 nil 时只有浅灰的圆
+public struct Avatar: View {
+    private let uid: Int?
+    private let size: CGFloat
+
+    public init(uid: Int?, size: CGFloat) {
+        self.uid = uid
+        self.size = size
+    }
+
+    public var body: some View {
+        SiteImage(url: uid.map(NodeSeek.avatarUrl))
+            .frame(width: size, height: size)
+            .background(Theme.surfaceVariant)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// 站点的一张图，填满给的大小、多出来的裁掉；取到之前什么都不画
+public struct SiteImage: View {
+    private let url: String?
+    @Environment(\.siteImage) private var load
+    @State private var image: UIImage?
+
+    public init(url: String?) {
+        self.url = url
+    }
+
+    public var body: some View {
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .clipped()
+            .task(id: url) {
+                image = nil
+                guard let url else { return }
+                image = await load(url)
+            }
+    }
+}

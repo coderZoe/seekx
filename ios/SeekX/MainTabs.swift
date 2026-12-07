@@ -1,4 +1,5 @@
 import SeekXData
+import SeekXHome
 import SeekXUI
 import SwiftUI
 
@@ -14,6 +15,9 @@ struct MainTabs: View {
     let nav: Navigator
     @State private var visited: Set<Tab> = [.home]
     @State private var toasts = ToastState()
+    /// 每一格又被点了几次：首页、推荐阅读的列表回到顶部并刷新
+    @State private var reselects: [Tab: Int] = [:]
+    @Environment(\.column) private var column
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,8 +33,12 @@ struct MainTabs: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay { ToastHost(toasts) }
             BottomBar(current: nav.tab, second: .award, unread: 0) { selected in
-                visited.insert(selected)
-                nav.tab = selected
+                if selected == nav.tab {
+                    reselects[selected, default: 0] += 1
+                } else {
+                    visited.insert(selected)
+                    nav.tab = selected
+                }
             } onCompose: {
                 compose()
             }
@@ -40,7 +48,13 @@ struct MainTabs: View {
 
     @ViewBuilder
     private func page(_ tab: Tab) -> some View {
-        Placeholder(text: "\(tab.label)之后做")
+        switch tab {
+        case .home:
+            HomeScreen(forum: forum, reselected: reselects[.home, default: 0]) { post in
+                nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
+            }
+        default: Placeholder(text: "\(tab.label)之后做")
+        }
     }
 
     /// 点了发帖：登录着就打开发帖页，登录已失效或没登录时提示
@@ -111,3 +125,4 @@ struct Placeholder: View {
             .background(Theme.surface)
     }
 }
+

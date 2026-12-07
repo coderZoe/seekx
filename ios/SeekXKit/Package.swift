@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "SeekXUI", targets: ["SeekXUI"]),
         .library(name: "SeekXData", targets: ["SeekXData"]),
         .library(name: "SeekXAccount", targets: ["SeekXAccount"]),
+        .library(name: "SeekXHome", targets: ["SeekXHome"]),
     ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.5"),
@@ -20,5 +21,6 @@ let package = Package(
         .target(name: "SeekXUI", dependencies: ["SeekXCore"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXData", dependencies: ["SeekXCore"], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXAccount", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .target(name: "SeekXHome", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]
 )

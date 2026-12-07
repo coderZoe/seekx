@@ -37,6 +37,9 @@ public final class Forum {
     /// 帖子列表、搜索、帖子页
     public let posts: Posts
 
+    /// 显示站点图片用的加载
+    public let images: SiteImages
+
     public init() {
         webData = WebData(tokens: siteTokens)
         webData.selected = sessionStore.webData
@@ -47,6 +50,7 @@ public final class Forum {
         pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories)
         login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
+        images = SiteImages(site: site, webViews: webViews)
     }
 
 }
