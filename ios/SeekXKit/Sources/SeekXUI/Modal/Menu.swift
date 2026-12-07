@@ -38,8 +38,10 @@ private struct PopupMenuAnchor<Items: View>: ViewModifier {
     @State private var anchor = CGRect.zero
 
     func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { anchor = $0 }
+        // 在这里读出位置交给盖层：盖层的内容是事先交给系统全屏盖层的，在里面才读，拿到的可能是量到之前的旧值
+        let anchor = anchor
+        return content
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { self.anchor = $0 }
             .modal(isPresented: $isPresented, enter: menuEnter, exit: menuExit) {
                 MenuLayer(anchor: anchor, items: items)
             }
@@ -192,7 +194,7 @@ public struct PopupMenuItem: View {
                     .foregroundStyle(destructive ? Theme.destructive : Theme.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 switch checked {
-                case true?: Image(icon: .check).sized(checkIcon).foregroundStyle(Theme.primary).accessibilityLabel("已选")
+                case true?: Image(icon: .check).sized(checkIcon).foregroundStyle(Theme.primary).accessibilityHidden(true)
                 case false?: Color.clear.frame(width: checkIcon, height: checkIcon)
                 case nil: EmptyView()
                 }
@@ -206,6 +208,8 @@ public struct PopupMenuItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.highlight)
+        // 勾不念出来，读屏按系统的"已选定"念
+        .accessibilityAddTraits(checked == true ? .isSelected : [])
     }
 }
 

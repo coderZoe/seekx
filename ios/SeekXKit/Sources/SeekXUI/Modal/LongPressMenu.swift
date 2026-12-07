@@ -44,7 +44,9 @@ public struct LongPressMenu<Content: View>: View {
     }
 
     public var body: some View {
-        content
+        // 在这里读出位置交给盖层：盖层的内容是事先交给系统全屏盖层的，在里面才读，拿到的可能是量到之前的旧值
+        let bounds = bounds
+        return content
             .overlay {
                 Rectangle()
                     .fill(.foreground.opacity(0.08))
@@ -53,7 +55,7 @@ public struct LongPressMenu<Content: View>: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: pressRadius))
             .contentShape(RoundedRectangle(cornerRadius: pressRadius))
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { bounds = $0 }
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { self.bounds = $0 }
             .onTapGesture { onTap?() }
             .onLongPressGesture {
                 if !actions.isEmpty { shown = true }
