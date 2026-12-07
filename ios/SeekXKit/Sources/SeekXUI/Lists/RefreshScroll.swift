@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 拉多远松手算刷新，也是刷新时内容停在多低：正好露出放圆弧的那一块
+/// 拉多远开始刷新，也是刷新时内容停在多低：正好露出放圆弧的那一块
 private let threshold: CGFloat = 64
 private let arcSize: CGFloat = 24
 
@@ -30,17 +30,25 @@ private enum Stage {
     case closed
 }
 
-/// 能下拉刷新的列表：往下拉时内容跟着手指往下挪（系统列表自带的回弹），露出上面的细线圆弧，圆弧一点点画出来，拉够了松手换成转圈，
-/// 刷新完圆弧长成一整圈、合上，内容再收回去；indicatorTop 是内容最上面被别的东西压住多高，refresh 等刷新做完再返回
+/// 能下拉刷新的列表：往下拉时内容跟着手指往下挪（系统列表自带的回弹），露出上面的细线圆弧，圆弧一点点画出来；
+/// 和系统的下拉刷新一样，拉够了就换成转圈开始刷新，不用等松手，松手后内容停在圆弧下面；刷新完圆弧长成一整圈、合上，内容再收回去；indicatorTop 是内容最上面被别的东西压住多高，refresh 等刷新做完再返回；
+/// scrolled 是内容往上滚过、最上面藏到了上沿后面，顶栏靠它画分界线
 public struct RefreshScroll<Content: View>: View {
     private let indicatorTop: CGFloat
+    @Binding private var scrolled: Bool
     private let refresh: () async -> Void
     private let content: (ScrollViewProxy) -> Content
     @State private var pulled: CGFloat = 0
     @State private var stage = Stage.off
 
-    public init(indicatorTop: CGFloat = 0, refresh: @escaping () async -> Void, @ViewBuilder content: @escaping (ScrollViewProxy) -> Content) {
+    public init(
+        indicatorTop: CGFloat = 0,
+        scrolled: Binding<Bool> = .constant(false),
+        refresh: @escaping () async -> Void,
+        @ViewBuilder content: @escaping (ScrollViewProxy) -> Content
+    ) {
         self.indicatorTop = indicatorTop
+        _scrolled = scrolled
         self.refresh = refresh
         self.content = content
     }
@@ -50,19 +58,24 @@ public struct RefreshScroll<Content: View>: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: 0)
-                        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(space)).minY }) { pulled = max($0, 0) }
+                        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(space)).minY }) { top in
+                            pulled = max(top, 0)
+                            if scrolled != (top < 0) { scrolled = top < 0 }
+                        }
                     content(proxy)
                 }
             }
             .coordinateSpace(.named(space))
             .contentMargins(.top, holding ? threshold : 0, for: .scrollContent)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0).onEnded { _ in released() }
-            )
             .overlay(alignment: .top) { indicator }
             .onChange(of: pulled) { _, now in
-                if case .closed = stage, now == 0 { stage = .off }
+                switch stage {
+                case .off where now >= threshold: start()
+                case .closed where now == 0: stage = .off
+                default: break
+                }
             }
+            .onDisappear { scrolled = false }
         }
     }
 
@@ -74,9 +87,8 @@ public struct RefreshScroll<Content: View>: View {
         }
     }
 
-    /// 松手：拉够了就开始刷新，刷新完让圆弧合上，合上了内容收回去
-    private func released() {
-        guard case .off = stage, pulled >= threshold else { return }
+    /// 拉够了：开始刷新，刷新完让圆弧合上，合上了内容收回去
+    private func start() {
         let since = Date.now
         withAnimation(settle) { stage = .spinning(since: since) }
         Task {

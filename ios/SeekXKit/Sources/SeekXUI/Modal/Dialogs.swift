@@ -139,13 +139,15 @@ public struct ActionPanel: View {
     }
 }
 
-/// 从底部升起、贴着底边的面板，放不下时上下滚动；dismissible 为 true 时点遮罩、往下拖都能收起。放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`
+/// 从底部升起、贴着底边的面板，放不下时面板里面上下滚动；dismissible 为 true 时点遮罩、往下拖都能收起。放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`。
+/// 往下拖用系统的上下滚动来做：面板上面垫着一屏高的空白，一起放在滚动里，往下滚就是往下拖面板；点和拖由系统分辨，开始拖了手指下的按钮就不算点
 public struct BottomPanel<Content: View>: View {
     private let dismissible: Bool
     private let content: Content
     @Environment(ModalPresentation.self) private var modal
-    @State private var drag: CGFloat = 0
-    @State private var height: CGFloat = 0
+    /// 面板露出来几成，遮罩跟着变淡
+    @State private var shown: CGFloat = 1
+    @State private var panelHeight: CGFloat = 0
 
     public init(dismissible: Bool = true, @ViewBuilder content: () -> Content) {
         self.dismissible = dismissible
@@ -153,48 +155,89 @@ public struct BottomPanel<Content: View>: View {
     }
 
     public var body: some View {
-        ModalLayer(dismissible: dismissible, alignment: .bottom, transition: ModalMotion.sheet) {
-            FitScroll { inner }
-            .pageWidth()
-            .background {
-                // 底色铺到屏幕底边，底部横条那一截也是面板
-                UnevenRoundedRectangle(topLeadingRadius: panelRadius, topTrailingRadius: panelRadius)
-                    .fill(Theme.dialogSurface)
-                    .ignoresSafeArea(edges: .bottom)
-            }
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-            .offset(y: drag)
-            .gesture(pull, including: dismissible ? .all : .subviews)
+        if dismissible {
+            pullable
+        } else {
+            ModalLayer(dismissible: false, alignment: .bottom, transition: ModalMotion.sheet) { panel }
         }
     }
 
-    private var inner: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(EdgeInsets(top: 22, leading: 20, bottom: 24, trailing: 20))
+    private var panel: some View {
+        FitScroll {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(EdgeInsets(top: 22, leading: 20, bottom: 24, trailing: 20))
+        }
+        .pageWidth()
+        .background {
+            // 底色铺到屏幕底边，底部横条那一截也是面板
+            UnevenRoundedRectangle(topLeadingRadius: panelRadius, topTrailingRadius: panelRadius)
+                .fill(Theme.dialogSurface)
+                .ignoresSafeArea(edges: .bottom)
+        }
     }
 
-    /// 往下拖面板跟着手走，往上拖越拉越费劲；松手时拖得够远或甩得够快就收起，否则弹回去
-    private var pull: some Gesture {
-        DragGesture()
-            .onChanged { value in
-                let y = value.translation.height
-                drag = y > 0 ? y : -resistance(-y)
-            }
-            .onEnded { value in
-                let reach = max(value.translation.height, value.predictedEndTranslation.height / 2)
-                if reach > height * panelDismissFraction {
-                    modal.dismiss()
-                } else {
-                    withAnimation(.spring(duration: 0.3, bounce: 0)) { drag = 0 }
+    /// 能拖走的：上下两块一样高，都和放面板的地方一样高，上面一块是空白，下面一块底部放着面板；一开始滚到最下面，面板全露出来。
+    /// 往下滚面板跟着往下走，面板全出了屏幕就收起；松手时露出来不到 3/4 就滚到面板刚好全出屏幕，否则弹回去
+    private var pullable: some View {
+        ZStack(alignment: .bottom) {
+            if modal.isShown {
+                Rectangle()
+                    .fill(Theme.panelScrim)
+                    .opacity(shown)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { modal.dismiss() }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                    .zIndex(0)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        outside.containerRelativeFrame(.vertical)
+                        ZStack(alignment: .bottom) {
+                            outside
+                            panel.onGeometryChange(for: CGFloat.self, of: { proxy in
+                                let top = proxy.frame(in: .scrollView).minY
+                                guard let room = proxy.bounds(of: .scrollView)?.height, proxy.size.height > 0 else { return 1 }
+                                return min(max((room - top) / proxy.size.height, 0), 1)
+                            }) { shown = $0 }
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { panelHeight = $0 }
+                        }
+                        .containerRelativeFrame(.vertical)
+                    }
+                }
+                .defaultScrollAnchor(.bottom)
+                .scrollTargetBehavior(PanelSnap(panelHeight: panelHeight))
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+                .transition(ModalMotion.sheet)
+                .zIndex(1)
+                .onChange(of: shown) { _, now in
+                    if now <= 0 { modal.dismiss() }
                 }
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
-    /// 往上拖过头时露出来的距离：越拉越费劲
-    private func resistance(_ distance: CGFloat) -> CGFloat {
-        let limit: CGFloat = 24
-        return limit * (1 - 1 / (distance / limit + 1))
+    /// 面板外面的空白：点一下收起，和点遮罩一样
+    private var outside: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { modal.dismiss() }
+            .accessibilityHidden(true)
+    }
+}
+
+/// 能拖走的底部面板松手时停在哪：露出来不到 3/4 就停在面板刚好全出屏幕的地方，否则回到全露出来（滚到最下面）
+private struct PanelSnap: ScrollTargetBehavior {
+    let panelHeight: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let open = context.contentSize.height - context.containerSize.height
+        guard open > 0, panelHeight > 0 else { return }
+        let hidden = max(open - panelHeight, 0)
+        target.rect.origin.y = target.rect.minY < open - panelHeight * panelDismissFraction ? hidden : open
     }
 }
 

@@ -6,5 +6,5 @@ import Foundation
 let toastDuration: Duration = .milliseconds(2500)
 let toastUndoDuration: Duration = .seconds(4)
 
-/// 贴着底边的面板往下拖过自己高度的几成松手就收起，没到就弹回去：四分之一，看得出是要关；甩得快时按甩到的一半位置算
+/// 贴着底边的面板往下拖过自己高度的几成松手就收起，没到就弹回去：四分之一，看得出是要关；甩的时候按系统算出的会滑到哪里算
 let panelDismissFraction: CGFloat = 0.25
