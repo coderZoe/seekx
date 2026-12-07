@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import SwiftDraw
 import UIKit
 
 /// 显示站点图片用的加载：和页面请求一样带网页的浏览器标识和当前账号的 Cookie，照网页带上来源，http 的地址改用 https 去取。
@@ -33,7 +34,7 @@ public final class SiteImages {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
             await cookies.save(from: http, for: http.url ?? url)
-            guard let image = await Self.decode(data) else { return nil }
+            guard let image = await Self.decode(data, svg: http.mimeType == "image/svg+xml", scale: UITraitCollection.current.displayScale) else { return nil }
             decoded.setObject(image, forKey: address as NSString, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
             return image
         } catch {
@@ -74,9 +75,11 @@ public final class SiteImages {
         return parts.url
     }
 
-    /// 在后台把图解出来，显示时不用再解
+    /// 在后台把图解出来，显示时不用再解。SVG（站点给没设头像的人的默认头像就是，地址照样以 .png 结尾）系统解不了，
+    /// 按它自己的大小、屏幕的倍数画成位图
     @concurrent
-    private nonisolated static func decode(_ data: Data) async -> UIImage? {
-        await UIImage(data: data)?.byPreparingForDisplay()
+    private nonisolated static func decode(_ data: Data, svg: Bool, scale: CGFloat) async -> UIImage? {
+        if svg { return SVG(data: data)?.rasterize(scale: scale) }
+        return await UIImage(data: data)?.byPreparingForDisplay()
     }
 }

@@ -14,12 +14,13 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.5"),
+        .package(url: "https://github.com/swhitty/SwiftDraw.git", exact: "0.31.0"),
     ],
     targets: [
         .target(name: "CommonMark", exclude: ["LICENSE"], resources: [.copy("Resources/entities.txt")]),
         .target(name: "SeekXCore", dependencies: ["CommonMark", "SwiftSoup"]),
         .target(name: "SeekXUI", dependencies: ["SeekXCore"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
-        .target(name: "SeekXData", dependencies: ["SeekXCore"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .target(name: "SeekXData", dependencies: ["SeekXCore", "SwiftDraw"], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXAccount", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXHome", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]
