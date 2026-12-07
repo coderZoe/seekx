@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5EE000000000000000000012 /* SeekXUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE000000000000000000011 /* SeekXUI */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		5EE000000000000000000005 /* SeekX.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SeekX.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5EE000000000000000000012 /* SeekXUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = SeekX;
 			packageProductDependencies = (
+				5EE000000000000000000011 /* SeekXUI */,
 			);
 			productName = SeekX;
 			productReference = 5EE000000000000000000005 /* SeekX.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = 5EE000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5EE000000000000000000010 /* XCLocalSwiftPackageReference "SeekXKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5EE000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -264,6 +273,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5EE000000000000000000010 /* XCLocalSwiftPackageReference "SeekXKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = SeekXKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5EE000000000000000000011 /* SeekXUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SeekXUI;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 5EE000000000000000000001 /* Project object */;
 }
