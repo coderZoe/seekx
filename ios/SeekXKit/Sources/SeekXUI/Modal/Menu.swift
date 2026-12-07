@@ -78,10 +78,7 @@ private struct MenuCard<Items: View>: View {
     let items: () -> Items
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            list
-            ScrollView { list }
-        }
+        FitScroll { list }
         .frame(minWidth: menuMinWidth)
         .fixedSize(horizontal: true, vertical: false)
         .background(Theme.menuSurface, in: RoundedRectangle(cornerRadius: menuRadius))

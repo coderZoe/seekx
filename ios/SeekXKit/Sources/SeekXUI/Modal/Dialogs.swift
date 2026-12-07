@@ -48,10 +48,7 @@ public struct AlertDialog<Content: View>: View {
     public var body: some View {
         ModalLayer(dismissible: dismissible, alignment: .center, transition: ModalMotion.card) {
             VStack(spacing: 0) {
-                ViewThatFits(in: .vertical) {
-                    header
-                    ScrollView { header }
-                }
+                FitScroll { header }
                 Hairline()
                 if actions.count <= 2 {
                     HStack(spacing: 0) {
@@ -157,10 +154,7 @@ public struct BottomPanel<Content: View>: View {
 
     public var body: some View {
         ModalLayer(dismissible: dismissible, alignment: .bottom, transition: ModalMotion.sheet) {
-            ViewThatFits(in: .vertical) {
-                inner
-                ScrollView { inner }
-            }
+            FitScroll { inner }
             .pageWidth()
             .background {
                 // 底色铺到屏幕底边，底部横条那一截也是面板
