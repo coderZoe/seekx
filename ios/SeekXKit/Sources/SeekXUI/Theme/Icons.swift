@@ -6,7 +6,7 @@ public enum Icon: String, CaseIterable, Sendable {
     /// 返回：细线的向左折角，照苹果和微信的返回
     case back
     case block, chicken, comments, copy, diamond, disclosure, edit, error, image, lock, moreHoriz, openInNew, post, reply, star, stardust, textFields, upvote, views, visibility, visibilityOff
-    case add, check, checkCircle, close, dropDown, menu, search, arrowLeft, arrowRight
+    case add, check, checkCircle, close, dropDown, menu, search, arrowLeft, arrowRight, person
 }
 
 extension Image {

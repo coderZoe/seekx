@@ -52,6 +52,12 @@ public final class Forum {
     /// 我的屏蔽名单
     public let blocks: Blocks
 
+    /// 首页搜索的搜索历史
+    public let searchHistory: SearchHistory
+
+    /// 用户
+    public let members: Members
+
     /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
     public var postFilter: PostFilter {
         PostFilter(
@@ -76,6 +82,8 @@ public final class Forum {
         history = History(sessionStore: sessionStore, settings: settings)
         blockedPosts = BlockedPosts(sessionStore: sessionStore)
         blocks = Blocks(site: site, sessionStore: sessionStore)
+        searchHistory = SearchHistory(sessionStore: sessionStore)
+        members = Members(site: site, sessionStore: sessionStore, searches: searches)
     }
 
 }

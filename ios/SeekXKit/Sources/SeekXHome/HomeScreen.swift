@@ -58,10 +58,12 @@ final class HomeModel {
     }
 }
 
-/// 首页：顶栏是分区抽屉的入口、当前分区和排序，下面是帖子列表；reselected 在又点了底部栏这一格时变，列表回到顶部并刷新
+/// 首页：顶栏是分区抽屉的入口、当前分区和排序，登录着时右边是搜索（onSearch 由外壳盖上 `HomeSearch`），下面是帖子列表；
+/// reselected 在又点了底部栏这一格时变，列表回到顶部并刷新
 public struct HomeScreen: View {
     private let forum: Forum
     private let toasts: ToastState
+    private let onSearch: () -> Void
     private let onOpenPost: (PostSummary) -> Void
     private let reselected: Int
     @State private var model: HomeModel
@@ -69,9 +71,10 @@ public struct HomeScreen: View {
     @State private var scrolled = false
     @Environment(\.scenePhase) private var scenePhase
 
-    public init(forum: Forum, toasts: ToastState, reselected: Int, onOpenPost: @escaping (PostSummary) -> Void) {
+    public init(forum: Forum, toasts: ToastState, reselected: Int, onSearch: @escaping () -> Void, onOpenPost: @escaping (PostSummary) -> Void) {
         self.forum = forum
         self.toasts = toasts
+        self.onSearch = onSearch
         self.reselected = reselected
         self.onOpenPost = onOpenPost
         _model = State(initialValue: HomeModel(forum: forum))
@@ -83,6 +86,10 @@ public struct HomeScreen: View {
                 SortedTitle(title: model.view.category?.name ?? "全部", sort: model.view.sort, afterButton: true, onSelect: model.selectSort)
             } navigation: {
                 PlainIconButton("选择分区") { drawerOpen = true } content: { Image(icon: .menu) }
+            } actions: {
+                if case .loggedIn = forum.login.session {
+                    PlainIconButton("搜索", action: onSearch) { Image(icon: .search) }
+                }
             }
             PostList(
                 posts: model.posts,
@@ -92,7 +99,7 @@ public struct HomeScreen: View {
                 reselected: reselected,
                 scrolled: $scrolled,
                 onOpenPost: onOpenPost,
-                onBlock: block
+                onBlock: { blockPost($0, in: forum.blockedPosts, toasts: toasts) }
             )
             .id(model.view)
         }
@@ -104,13 +111,6 @@ public struct HomeScreen: View {
         .task(id: scenePhase) {
             if scenePhase == .active { forum.blocks.retryIfFailed() }
         }
-    }
-
-    /// 左滑屏蔽一个帖子：记进屏蔽的帖子，列表里就不再显示，提示一声、能撤销
-    private func block(_ post: PostSummary) {
-        let blockedPosts = forum.blockedPosts
-        blockedPosts.block(post)
-        toasts.show(.done("已屏蔽这个帖子") { blockedPosts.unblock(post.id) })
     }
 }
 

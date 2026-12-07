@@ -17,6 +17,8 @@ struct MainTabs: View {
     @State private var toasts = ToastState()
     /// 每一格又被点了几次：首页、推荐阅读的列表回到顶部并刷新
     @State private var reselects: [Tab: Int] = [:]
+    /// 首页的搜索盖着：连底部栏一起盖住
+    @State private var searching = false
     @Environment(\.column) private var column
 
     var body: some View {
@@ -45,13 +47,27 @@ struct MainTabs: View {
             .barTextSize()
         }
         .background(Theme.surface)
+        .overlay {
+            if searching {
+                HomeSearch(forum: forum, toasts: toasts) { post in
+                    nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
+                } onOpenProfile: { member in
+                    nav.open(.profile(uid: member.uid, name: member.name), from: column)
+                } onClose: {
+                    withAnimation(HomeSearch.fade) { searching = false }
+                }
+                .transition(.opacity)
+            }
+        }
     }
 
     @ViewBuilder
     private func page(_ tab: Tab) -> some View {
         switch tab {
         case .home:
-            HomeScreen(forum: forum, toasts: toasts, reselected: reselects[.home, default: 0]) { post in
+            HomeScreen(forum: forum, toasts: toasts, reselected: reselects[.home, default: 0]) {
+                withAnimation(HomeSearch.fade) { searching = true }
+            } onOpenPost: { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
             }
         default: Placeholder(text: "\(tab.label)之后做")

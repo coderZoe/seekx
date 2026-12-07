@@ -66,6 +66,7 @@ struct AppRoot: View {
             switch route {
             case .login(let uid, let note): LoginScreen(forum: forum, uid: uid, note: note) { nav.close() }
             case .post(_, let title, _): Placeholder(text: title ?? "帖子")
+            case .profile(let uid, let name): Placeholder(text: name ?? "用户 \(uid)")
             }
         }
         .toolbar(.hidden, for: .navigationBar)

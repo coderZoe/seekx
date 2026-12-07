@@ -10,28 +10,27 @@ private let clearMark: CGFloat = 12
 /// 离顶栏右边多远：顶栏的标题位置右边几乎贴着屏幕，框要和左边返回按钮外的留白差不多
 private let barEndGap: CGFloat = 16
 
-/// 顶栏里的搜索框，照苹果的搜索栏：圆角浅灰底，前面放大镜（给了 leading 就换成它），打了字后面出现清除按钮；按键盘上的搜索时收起键盘再调 onSearch，
-/// focus 为 true 时出现就弹出键盘；顶栏是灰底时 container 传白色
+/// 顶栏里的搜索框，照苹果的搜索栏：圆角浅灰底，前面放大镜（给了 leading 就换成它），打了字后面出现清除按钮；按键盘上的搜索时收起键盘再调 onSearch。
+/// 键盘弹不弹由用它的页面经 focused 决定；顶栏是灰底时 container 传白色
 public struct SearchField<Leading: View>: View {
     @Binding private var query: String
     private let placeholder: String
-    private let focusOnAppear: Bool
+    private let focused: FocusState<Bool>.Binding
     private let container: ThemeColor
     private let leading: Leading
     private let onSearch: () -> Void
-    @FocusState private var focused: Bool
 
     public init(
         query: Binding<String>,
         placeholder: String,
-        focus: Bool = true,
+        focused: FocusState<Bool>.Binding,
         container: ThemeColor = Theme.fill,
         onSearch: @escaping () -> Void = {},
         @ViewBuilder leading: () -> Leading
     ) {
         self._query = query
         self.placeholder = placeholder
-        self.focusOnAppear = focus
+        self.focused = focused
         self.container = container
         self.onSearch = onSearch
         self.leading = leading()
@@ -50,9 +49,9 @@ public struct SearchField<Leading: View>: View {
                 .foregroundStyle(Theme.onSurface)
                 .tint(Theme.primary)
                 .submitLabel(.search)
-                .focused($focused)
+                .focused(focused)
                 .onSubmit {
-                    focused = false
+                    focused.wrappedValue = false
                     onSearch()
                 }
                 .padding(.horizontal, 8)
@@ -76,13 +75,12 @@ public struct SearchField<Leading: View>: View {
         .frame(minHeight: fieldHeight)
         .background(container, in: RoundedRectangle(cornerRadius: fieldRadius))
         .padding(.trailing, barEndGap)
-        .onAppear { if focusOnAppear { focused = true } }
     }
 }
 
 extension SearchField where Leading == EmptyView {
-    public init(query: Binding<String>, placeholder: String, focus: Bool = true, container: ThemeColor = Theme.fill, onSearch: @escaping () -> Void = {}) {
-        self.init(query: query, placeholder: placeholder, focus: focus, container: container, onSearch: onSearch) { EmptyView() }
+    public init(query: Binding<String>, placeholder: String, focused: FocusState<Bool>.Binding, container: ThemeColor = Theme.fill, onSearch: @escaping () -> Void = {}) {
+        self.init(query: query, placeholder: placeholder, focused: focused, container: container, onSearch: onSearch) { EmptyView() }
     }
 }
 
@@ -91,6 +89,7 @@ public struct SubmitSearchField: View {
     private let placeholder: String
     private let onSearch: (String) -> Void
     @State private var input = ""
+    @FocusState private var focused: Bool
 
     public init(placeholder: String, onSearch: @escaping (String) -> Void) {
         self.placeholder = placeholder
@@ -98,9 +97,10 @@ public struct SubmitSearchField: View {
     }
 
     public var body: some View {
-        SearchField(query: $input, placeholder: placeholder, onSearch: {
+        SearchField(query: $input, placeholder: placeholder, focused: $focused, onSearch: {
             let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { onSearch(trimmed) }
         })
+        .onAppear { focused = true }
     }
 }

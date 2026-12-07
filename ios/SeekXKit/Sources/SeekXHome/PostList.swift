@@ -19,26 +19,37 @@ private let boneCards = 10
 /// 列表最上面的锚点，回到顶部时滚到这里
 let listTop = "top"
 
-/// 连续滑动的帖子列表：最上面是轮播置顶，下面是按 filter 显示的帖子，看过的（marked）标题淡一些，普通帖子能左滑屏蔽；能下拉刷新，滑到快底时接着取
+/// 连续滑动的帖子列表：最上面是轮播置顶，下面是按 filter 显示的帖子，看过的（marked）标题淡一些，普通帖子能左滑屏蔽；
+/// refreshable 为 true 时能下拉刷新，滑到快底时接着取；highlight 是搜索的词，标题里的这些词用主题色标出来
 struct PostList: View {
     let posts: PagedList<PostSummary, Int>
     let rotating: [PostSummary]
     let filter: PostFilter
     let marked: Records<Int, Visit>
+    var refreshable = true
+    var highlight: String?
     /// 再点底部栏这一格时变：先回到顶部，再刷新
-    let reselected: Int
+    var reselected = 0
     @Binding var scrolled: Bool
     let onOpenPost: (PostSummary) -> Void
     let onBlock: (PostSummary) -> Void
     @State private var swipes = SwipeGroup()
 
+    /// 下拉刷新做什么，不能下拉刷新时为 nil
+    private var refresh: (() async -> Void)? {
+        guard refreshable else { return nil }
+        let posts = posts
+        return { await posts.refresh() }
+    }
+
     var body: some View {
         let shown = posts.items.filter(filter.shows)
         let shownRotating = rotating.filter(filter.showsRotating)
+        let words = highlight.map(searchWords) ?? []
         if shown.isEmpty {
             PageStatus(posts: posts)
         } else {
-            RefreshScroll(scrolled: $scrolled, refresh: posts.refresh) { proxy in
+            RefreshScroll(scrolled: $scrolled, refresh: refresh) { proxy in
                 LazyVStack(spacing: 0) {
                     Color.clear.frame(height: 0).id(listTop)
                     if !shownRotating.isEmpty {
@@ -65,7 +76,7 @@ struct PostList: View {
                                     onAction: { onBlock(post) },
                                     onClick: { onOpenPost(post) }
                                 ) {
-                                    PostCard(post: post, seen: marked.contains(post.id))
+                                    PostCard(post: post, seen: marked.contains(post.id), words: words)
                                 }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
@@ -90,14 +101,15 @@ struct PostList: View {
     }
 }
 
-/// 帖子卡片：上面是标题，看过的（seen）淡一些；下面一行左边是头像、作者、分区、时间，右边是计数
+/// 帖子卡片：上面是标题，看过的（seen）淡一些，words 里的词用主题色标出来；下面一行左边是头像、作者、分区、时间，右边是计数
 private struct PostCard: View {
     let post: PostSummary
     let seen: Bool
+    let words: [String]
 
     var body: some View {
         CardLayout {
-            Text(post.title)
+            Text(marked(post.title, words: words))
                 .textStyle(.titleMedium)
                 .foregroundStyle(seen ? Theme.visitedTitle : Theme.onSurface)
                 .lineLimit(2)
@@ -251,4 +263,22 @@ private struct PageStatus: View {
             }
         }
     }
+}
+
+/// 搜索框里的字按空格（半角、全角）分成的几个词
+private func searchWords(_ query: String) -> [String] {
+    query.split(whereSeparator: { $0 == " " || $0 == "\u{3000}" }).map(String.init)
+}
+
+/// text 里出现 words 中任何一个词（不分大小写）的地方用主题色
+private func marked(_ text: String, words: [String]) -> AttributedString {
+    var result = AttributedString(text)
+    for word in words {
+        var from = text.startIndex
+        while let found = text.range(of: word, options: .caseInsensitive, range: from..<text.endIndex) {
+            if let range = Range(found, in: result) { result[range].foregroundColor = Theme.primary.color }
+            from = found.upperBound
+        }
+    }
+    return result
 }

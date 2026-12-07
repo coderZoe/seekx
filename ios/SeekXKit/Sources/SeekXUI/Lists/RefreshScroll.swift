@@ -31,12 +31,13 @@ private enum Stage {
 }
 
 /// 能下拉刷新的列表：往下拉时内容跟着手指往下挪（系统列表自带的回弹），露出上面的细线圆弧，圆弧一点点画出来；
-/// 和系统的下拉刷新一样，拉够了就换成转圈开始刷新，不用等松手，松手后内容停在圆弧下面；刷新完圆弧长成一整圈、合上，内容再收回去；indicatorTop 是内容最上面被别的东西压住多高，refresh 等刷新做完再返回；
+/// 和系统的下拉刷新一样，拉够了就换成转圈开始刷新，不用等松手，松手后内容停在圆弧下面；刷新完圆弧长成一整圈、合上，内容再收回去；indicatorTop 是内容最上面被别的东西压住多高，refresh 等刷新做完再返回，
+/// 为 nil 时不能下拉刷新，往下拉只是回弹；
 /// scrolled 是内容往上滚过、最上面藏到了上沿后面，顶栏靠它画分界线
 public struct RefreshScroll<Content: View>: View {
     private let indicatorTop: CGFloat
     @Binding private var scrolled: Bool
-    private let refresh: () async -> Void
+    private let refresh: (() async -> Void)?
     private let content: (ScrollViewProxy) -> Content
     @State private var pulled: CGFloat = 0
     @State private var stage = Stage.off
@@ -44,7 +45,7 @@ public struct RefreshScroll<Content: View>: View {
     public init(
         indicatorTop: CGFloat = 0,
         scrolled: Binding<Bool> = .constant(false),
-        refresh: @escaping () async -> Void,
+        refresh: (() async -> Void)?,
         @ViewBuilder content: @escaping (ScrollViewProxy) -> Content
     ) {
         self.indicatorTop = indicatorTop
@@ -67,10 +68,12 @@ public struct RefreshScroll<Content: View>: View {
             }
             .coordinateSpace(.named(space))
             .contentMargins(.top, holding ? threshold : 0, for: .scrollContent)
-            .overlay(alignment: .top) { indicator }
+            .overlay(alignment: .top) {
+                if refresh != nil { indicator }
+            }
             .onChange(of: pulled) { _, now in
                 switch stage {
-                case .off where now >= threshold: start()
+                case .off where now >= threshold: if let refresh { start(refresh) }
                 case .closed where now == 0: stage = .off
                 default: break
                 }
@@ -88,7 +91,7 @@ public struct RefreshScroll<Content: View>: View {
     }
 
     /// 拉够了：开始刷新，刷新完让圆弧合上，合上了内容收回去
-    private func start() {
+    private func start(_ refresh: @escaping () async -> Void) {
         let since = Date.now
         withAnimation(settle) { stage = .spinning(since: since) }
         Task {

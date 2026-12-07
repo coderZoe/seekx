@@ -7,6 +7,8 @@ enum Route: Hashable {
     case login(uid: Int?, note: String?)
     /// 帖子页
     case post(id: Int, title: String?, floor: Int?)
+    /// 用户主页：name 是打开前已经知道的名字，主页先显示着
+    case profile(uid: Int, name: String?)
 }
 
 /// 底部栏的一格和它的名字
