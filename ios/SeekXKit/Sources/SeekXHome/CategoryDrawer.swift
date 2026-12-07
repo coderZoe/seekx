@@ -49,7 +49,7 @@ struct CategoryDrawer: View {
             HStack(spacing: 16) {
                 Group {
                     if let icon {
-                        Image(icon, bundle: .module).resizable().scaledToFit()
+                        Image(decorative: icon, bundle: .module).resizable().scaledToFit()
                     } else {
                         Color.clear
                     }

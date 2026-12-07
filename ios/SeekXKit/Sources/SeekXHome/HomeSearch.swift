@@ -220,7 +220,7 @@ private struct SearchHistoryPanel: View {
                 .offset(x: 6)
             } else {
                 PlainIconButton("删除搜索历史") { editing = true } content: {
-                    Image("trashLine", bundle: .module).resizable().scaledToFit().frame(width: trashIcon, height: trashIcon)
+                    Image(decorative: "trashLine", bundle: .module).resizable().scaledToFit().frame(width: trashIcon, height: trashIcon)
                         .foregroundStyle(Theme.outline)
                 }
                 .offset(x: trashOverhang)

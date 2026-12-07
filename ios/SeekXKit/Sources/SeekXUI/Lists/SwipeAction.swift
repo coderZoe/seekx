@@ -100,6 +100,8 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
                 HStack(spacing: 0) {
                     Button { tapContent(proxy) } label: { content }
                         .buttonStyle(.highlight)
+                        // 读屏聚焦的是这个按钮，操作挂在它上面：读屏用户在操作菜单里选，不用左滑
+                        .accessibilityAction(named: label, onAction)
                         .containerRelativeFrame(.horizontal)
                         // 只平移内容这一块：量滚动位置的那一层不跟着动，滚开多少还是滚开多少
                         .offset(x: -leaving)
@@ -128,7 +130,6 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
             .onChange(of: group.open) { _, open in
                 if open != AnyHashable(id), offset > 0 { withAnimation(slide) { proxy.scrollTo(Spot.content, anchor: .leading) } }
             }
-            .accessibilityAction(named: label, onAction)
         }
     }
 

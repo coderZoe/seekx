@@ -10,9 +10,9 @@ public enum Icon: String, CaseIterable, Sendable {
 }
 
 extension Image {
-    /// app 自己的图标，默认 24 大小
+    /// app 自己的图标，默认 24 大小。图标是装饰，读屏不念它的文件名；要说明的由所在的按钮或旁边的字说
     public init(icon: Icon) {
-        self.init(icon.rawValue, bundle: .module)
+        self.init(decorative: icon.rawValue, bundle: .module)
     }
 
     /// 图标缩放到 size 见方

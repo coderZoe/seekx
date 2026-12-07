@@ -69,7 +69,8 @@ public struct RefreshScroll<Content: View>: View {
             .coordinateSpace(.named(space))
             .contentMargins(.top, holding ? threshold : 0, for: .scrollContent)
             .overlay(alignment: .top) {
-                if refresh != nil { indicator }
+                // 往下拉着或正在刷新时才放圆弧；没拉时不留一个缩到 0 的视图：缩到 0 的视图位置算出来是无穷大，读屏还会留下一个空节点
+                if refresh != nil, pulled > 0 || holding { indicator }
             }
             .onChange(of: pulled) { _, now in
                 switch stage {
