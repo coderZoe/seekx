@@ -115,6 +115,9 @@ final class SessionStore {
     /// 登录、退出、换账号时发出
     @ObservationIgnored let loginChanged = Signal()
 
+    @ObservationIgnored private var identityFollowers: [(Identity) -> Void] = []
+    @ObservationIgnored private var loginFollowers: [(Int?) -> Void] = []
+
     init() {
         let saved = Self.read(UserDefaults.standard)
         stored = saved
@@ -133,6 +136,16 @@ final class SessionStore {
 
     /// 手机上记着的这个账号，没有时为 nil
     func account(_ uid: Int) -> AccountRecord? { stored.find(uid) }
+
+    /// 身份变了（登录、退出、换账号）时马上调 action，参数是新的身份
+    func followIdentity(_ action: @escaping (Identity) -> Void) {
+        identityFollowers.append(action)
+    }
+
+    /// 登录着的账号变了时马上调 action：登录、退出、换账号、登录失效和重新登录，参数是登录着的账号的 uid，没有时为 nil
+    func followLogin(_ action: @escaping (Int?) -> Void) {
+        loginFollowers.append(action)
+    }
 
     /// 登录着的账号；没登录或登录已失效时抛出 `loginRequired`，没登录时 message 是给用户看的原因
     func requireUser(_ message: String) throws -> CurrentUser {
@@ -198,10 +211,13 @@ final class SessionStore {
 
     private func set(_ next: Accounts) {
         guard next != stored else { return }
+        let before = session
         stored = next
         session = next.session
         accounts = next.shown
         if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: accountsKey) }
+        if session.identity != before.identity { identityFollowers.forEach { $0(session.identity) } }
+        if session.user?.uid != before.user?.uid { loginFollowers.forEach { $0(session.user?.uid) } }
     }
 
     private static func read(_ defaults: UserDefaults) -> Accounts {

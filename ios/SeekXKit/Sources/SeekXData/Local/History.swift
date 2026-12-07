@@ -1,0 +1,49 @@
+@_spi(SiteAccess) import SeekXCore
+import Foundation
+
+private let fileName = "history.json"
+
+/// 浏览历史里的一个帖子，都是看的时候记下的：标题、分区、阅读权限、楼主（不知道时没有）、几时看的。浏览数、回复数这些会变的不记
+nonisolated public struct Visit: Codable, Hashable, Sendable {
+    public let postId: Int
+    public let title: String
+    public let category: String?
+    private let rank: Int
+    public let opUid: Int?
+    public let opName: String?
+    public let viewedAt: Date
+
+    fileprivate init(postId: Int, title: String, category: String?, readLimit: ReadLimit?, op: SiteUser?) {
+        self.postId = postId
+        self.title = title
+        self.category = category
+        rank = ReadLimit.rankOf(readLimit)
+        opUid = op?.uid
+        opName = op?.name
+        viewedAt = .now
+    }
+
+    public var readLimit: ReadLimit? { ReadLimit.of(rank) }
+}
+
+/// 浏览历史，按身份存在本机：点开帖子、内容取到时记一条，同一个帖子再看时换上新的标题和时间并排到最前
+public final class History {
+    private let records: IdentityRecords<Int, Visit>
+    private let settings: Settings
+
+    init(sessionStore: SessionStore, settings: Settings) {
+        records = IdentityRecords(sessionStore: sessionStore, fileName: fileName, limit: maxVisits, key: \.postId)
+        self.settings = settings
+    }
+
+    /// 当前身份看过的帖子，从新到旧
+    public var visits: Records<Int, Visit> { records.records }
+
+    /// 帖子列表里要标成看过的帖子：设置里打开了"标出看过的帖子"时是看过的帖子，关掉时没有
+    public var marked: Records<Int, Visit> { settings.markVisited ? records.records : Records() }
+
+    /// 看了一个帖子：op 是楼主，不知道时为 nil
+    public func record(postId: Int, title: String, category: String?, readLimit: ReadLimit?, op: SiteUser?) {
+        records.put(postId) { _ in Visit(postId: postId, title: title, category: category, readLimit: readLimit, op: op) }
+    }
+}

@@ -16,28 +16,44 @@ private let boneCards = 10
 /// 列表最上面的锚点，回到顶部时滚到这里
 let listTop = "top"
 
-/// 连续滑动的帖子列表，能下拉刷新，滑到快底时接着取
+/// 连续滑动的帖子列表：最上面是轮播置顶，下面是按 filter 显示的帖子，看过的（marked）标题淡一些；能下拉刷新，滑到快底时接着取
 struct PostList: View {
     let posts: PagedList<PostSummary, Int>
-    let onOpenPost: (PostSummary) -> Void
+    let rotating: [PostSummary]
+    let filter: PostFilter
+    let marked: Records<Int, Visit>
     /// 再点底部栏这一格时变：先回到顶部，再刷新
     let reselected: Int
+    @Binding var scrolled: Bool
+    let onOpenPost: (PostSummary) -> Void
 
     var body: some View {
-        if posts.items.isEmpty {
+        let shown = posts.items.filter(filter.shows)
+        let shownRotating = rotating.filter(filter.showsRotating)
+        if shown.isEmpty {
             PageStatus(posts: posts)
         } else {
-            RefreshScroll(refresh: posts.refresh) { proxy in
+            RefreshScroll(scrolled: $scrolled, refresh: posts.refresh) { proxy in
                 LazyVStack(spacing: 0) {
                     Color.clear.frame(height: 0).id(listTop)
-                    ForEach(Array(posts.items.enumerated()), id: \.element.id) { index, post in
-                        Button { onOpenPost(post) } label: { PostCard(post: post) }
-                            .buttonStyle(.highlight)
-                            .foregroundStyle(Theme.onSurface)
-                            .clipShape(RoundedRectangle(cornerRadius: cardRadius))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 4)
-                            .loadsMore(posts, at: index, of: posts.items.count)
+                    if !shownRotating.isEmpty {
+                        RotatingPinned(posts: shownRotating, marked: marked, onOpenPost: onOpenPost)
+                            .pinnedMargin()
+                    }
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, post in
+                        Group {
+                            if post.pinned {
+                                PinnedStrip(post: post, seen: marked.contains(post.id)) { onOpenPost(post) }
+                                    .pinnedMargin()
+                            } else {
+                                Button { onOpenPost(post) } label: { PostCard(post: post, seen: marked.contains(post.id)) }
+                                    .buttonStyle(.highlight)
+                                    .clipShape(RoundedRectangle(cornerRadius: cardRadius))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 4)
+                            }
+                        }
+                        .loadsMore(posts, at: index, of: shown.count)
                     }
                     PagingStatus(posts).padding(20)
                 }
@@ -51,14 +67,16 @@ struct PostList: View {
     }
 }
 
-/// 帖子卡片：上面是标题，下面一行左边是头像、作者、分区、时间，右边是计数
+/// 帖子卡片：上面是标题，看过的（seen）淡一些；下面一行左边是头像、作者、分区、时间，右边是计数
 private struct PostCard: View {
     let post: PostSummary
+    let seen: Bool
 
     var body: some View {
         CardLayout {
             Text(post.title)
                 .textStyle(.titleMedium)
+                .foregroundStyle(seen ? Theme.visitedTitle : Theme.onSurface)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } author: {
@@ -86,6 +104,7 @@ private struct CardLayout<Title: View, Author: View, Counts: View>: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        .foregroundStyle(Theme.onSurface)
         .background(Theme.surfaceContainerLow)
         .contentShape(Rectangle())
     }

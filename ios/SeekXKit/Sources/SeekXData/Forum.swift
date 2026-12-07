@@ -40,6 +40,28 @@ public final class Forum {
     /// 显示站点图片用的加载
     public let images: SiteImages
 
+    /// app 的设置
+    public let settings = Settings()
+
+    /// 浏览历史
+    public let history: History
+
+    /// 左滑屏蔽的帖子
+    public let blockedPosts: BlockedPosts
+
+    /// 我的屏蔽名单
+    public let blocks: Blocks
+
+    /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
+    public var postFilter: PostFilter {
+        PostFilter(
+            blocks: blocks.list,
+            blockedPosts: blockedPosts.posts,
+            myLevel: settings.hideHighLevelPosts ? sessionStore.session.level : nil,
+            hidePinned: settings.hidePinnedPosts
+        )
+    }
+
     public init() {
         webData = WebData(tokens: siteTokens)
         webData.selected = sessionStore.webData
@@ -51,6 +73,9 @@ public final class Forum {
         login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
         images = SiteImages(site: site, webViews: webViews)
+        history = History(sessionStore: sessionStore, settings: settings)
+        blockedPosts = BlockedPosts(sessionStore: sessionStore)
+        blocks = Blocks(site: site, sessionStore: sessionStore)
     }
 
 }

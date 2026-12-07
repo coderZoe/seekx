@@ -10,10 +10,11 @@ struct HomeView: Hashable {
     var sort = Sort.replyTime
 }
 
-/// 首页：在看什么和它的帖子
+/// 首页：在看什么、它的帖子，和第一页最上面轮流显示的置顶帖
 @Observable
 final class HomeModel {
     private(set) var view = HomeView()
+    private(set) var rotating: [PostSummary] = []
     @ObservationIgnored private(set) var posts: PagedList<PostSummary, Int>!
     @ObservationIgnored private let forum: Forum
     @ObservationIgnored private var watching: Task<Void, Never>?
@@ -24,6 +25,7 @@ final class HomeModel {
             guard let self else { throw CancellationError() }
             let current = view
             let result = try await forum.posts.list(category: current.category?.key, sort: current.sort, page: page)
+            if page == nil { rotating = result.rotating }
             return (result.items, result.next)
         }
         // 登录或退出后重新取
@@ -38,20 +40,36 @@ final class HomeModel {
         watching?.cancel()
     }
 
+    func selectCategory(_ category: SeekXCore.Category?) {
+        guard category?.key != view.category?.key else { return }
+        show(HomeView(category: category, sort: view.sort))
+    }
+
     func selectSort(_ sort: Sort) {
         guard sort != view.sort else { return }
-        view.sort = sort
+        show(HomeView(category: view.category, sort: sort))
+    }
+
+    /// 换成看 next，从第一页重新取
+    private func show(_ next: HomeView) {
+        view = next
+        rotating = []
         posts.restart()
     }
 }
 
-/// 首页：顶栏是当前分区和排序，下面是帖子列表；reselected 在又点了底部栏这一格时变，列表回到顶部并刷新
+/// 首页：顶栏是分区抽屉的入口、当前分区和排序，下面是帖子列表；reselected 在又点了底部栏这一格时变，列表回到顶部并刷新
 public struct HomeScreen: View {
+    private let forum: Forum
     private let onOpenPost: (PostSummary) -> Void
     private let reselected: Int
     @State private var model: HomeModel
+    @State private var drawerOpen = false
+    @State private var scrolled = false
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(forum: Forum, reselected: Int, onOpenPost: @escaping (PostSummary) -> Void) {
+        self.forum = forum
         self.reselected = reselected
         self.onOpenPost = onOpenPost
         _model = State(initialValue: HomeModel(forum: forum))
@@ -59,13 +77,30 @@ public struct HomeScreen: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            TopBar(centered: false) {
-                SortedTitle(title: model.view.category?.name ?? "全部", sort: model.view.sort, afterButton: false, onSelect: model.selectSort)
+            TopBar(centered: false, lined: scrolled) {
+                SortedTitle(title: model.view.category?.name ?? "全部", sort: model.view.sort, afterButton: true, onSelect: model.selectSort)
+            } navigation: {
+                PlainIconButton("选择分区") { drawerOpen = true } content: { Image(icon: .menu) }
             }
-            PostList(posts: model.posts, onOpenPost: onOpenPost, reselected: reselected)
-                .id(model.view)
+            PostList(
+                posts: model.posts,
+                rotating: model.rotating,
+                filter: forum.postFilter,
+                marked: forum.history.marked,
+                reselected: reselected,
+                scrolled: $scrolled,
+                onOpenPost: onOpenPost
+            )
+            .id(model.view)
         }
         .background(Theme.surface)
+        .modal(isPresented: $drawerOpen) {
+            CategoryDrawer(categories: forum.categories.all, selected: model.view.category, onSelect: model.selectCategory)
+        }
+        // 有地方看屏蔽名单时，上次没取到的再取一次：打开首页、回到前台
+        .task(id: scenePhase) {
+            if scenePhase == .active { forum.blocks.retryIfFailed() }
+        }
     }
 }
 
