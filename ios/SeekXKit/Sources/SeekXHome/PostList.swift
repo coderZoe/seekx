@@ -242,7 +242,7 @@ private struct PageStatus: View {
 
     var body: some View {
         if let error = posts.error {
-            StatusView(icon: Image(icon: .error), title: error, action: posts.ended ? nil : StatusAction("重试", action: posts.loadMore))
+            StatusView(icon: Image(icon: .warning), title: error, action: posts.ended ? nil : StatusAction("重试", action: posts.loadMore))
         } else if posts.ended, !posts.loading {
             StatusView(icon: Image(icon: .post), title: "没有帖子")
         } else {

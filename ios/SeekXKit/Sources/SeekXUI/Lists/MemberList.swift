@@ -53,7 +53,7 @@ public struct MemberResults: View {
         if loading {
             MemberListBone()
         } else if let error {
-            StatusView(icon: Image(icon: .error), title: "搜索失败", detail: error, action: StatusAction("重试", action: onRetry))
+            StatusView(icon: Image(icon: .warning), title: "搜索失败", detail: error, action: StatusAction("重试", action: onRetry))
         } else if let members {
             if members.isEmpty {
                 StatusView(icon: Image(icon: .person), title: "没有找到用户")
