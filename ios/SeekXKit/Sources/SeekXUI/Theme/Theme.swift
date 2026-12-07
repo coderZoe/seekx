@@ -314,6 +314,11 @@ nonisolated public enum Theme {
     static let toastDone = ThemeColor.either(light: Palette.gainedDark, dark: Palette.gainedLight)
     static let toastFailed = ThemeColor.either(light: Palette.toastFailedOnDark, dark: Palette.toastFailedOnLight)
 
+    /// 长按弹出的那排按钮：浅色模式是深色胶囊，深色模式是比页面亮一档的深灰胶囊；按钮之间隔一条细线
+    static let textMenuSurface = ThemeColor { $0.isLight ? $0.inverseSurface : $0.surfaceContainerHighest }
+    static let onTextMenu = ThemeColor { $0.isLight ? $0.inverseOnSurface : $0.onSurface }
+    static let textMenuDivider = onTextMenu.opacity(0.22)
+
     /// 开关关着时的底、滑杆没走到的那段轨道、进度条的底槽：浅色模式浅灰，深色模式比卡片和对话框都亮一大截的灰，放在哪都看得清
     static let controlTrack = ThemeColor { $0.isLight ? $0.surfaceContainerHighest : $0.outlineVariant }
 

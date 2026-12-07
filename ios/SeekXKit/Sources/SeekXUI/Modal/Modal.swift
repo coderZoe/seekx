@@ -6,7 +6,12 @@ extension View {
     /// isPresented 变成 true 时盖上这一层；里面要关时调 `ModalPresentation.dismiss`，先播完收起的动画再把 isPresented 改回 false。
     /// 外面直接把 isPresented 改成 false 时这一层立刻去掉，不播动画
     public func modal<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
-        modifier(ModalModifier(isPresented: isPresented, layer: content))
+        modal(isPresented: isPresented, enter: ModalMotion.enter, exit: ModalMotion.exit, content: content)
+    }
+
+    /// 出现、收起用 enter、exit 这两种快慢的一层，比如菜单比对话框出得快
+    func modal<Content: View>(isPresented: Binding<Bool>, enter: Animation, exit: Animation, @ViewBuilder content: @escaping () -> Content) -> some View {
+        modifier(ModalModifier(isPresented: isPresented, enter: enter, exit: exit, layer: content))
     }
 
     /// item 不为 nil 时盖上这一层，内容按 item 画；关掉时 item 改回 nil
@@ -27,24 +32,29 @@ public final class ModalPresentation {
     public private(set) var isShown = false
     private var closing = false
     private let close: () -> Void
+    private let enter: Animation
+    private let exit: Animation
 
-    init(close: @escaping () -> Void) {
+    init(close: @escaping () -> Void, enter: Animation, exit: Animation) {
         self.close = close
+        self.enter = enter
+        self.exit = exit
     }
 
     func appear() {
-        withAnimation(ModalMotion.enter) { isShown = true }
+        withAnimation(enter) { isShown = true }
     }
 
     /// 收起这一层：先播收起的动画，播完再调 then、再去掉这一层。收起途中再调也不理
     public func dismiss(then: (() -> Void)? = nil) {
         guard !closing else { return }
         closing = true
-        withAnimation(ModalMotion.exit, completionCriteria: .removed) {
+        withAnimation(exit, completionCriteria: .removed) {
             isShown = false
         } completion: { [close] in
-            then?()
+            // 先去掉这一层再做事：要做的事可能是盖上另一层
             close()
+            then?()
         }
     }
 
@@ -69,13 +79,15 @@ public enum ModalMotion {
 
 private struct ModalModifier<Layer: View>: ViewModifier {
     @Binding var isPresented: Bool
+    let enter: Animation
+    let exit: Animation
     let layer: () -> Layer
     @State private var covered = false
 
     func body(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: $covered) {
-                ModalRoot(close: { set(false) }, content: layer)
+                ModalRoot(presentation: ModalPresentation(close: { set(false) }, enter: enter, exit: exit), content: layer)
                     .presentationBackground(.clear)
             }
             .onChange(of: isPresented, initial: true) { _, shown in
@@ -100,8 +112,8 @@ private struct ModalRoot<Content: View>: View {
     @State private var presentation: ModalPresentation
     private let content: () -> Content
 
-    init(close: @escaping () -> Void, content: @escaping () -> Content) {
-        _presentation = State(initialValue: ModalPresentation(close: close))
+    init(presentation: @autoclosure @escaping () -> ModalPresentation, content: @escaping () -> Content) {
+        _presentation = State(wrappedValue: presentation())
         self.content = content
     }
 
