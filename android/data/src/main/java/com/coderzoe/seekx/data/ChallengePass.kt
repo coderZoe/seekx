@@ -78,7 +78,7 @@ internal class ChallengePass(private val webViews: WebViews, private val pacer: 
     private suspend fun load(page: Page, url: String) {
         val loaded = CompletableDeferred<Unit>()
         page.loading = loaded
-        pacer.acquire(SiteWork.current())
+        pacer.acquire(SiteWork.current(), page = true)
         page.view.loadUrl(url)
         withTimeoutOrNull(CHALLENGE_PAGE_LOAD_TIMEOUT_MS) { loaded.await() } ?: run {
             Diagnostics.networkFailed(Diagnostics.place(url), "过人机验证的网页等不到加载完")

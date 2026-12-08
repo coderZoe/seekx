@@ -27,6 +27,16 @@ internal const val PACE_BURST = 5
  */
 internal const val PACE_RESERVE = 2
 
+/**
+ * 打开站点页面（HTML）的名额每秒恢复几个。Cloudflare 对同一个网络连续打开站点页面另有限制，超了回 429 要人机验证（2026-12-08 不登录实测，
+ * 和站点自己限速回的 503 不是一回事）：每秒 1.5 个连开 60 秒没事，每秒 2 个开到第 32 个被拦、6 秒后再开已经放行，大约是每 10 秒 20 个。
+ * 它按网络算，同一网络里浏览器开着站点的也算进去，每秒 1 个留出一半
+ */
+internal const val PAGE_PACE_RATE = 1.0
+
+/** 打开页面的名额最多攒几个：攒满时一下子开 5 个，接着每秒 1 个，10 秒里最多 15 个，比 20 个留出余量 */
+internal const val PAGE_PACE_BURST = 5
+
 /** 被站点拒绝后速度最低降到每秒几个。一次请求约 0.4 秒，每秒半个时一屏的内容也就几秒取完 */
 internal const val PACE_MIN_RATE = 0.5
 

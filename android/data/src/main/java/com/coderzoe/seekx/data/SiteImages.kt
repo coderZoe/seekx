@@ -56,7 +56,7 @@ internal class SiteImages(private val http: () -> OkHttpClient, private val pace
      */
     suspend fun refresh(url: String) {
         val loaded = created ?: return
-        pacer.acquire(SiteWork.current())
+        pacer.acquire(SiteWork.current(), page = false)
         val request = ImageRequest.Builder(loaded.context)
             .data(url)
             .memoryCachePolicy(CachePolicy.WRITE_ONLY)

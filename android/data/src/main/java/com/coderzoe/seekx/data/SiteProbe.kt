@@ -166,7 +166,7 @@ internal class SiteProbe(
             var tls: SSLSocket? = null
             steps += attempt(CheckStep.Tls, CHECK_STEP_TIMEOUT_MS, { tls = handshake(raw, host, encrypted) }) { ms, _ -> StepResult.Handshaken(ms, encrypted) }
             val secured = tls ?: return
-            if (host == NodeSeek.HOST) pacer.acquire(SiteWork.current())
+            if (host == NodeSeek.HOST) pacer.acquire(SiteWork.current(), page = true)
             steps += attempt(CheckStep.Http, CHECK_STEP_TIMEOUT_MS, { requestHome(secured, host) }) { ms, status -> StepResult.Answered(ms, status) }
         }
     }

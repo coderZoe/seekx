@@ -120,7 +120,7 @@ final class SiteClient {
     /// 这个地址跳转去哪里，不跟着跳；没有跳转或页面不存在时返回 nil
     func redirectTarget(_ address: SiteAddress) async throws -> String? {
         let on = session
-        let reply = try await exchange(on, request(address), retries: readRetries, followRedirects: false)
+        let reply = try await exchange(on, request(address), retries: readRetries, followRedirects: false, page: address.isPage)
         if let location = reply.location { return location }
         if reply.code == httpNotFound || (200..<300).contains(reply.code) { return nil }
         throw DataError.site("站点暂时无法访问")
@@ -149,7 +149,7 @@ final class SiteClient {
         let (body, type) = payload(request)
         post.httpBody = body
         post.setValue(type, forHTTPHeaderField: "Content-Type")
-        let reply = try await exchange(on, post, retries: 0, followRedirects: true)
+        let reply = try await exchange(on, post, retries: 0, followRedirects: true, page: false)
         if let renewed = NodeSeek.renewedTokens(request.tokens, stored, header: reply.header) {
             tokens.write(on.webData, renewed)
         }
@@ -161,17 +161,17 @@ final class SiteClient {
         if address.signed {
             request.setValue(NodeSeek.requestSign(method: "GET", url: address.url, userAgent: try await webViews.userAgent(), body: ""), forHTTPHeaderField: NodeSeek.signHeader)
         }
-        return try body(try await exchange(on, request, retries: readRetries, followRedirects: true))
+        return try body(try await exchange(on, request, retries: readRetries, followRedirects: true, page: address.isPage))
     }
 
-    /// 发出去；被 Cloudflare 拦下时在 on 这套网页数据里打开这个地址过验证，过了再发一次，还被拦下就报错。
+    /// 发出去，page 表示打开的是网页；被 Cloudflare 拦下时在 on 这套网页数据里打开这个地址过验证，过了再发一次，还被拦下就报错。
     /// 被站点限速拒绝时让名额减速再发，最多 retries 次
-    private func exchange(_ on: WebSession, _ request: URLRequest, retries: Int, followRedirects: Bool) async throws -> SiteReply {
+    private func exchange(_ on: WebSession, _ request: URLRequest, retries: Int, followRedirects: Bool, page: Bool) async throws -> SiteReply {
         let sentAt = ContinuousClock.now
-        let reply = try await limited(retries) { try await self.execute(request, on: on, followRedirects: followRedirects) }
+        let reply = try await limited(retries) { try await self.execute(request, on: on, followRedirects: followRedirects, page: page) }
         guard reply.challenged else { return reply }
         try await on.pass(request.url!, sentAt: sentAt)
-        let again = try await limited(retries) { try await self.execute(request, on: on, followRedirects: followRedirects) }
+        let again = try await limited(retries) { try await self.execute(request, on: on, followRedirects: followRedirects, page: page) }
         if again.challenged { throw DataError.site(stillChallenged) }
         return again
     }
@@ -196,8 +196,8 @@ final class SiteClient {
 
     /// 领到名额再发原生请求：带上网页的浏览器标识和这套网页数据的 Cookie，收到的 Cookie 交回给它；站点把请求跳去禁止扫描的提醒页时不跟过去，报站点的原话。
     /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过）
-    private func execute(_ request: URLRequest, on: WebSession, followRedirects: Bool) async throws -> SiteReply {
-        try await pacer.acquire(SiteWork.current)
+    private func execute(_ request: URLRequest, on: WebSession, followRedirects: Bool, page: Bool) async throws -> SiteReply {
+        try await pacer.acquire(SiteWork.current, page: page)
         var request = request
         let url = request.url!
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")

@@ -169,7 +169,7 @@ internal class PageLoader(private val view: WebView, private val scope: Coroutin
     private fun start(go: () -> Unit) {
         job?.cancel()
         job = scope.launch(work) {
-            pacer.acquire(work)
+            pacer.acquire(work, page = true)
             go()
         }
     }

@@ -15,6 +15,12 @@ public enum SiteAddress: Hashable, Sendable {
         if case .api(_, let signed) = self { return signed }
         return false
     }
+
+    /// 打开的是站点的网页
+    public var isPage: Bool {
+        if case .page = self { return true }
+        return false
+    }
 }
 
 /// 正文里的一个链接指向哪里：站内的帖子（可能带楼层）、和某人的私信、用户主页、开奖，或者站外

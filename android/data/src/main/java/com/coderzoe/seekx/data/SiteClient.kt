@@ -133,7 +133,7 @@ internal class SiteClient(
     /** 这个地址跳转去哪里，不跟着跳；没有跳转或页面不存在时返回 null */
     suspend fun redirectTarget(address: SiteAddress.Page): String? {
         val on = session
-        val reply = exchange(on, on.noRedirects, request(address), READ_RETRIES)
+        val reply = exchange(on, on.noRedirects, request(address), READ_RETRIES, page = true)
         return when {
             reply.location != null -> reply.location
             reply.code == HTTP_NOT_FOUND || reply.code in 200..299 -> null
@@ -154,26 +154,26 @@ internal class SiteClient(
         val stored = tokens.read(on.webData)
         val headers = NodeSeek.PAGE_HEADERS + request.headers + signature(request, url) + NodeSeek.tokenHeaders(request.tokens, stored)
         val post = Request.Builder().url(url).post(payload(request)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
-        val reply = exchange(on, on.http, post, retries = 0)
+        val reply = exchange(on, on.http, post, retries = 0, page = false)
         NodeSeek.renewedTokens(request.tokens, stored) { reply.headers[it] }?.let { tokens.write(on.webData, it) }
         return reply
     }
 
     private suspend fun get(address: SiteAddress, on: WebSession): String {
         val headers = if (address.signed) mapOf(NodeSeek.SIGN_HEADER to NodeSeek.requestSign("GET", address.url, userAgent, "")) else emptyMap()
-        return body(exchange(on, on.http, request(address, headers), READ_RETRIES))
+        return body(exchange(on, on.http, request(address, headers), READ_RETRIES, page = address is SiteAddress.Page))
     }
 
     /**
-     * 发出去；被 Cloudflare 拦下时在 on 这套网页数据里打开这个地址过验证，过了再发一次，还被拦下就报错。
+     * 发出去，page 表示打开的是网页；被 Cloudflare 拦下时在 on 这套网页数据里打开这个地址过验证，过了再发一次，还被拦下就报错。
      * 被站点限速拒绝时让名额减速再发，最多 retries 次
      */
-    private suspend fun exchange(on: WebSession, client: OkHttpClient, request: Request, retries: Int): SiteReply {
+    private suspend fun exchange(on: WebSession, client: OkHttpClient, request: Request, retries: Int, page: Boolean): SiteReply {
         val sentAt = SystemClock.elapsedRealtime()
-        val reply = limited(retries) { execute(client, request) }
+        val reply = limited(retries) { execute(client, request, page) }
         if (!reply.challenged) return reply
         on.pass(request.url.toString(), sentAt)
-        return limited(retries) { execute(client, request) }.also { if (it.challenged) throw SiteError(STILL_CHALLENGED) }
+        return limited(retries) { execute(client, request, page) }.also { if (it.challenged) throw SiteError(STILL_CHALLENGED) }
     }
 
     /** 读到的正文。页面不存在时抛出 [PageGone]，站点说了不接受的原因时抛出带原话的 SiteRefusal */
@@ -194,9 +194,9 @@ internal class SiteClient(
         throw SiteBusy()
     }
 
-    /** 领到名额再发原生请求 */
-    private suspend fun execute(client: OkHttpClient, request: Request): SiteReply {
-        pacer.acquire(SiteWork.current())
+    /** 领到名额再发原生请求，page 表示打开的是网页 */
+    private suspend fun execute(client: OkHttpClient, request: Request, page: Boolean): SiteReply {
+        pacer.acquire(SiteWork.current(), page)
         return client.call(request) { response ->
             val body = response.body.string()
             SiteReply(

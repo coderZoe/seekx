@@ -41,7 +41,7 @@ public final class WebSignInPage {
         view.navigationDelegate = navigation
         let url = URL(string: way.url)!
         loading = Task { [view] in
-            try? await pacer.acquire(SiteWork.current)
+            try? await pacer.acquire(SiteWork.current, page: true)
             guard !Task.isCancelled else { return }
             view.load(URLRequest(url: url))
         }

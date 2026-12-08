@@ -72,7 +72,7 @@ final class ChallengePass {
 
     /// 打开 url，等它第一次加载完；没加载出来时抛出带原因的错误，等太久算网络出错
     private func load(_ page: ChallengePage, _ url: URL) async throws {
-        try await pacer.acquire(SiteWork.current)
+        try await pacer.acquire(SiteWork.current, page: true)
         page.view.load(URLRequest(url: url))
         let deadline = Task {
             try await Task.sleep(for: challengePageLoadTimeout)

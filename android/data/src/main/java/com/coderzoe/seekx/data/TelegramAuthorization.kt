@@ -52,7 +52,7 @@ internal class TelegramAuthorization(private val context: Context, private val w
         closing = result
         val host = hostPage(result, botId)
         try {
-            pacer.acquire(SiteWork.current())
+            pacer.acquire(SiteWork.current(), page = true)
             host.loadUrl(NodeSeek.SETTING_PAGE.url)
             withTimeoutOrNull(TELEGRAM_PAGE_TIMEOUT_MS) { merge<Any>(shown.filterNotNull(), flow { emit(result.await()) }).first() }
                 ?: throw SiteError(TELEGRAM_UNREACHABLE)
