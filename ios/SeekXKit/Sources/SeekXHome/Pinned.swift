@@ -7,12 +7,6 @@ private let pinnedRadius: CGFloat = 12
 private let dotSize: CGFloat = 5
 private let dotGap: CGFloat = 5
 
-/// 轮播首尾相接：页数取得很大，从中间开始，第 n 页显示第 n % 帖子数 个
-private let loopPages = 100_000
-
-/// 自动换下一个时滑过去的样子
-private let rotateMotion = Animation.timingCurve(0.4, 0, 0.2, 1, duration: 0.32)
-
 extension View {
     /// 置顶细条、轮播在列表里的边距
     func pinnedMargin() -> some View {
@@ -54,63 +48,43 @@ private struct Carousel: View {
     let posts: [PostSummary]
     let marked: Records<Int, Visit>
     let onOpenPost: (PostSummary) -> Void
-    @State private var page: Int?
+    @State private var state = PinnedCarouselState()
     @State private var onScreen = false
-    /// 横着滚到了哪：拖着、滑着、自动换的时候一直在变，停下来才不变
-    @State private var offset: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
-
-    init(posts: [PostSummary], marked: Records<Int, Visit>, onOpenPost: @escaping (PostSummary) -> Void) {
-        self.posts = posts
-        self.marked = marked
-        self.onOpenPost = onOpenPost
-        _page = State(initialValue: loopPages / 2 - loopPages / 2 % posts.count)
-    }
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(0..<loopPages, id: \.self) { index in
-                        let post = posts[index % posts.count]
-                        Button { onOpenPost(post) } label: { PinnedContent(post: post, seen: marked.contains(post.id), bottom: 7) }
-                            .buttonStyle(.highlight)
-                            .containerRelativeFrame(.horizontal)
-                    }
-                }
-                .scrollTargetLayout()
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).minX }) { offset = $0 }
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollIndicators(.hidden)
-            .scrollPosition(id: $page)
-            Dots(count: posts.count, current: (page ?? 0) % posts.count)
+            // 翻页和置顶细条一样高：底下垫一条看不见的，翻页盖在它上面
+            PinnedContent(post: posts[0], seen: false, bottom: 7)
+                .hidden()
+                .overlay { PinnedPager(posts: posts, marked: marked, state: state, onOpenPost: onOpenPost) }
+            Dots(count: posts.count, current: state.current)
                 .padding(.bottom, 7)
         }
         .pinnedCard()
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
-        // 位置一变就重新计时：从停下来那一刻起等满一个间隔再换，换的过程中位置在变，换完又从头计时
-        .task(id: RotationClock(offset: offset, running: onScreen && scenePhase == .active)) {
+        // 停下来就从头计时，等满一个间隔换下一个；到点时手指按着就不换，再从头计时
+        .task(id: RotationClock(round: state.round, running: onScreen && scenePhase == .active)) {
             guard onScreen, scenePhase == .active else { return }
             do {
                 try await Task.sleep(for: rotateInterval)
             } catch {
                 return
             }
-            withAnimation(rotateMotion) { page = (page ?? 0) + 1 }
+            state.advance()
         }
     }
 }
 
-/// 轮播的计时从哪一刻算起：横着滚到的位置，和现在该不该自己换（在屏幕上、app 在前台）
+/// 轮播的计时从哪一刻算起：第几轮，和现在该不该自己换（在屏幕上、app 在前台）
 private struct RotationClock: Hashable {
-    let offset: CGFloat
+    let round: Int
     let running: Bool
 }
 
 /// 置顶细条里的一行：置顶标签、标题、回复数。精品、只读、等级不放在标题旁边，点进帖子里看
-private struct PinnedContent: View {
+struct PinnedContent: View {
     let post: PostSummary
     let seen: Bool
     let bottom: CGFloat
