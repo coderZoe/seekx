@@ -1,11 +1,14 @@
 @_spi(SiteAccess) import SeekXCore
+import AVFoundation
+import CoreImage
 import ImageIO
 import SwiftDraw
 import UIKit
+import UniformTypeIdentifiers
 
 /// 显示站点图片用的加载：和页面请求一样带网页的浏览器标识和当前账号的 Cookie，照网页带上来源，http 的地址改用 https 去取。
 /// 下载的图存进磁盘，头像和表情、别的图各存一份：头像照站点给的有效期，别的图存下就一直用；解好的图在内存里留一些。
-/// 动图（多帧的 GIF、APNG）除了解好的第一帧，还交出原始数据，由显示的地方一帧帧播放
+/// 动图（多帧的 GIF、APNG）除了解好的第一帧，还交出原始数据，由显示的地方一帧帧播放；视频表情（带透明背景的视频）编成 APNG 交出去
 public final class SiteImages {
     /// 解好的一张图：still 是静态的样子（动图是第一帧），animation 是动图的原始数据，不是动图时为 nil
     public typealias Picture = (still: UIImage, animation: Data?)
@@ -50,7 +53,9 @@ public final class SiteImages {
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
             await cookies.save(from: http, for: http.url ?? url)
             let svg = http.mimeType == "image/svg+xml"
-            guard let picture = await Self.decode(data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth) else { return nil }
+            let video = http.mimeType?.hasPrefix("video/") == true
+            let result = video ? await Self.decodeVideo(data) : await Self.decode(data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth)
+            guard let picture = result else { return nil }
             let still = picture.still
             let cost = Int(still.size.width * still.size.height * still.scale * still.scale * 4) + (picture.animation?.count ?? 0)
             decoded.setObject(Decoded(picture), forKey: key as NSString, cost: cost)
@@ -114,6 +119,38 @@ public final class SiteImages {
         }
         guard let still = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
         return (still, animation)
+    }
+
+    /// 视频表情解成动图：读出每一帧（带透明），编成循环播放的 APNG，第一帧是静态的样子；解不了时为 nil。
+    /// 系统读视频要文件，先写进临时目录，读完删掉
+    @concurrent
+    private nonisolated static func decodeVideo(_ data: Data) async -> Picture? {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+        guard (try? data.write(to: file)) != nil else { return nil }
+        defer { try? FileManager.default.removeItem(at: file) }
+        let asset = AVURLAsset(url: file)
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let frameRate = try? await track.load(.nominalFrameRate), frameRate > 0,
+              let reader = try? AVAssetReader(asset: asset) else { return nil }
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        guard reader.canAdd(output) else { return nil }
+        reader.add(output)
+        guard reader.startReading() else { return nil }
+        let context = CIContext()
+        var frames: [CGImage] = []
+        while let sample = output.copyNextSampleBuffer() {
+            guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let image = CIImage(cvPixelBuffer: buffer)
+            if let frame = context.createCGImage(image, from: image.extent) { frames.append(frame) }
+        }
+        guard reader.status == .completed, let first = frames.first else { return nil }
+        let animation = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(animation, UTType.png.identifier as CFString, frames.count, nil) else { return nil }
+        CGImageDestinationSetProperties(destination, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGLoopCount: 0]] as CFDictionary)
+        let delay = [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGDelayTime: 1 / Double(frameRate)]] as CFDictionary
+        for frame in frames { CGImageDestinationAddImage(destination, frame, delay) }
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return (UIImage(cgImage: first), animation as Data)
     }
 
     /// 图转正以后比 maxPixelWidth 宽时，缩到这么宽的话最长的一边有多少像素；不用缩时为 nil

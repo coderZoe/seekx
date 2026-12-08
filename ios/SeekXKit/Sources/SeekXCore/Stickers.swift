@@ -18,6 +18,8 @@ enum Stickers {
     private static let stillExtension = "png"
     /// 视频表情的视频，网页正文里播放它
     private static let videoExtension = "webm"
+    /// 视频表情给 Safari 的视频：和 webm 同名，HEVC 编码，带透明背景
+    private static let appleVideoExtension = "mov"
     /// :br: 是站点定义的换行
     private static let lineBreak = "br"
 
@@ -71,6 +73,12 @@ enum Stickers {
     static func video(_ sources: [String]) -> Sticker? {
         guard let base = sources.lazy.compactMap({ videoSource.wholeMatch(in: $0)?.group(1) }).first else { return nil }
         return Sticker(url: "\(base).\(videoExtension)", code: codeOf(base), still: "\(base).\(stillExtension)")
+    }
+
+    /// 视频表情 url 给苹果系统的同名 mov，url 不是 webm 时为 nil
+    static func appleVideo(_ url: String) -> String? {
+        guard url.hasSuffix(".\(videoExtension)") else { return nil }
+        return String(url.dropLast(videoExtension.count)) + appleVideoExtension
     }
 
     /// 是不是站点表情的地址，图片和视频表情都算

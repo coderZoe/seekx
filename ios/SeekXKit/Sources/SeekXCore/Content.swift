@@ -142,6 +142,9 @@ public struct Sticker: Hashable, Sendable {
 
     /// 复制出来和纯文字里写成什么：短代码，认不出时写成"[表情]"
     public var text: String { code ?? unknownStickerText }
+
+    /// 视频表情给苹果系统的视频：网页给 Safari 播放的同名 mov（HEVC，带透明背景）；不是视频表情时为 nil
+    public var appleVideo: String? { still == nil ? nil : Stickers.appleVideo(url) }
 }
 
 public struct ReplyTarget: Hashable, Sendable {

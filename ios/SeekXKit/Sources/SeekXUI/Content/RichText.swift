@@ -93,8 +93,8 @@ public struct RichText: View {
 }
 
 extension Sticker {
-    /// 要显示的图：视频表情系统解不了，显示它的静态图
-    fileprivate var source: String { still ?? url }
+    /// 要显示的图：视频表情用给苹果系统的视频
+    fileprivate var source: String { appleVideo ?? url }
 }
 
 /// 拼一段文字要的全部输入，没变时不重新拼：重新拼会换掉文字，选中的字和嵌着的表情都要重来
@@ -120,10 +120,11 @@ private struct BuiltText {
     let stickers: [StickerSpot]
 }
 
-/// 文字里的一个表情：offset 是它在文字里的位置，source 是要显示的图
+/// 文字里的一个表情：offset 是它在文字里的位置，source 是要显示的图，fallback 是它取不到或解不了时换上的静态图（视频表情才有）
 private struct StickerSpot {
     let offset: Int
     let source: String
+    let fallback: String?
 }
 
 private struct RichTextView: UIViewRepresentable {
@@ -253,7 +254,7 @@ extension RichTextSpec {
                 append("@\(target.name) #\(target.floor)", [.foregroundColor: linkColor])
             case .sticker(let sticker):
                 let attachment = StickerAttachment(copyText: sticker.text, size: stickerSize(stickerSizes[sticker.source]), font: font)
-                stickers.append(StickerSpot(offset: text.length, source: sticker.source))
+                stickers.append(StickerSpot(offset: text.length, source: sticker.source, fallback: sticker.still))
                 text.append(NSAttributedString(attachment: attachment))
                 text.addAttributes(base, range: NSRange(location: text.length - 1, length: 1))
             case .lineBreak:
@@ -345,7 +346,7 @@ private final class ContentTextView: UITextView {
             if let view = stickerViews.removeValue(forKey: spot.offset), view.source == spot.source {
                 kept[spot.offset] = view
             } else {
-                let view = StickerView(source: spot.source, load: load, loaded: loaded)
+                let view = StickerView(source: spot.source, fallback: spot.fallback, load: load, loaded: loaded)
                 insertSubview(view, at: 0)
                 kept[spot.offset] = view
             }
@@ -428,15 +429,22 @@ nonisolated private final class StickerAttachment: NSTextAttachment {
     }
 }
 
-/// 文字里的一个表情：放进窗口时取图，取到后报告原图大小，离开窗口时停下没取完的；动图会动
+/// 文字里的一个表情：放进窗口时取图，source 取不到或解不了时换成 fallback，取到后按 source 报告原图大小，离开窗口时停下没取完的；动图会动
 private final class StickerView: AnimatedImageView {
     let source: String
+    private let fallback: String?
     private let load: @MainActor @Sendable (String) async -> LoadedImage?
     private let loaded: @MainActor @Sendable (String, CGSize) -> Void
     private var loading: Task<Void, Never>?
 
-    init(source: String, load: @escaping @MainActor @Sendable (String) async -> LoadedImage?, loaded: @escaping @MainActor @Sendable (String, CGSize) -> Void) {
+    init(
+        source: String,
+        fallback: String?,
+        load: @escaping @MainActor @Sendable (String) async -> LoadedImage?,
+        loaded: @escaping @MainActor @Sendable (String, CGSize) -> Void
+    ) {
         self.source = source
+        self.fallback = fallback
         self.load = load
         self.loaded = loaded
         super.init(frame: .zero)
@@ -456,8 +464,9 @@ private final class StickerView: AnimatedImageView {
             return
         }
         guard picture == nil, loading == nil else { return }
-        loading = Task { [weak self, source, load, loaded] in
-            let picture = await load(source)
+        loading = Task { [weak self, source, fallback, load, loaded] in
+            var picture = await load(source)
+            if picture == nil, let fallback { picture = await load(fallback) }
             guard let self, !Task.isCancelled else { return }
             loading = nil
             guard let picture else { return }
