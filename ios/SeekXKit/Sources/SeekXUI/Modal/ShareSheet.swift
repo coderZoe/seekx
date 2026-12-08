@@ -96,7 +96,8 @@ private final class ShareController: UIViewController {
     }
 }
 
-/// 交给分享面板的链接，带上标题等现成的信息：系统就不自己去站点取网页的标题和图标
+/// 交给分享面板的链接，带上标题等现成的信息：系统就不自己去站点取网页的标题和图标。
+/// 分享面板可能在后台线程上来要，这几个方法不限定在主线程，只读不变的 link
 private final class LinkSource: NSObject, UIActivityItemSource {
     private let link: SharedLink
 
@@ -104,15 +105,15 @@ private final class LinkSource: NSObject, UIActivityItemSource {
         self.link = link
     }
 
-    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any {
+    nonisolated func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any {
         link.url
     }
 
-    func activityViewController(_ controller: UIActivityViewController, itemForActivityType activityType: UIActivity.ActivityType?) -> Any? {
+    nonisolated func activityViewController(_ controller: UIActivityViewController, itemForActivityType activityType: UIActivity.ActivityType?) -> Any? {
         link.url
     }
 
-    func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
+    nonisolated func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
         let metadata = LPLinkMetadata()
         metadata.originalURL = link.url
         metadata.url = link.url
