@@ -32,21 +32,3 @@ public final class Categories {
         if !categories.isEmpty { all = categories }
     }
 }
-
-/// 站点页面里带的信息：登录用户交给登录状态核对，分区交给分区
-final class PageInfoReader {
-    private let sessionStore: SessionStore
-    private let categories: Categories
-
-    init(sessionStore: SessionStore, categories: Categories) {
-        self.sessionStore = sessionStore
-        self.categories = categories
-    }
-
-    /// 读页面带的信息，sentAt 是请求发出前的 `SessionStore.logins`
-    func take(_ info: PageInfo?, sentAt: Int) {
-        guard let info else { return }
-        _ = sessionStore.siteSays(info.account?.user, sentAt: sentAt)
-        categories.take(info.categories)
-    }
-}

@@ -1,5 +1,6 @@
 import SeekXData
 import SeekXHome
+import SeekXMessages
 import SeekXUI
 import SwiftUI
 
@@ -34,7 +35,7 @@ struct MainTabs: View {
             .animation(tabFade, value: nav.tab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay { ToastHost(toasts) }
-            BottomBar(current: nav.tab, second: .award, unread: 0) { selected in
+            BottomBar(current: nav.tab, second: .award, unread: forum.inboxUnread) { selected in
                 if selected == nav.tab {
                     reselects[selected, default: 0] += 1
                 } else {
@@ -73,6 +74,16 @@ struct MainTabs: View {
         case .award:
             AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.award, default: 0]) { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
+            }
+        case .messages:
+            MessagesScreen(forum: forum) {
+                nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
+            } onOpenNotices: { tab in
+                nav.open(.notices(tab), from: column)
+            } onOpenChat: { uid, name in
+                nav.open(.chat(uid: uid, name: name), from: column)
+            } onFindMembers: {
+                nav.open(.memberSearch, from: column)
             }
         default: Placeholder(text: "\(tab.label)之后做")
         }

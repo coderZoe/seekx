@@ -1,5 +1,6 @@
 import SeekXAccount
 import SeekXData
+import SeekXMessages
 import SeekXPost
 import SeekXUI
 import SwiftUI
@@ -14,6 +15,7 @@ struct AppRoot: View {
     @State private var forum = Forum()
     @State private var nav = Navigator()
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -33,6 +35,10 @@ struct AppRoot: View {
         }
         .environment(\.siteImageFile) { [images = forum.images] in await images.original($0) }
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
+        // app 在前台时定时查未读数，退到后台就停
+        .task(id: scenePhase == .active) {
+            if scenePhase == .active { await forum.unread.watch() }
+        }
     }
 
     /// 一栏：主页面上压着打开的页面
@@ -88,6 +94,18 @@ private struct RoutePage: View {
                 }
             case .profile(let uid, let name):
                 Placeholder(text: name ?? "用户 \(uid)")
+            case .notices(let tab):
+                NoticeScreen(forum: forum, tab: tab) {
+                    nav.close()
+                } onOpenPost: { postId, title, floor in
+                    nav.open(.post(id: postId, title: title, floor: floor, commentCount: nil), from: column)
+                } onOpenUser: { uid, name in
+                    if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+                }
+            case .chat(let uid, let name):
+                Placeholder(text: "和 \(name ?? "用户 \(uid)") 的私信之后做")
+            case .memberSearch:
+                Placeholder(text: "找人之后做")
             }
         }
         .toolbar(.hidden, for: .navigationBar)

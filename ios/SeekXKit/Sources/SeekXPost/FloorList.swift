@@ -61,7 +61,7 @@ private final class FloorFlash {
 }
 
 /// 楼层列表：连续滑动，接近两端时取相邻的页，往上接了前面的页时屏幕上的楼层停在原地；
-/// 列表移到某一层或回到最上面都在这里做（`PostFeed.jump`）；能下拉刷新
+/// 列表移到某一层或回到最上面都在这里做（`PostFeed.jump`）；能下拉刷新。屏幕上出现的楼层每变一次交给 onFloorsSeen 一次
 struct FloorList: View {
     let feed: PostFeed
     let onlyOp: OnlyOp
@@ -70,11 +70,24 @@ struct FloorList: View {
     let context: ContentContext
     let actions: FloorActions?
     let state: FloorListState
+    let onFloorsSeen: ([Comment]) -> Void
     @State private var pull = PullRefresh()
 
     var body: some View {
         let pages = LoadedPages(first: feed.content.firstPage, last: feed.content.lastPage)
-        FloorCollection(feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
+        FloorCollection(
+            feed: feed,
+            onlyOp: onlyOp,
+            riskAlert: riskAlert,
+            rows: rows,
+            pages: pages,
+            jump: feed.jump,
+            context: context,
+            actions: actions,
+            state: state,
+            pull: pull,
+            onFloorsSeen: onFloorsSeen
+        )
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay(alignment: .top) { RefreshIndicator(pull) }
             .overlay(alignment: .bottom) {
@@ -105,9 +118,10 @@ private struct FloorCollection: UIViewRepresentable {
     let actions: FloorActions?
     let state: FloorListState
     let pull: PullRefresh
+    let onFloorsSeen: ([Comment]) -> Void
 
     func makeUIView(context: Context) -> FloorListView {
-        FloorListView(feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, state: state, pull: pull)
+        FloorListView(feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, state: state, pull: pull, onFloorsSeen: onFloorsSeen)
     }
 
     func updateUIView(_ view: FloorListView, context: Context) {
@@ -121,6 +135,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private let riskAlert: PostRiskAlert
     private let state: FloorListState
     private let pull: PullRefresh
+    private let onFloorsSeen: ([Comment]) -> Void
     private let flash = FloorFlash()
     private let collection: UICollectionView
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>?
@@ -129,6 +144,10 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var shownIDs: [String] = []
     /// 列表里每一行算在哪一层，和 shownIDs 一一对应
     private var positions: [Int] = []
+    /// 列表里每层楼的评论，按楼层最上面一行（`FloorRow.Part.head`）记
+    private var heads: [FloorID: Comment] = [:]
+    /// 上次交出去的屏幕上的楼层，楼层的任何一行在屏幕上就算
+    private var floorsOnScreen: Set<FloorID> = []
     private var content: ContentContext?
     private var actions: FloorActions?
     private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
@@ -138,12 +157,13 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var pendingJump: (jump: Jump, animated: Bool)?
     private var handledJump: Jump?
 
-    init(feed: PostFeed, onlyOp: OnlyOp, riskAlert: PostRiskAlert, state: FloorListState, pull: PullRefresh) {
+    init(feed: PostFeed, onlyOp: OnlyOp, riskAlert: PostRiskAlert, state: FloorListState, pull: PullRefresh, onFloorsSeen: @escaping ([Comment]) -> Void) {
         self.feed = feed
         self.onlyOp = onlyOp
         self.riskAlert = riskAlert
         self.state = state
         self.pull = pull
+        self.onFloorsSeen = onFloorsSeen
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimatedRowHeight))
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         collection = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewCompositionalLayout(section: NSCollectionLayoutSection(group: group)))
@@ -198,6 +218,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         self.siteImage = siteImage
         let shownBefore = Set(rows.keys)
         rows = Dictionary(newRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        heads = Dictionary(newRows.compactMap(\.head), uniquingKeysWith: { first, _ in first })
         var seen = Set<String>()
         let ids = newRows.map(\.id).filter { seen.insert($0).inserted }
         if ids != shownIDs {
@@ -298,6 +319,11 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         let titleHidden = titleBottom().map { top >= $0 } ?? true
         if state.titleHidden != titleHidden { state.titleHidden = titleHidden }
         let shown = collection.indexPathsForVisibleItems.map(\.item)
+        let floors = Set(shown.compactMap { shownIDs.indices.contains($0) ? rows[shownIDs[$0]]?.floorID : nil })
+        if floors != floorsOnScreen {
+            floorsOnScreen = floors
+            onFloorsSeen(floors.compactMap { heads[$0] })
+        }
         guard let first = shown.min(), let last = shown.max() else { return }
         if positions.indices.contains(first) { state.topFloor = positions[first] }
         if positions.indices.contains(last), state.shownFloor != positions[last] { state.shownFloor = positions[last] }
@@ -317,6 +343,11 @@ extension PostRow {
     /// 这一行是 id 这层楼最上面的一行
     fileprivate func opens(_ id: FloorID) -> Bool {
         if case .floor(let row) = self { row.id == id && row.opensFloor } else { false }
+    }
+
+    /// 这一行是楼层最上面那行时，那层楼和它的评论
+    fileprivate var head: (FloorID, Comment)? {
+        if case .floor(let row) = self, case .head(let comment) = row.part { (row.id, comment) } else { nil }
     }
 }
 

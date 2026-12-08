@@ -28,8 +28,18 @@ public final class Login {
     private let sessionStore: SessionStore
     private let webViews: WebViews
     private let pacer: RequestPacer
+    private let pageInfo: PageInfoReader
 
-    init(site: SiteClient, webData: WebData, siteTokens: SiteTokenStore, verification: HumanVerification, sessionStore: SessionStore, webViews: WebViews, pacer: RequestPacer) {
+    init(
+        site: SiteClient,
+        webData: WebData,
+        siteTokens: SiteTokenStore,
+        verification: HumanVerification,
+        sessionStore: SessionStore,
+        webViews: WebViews,
+        pacer: RequestPacer,
+        pageInfo: PageInfoReader
+    ) {
         self.site = site
         self.webData = webData
         self.siteTokens = siteTokens
@@ -37,6 +47,7 @@ public final class Login {
         self.sessionStore = sessionStore
         self.webViews = webViews
         self.pacer = pacer
+        self.pageInfo = pageInfo
     }
 
     /// 现在的登录状态
@@ -181,6 +192,7 @@ public final class Login {
     private func signedIn(_ account: MyAccount, on session: WebSession) {
         let leaving = site.use(session)
         if let old = sessionStore.signIn(account.user, webData: session.webData) { webData.discard(old) }
+        pageInfo.take(account)
         sessionStore.loginChanged.send()
         leaving.close()
     }

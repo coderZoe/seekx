@@ -76,6 +76,22 @@ public final class Forum {
     /// 用户的等级
     public let levels: MemberLevels
 
+    /// 未读数：站点页面带着它，app 显示期间定时查（`Unread.watch`）
+    public let unread: Unread
+
+    /// 私信
+    public let chats: Chats
+
+    /// 通知和通知里的楼层内容
+    public let notices: Notices
+
+    /// 消息页上所有数字加起来，底部"消息"的角标用它：通知列表和系统通知没看过的条数，加上每个私信对方发来没看的条数，数不出几条的私信按 1 条算
+    public var inboxUnread: Int {
+        let lists = notices.lists
+        let unreadNotices = NoticeTab.allCases.reduce(0) { $0 + lists.unread($1) }
+        return unreadNotices + (chats.conversations ?? []).reduce(0) { $0 + ($1.unread ?? 1) }
+    }
+
     /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
     public var postFilter: PostFilter {
         PostFilter(
@@ -93,9 +109,11 @@ public final class Forum {
         verification = HumanVerification(webViews: webViews)
         site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
         categories = Categories(site: site)
-        pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories)
-        login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
-        posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
+        unread = Unread(site: site, sessionStore: sessionStore)
+        pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories, unread: unread)
+        login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer, pageInfo: pageInfo)
+        let posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
+        self.posts = posts
         images = SiteImages(site: site, webViews: webViews)
         history = History(sessionStore: sessionStore, settings: settings)
         blockedPosts = BlockedPosts(sessionStore: sessionStore)
@@ -108,6 +126,10 @@ public final class Forum {
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore)
         levels = MemberLevels(site: site)
+        let chats = Chats(site: site, sessionStore: sessionStore, unread: unread)
+        self.chats = chats
+        let floors = FloorSnippets(sessionStore: sessionStore) { try await posts.page(postId: $0, page: $1) }
+        notices = Notices(site: site, sessionStore: sessionStore, floors: floors, unread: unread) { chats.systemConversation }
     }
 
 }

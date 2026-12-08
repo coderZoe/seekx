@@ -1,4 +1,5 @@
 import Observation
+import SeekXData
 import SwiftUI
 
 /// 页面
@@ -9,6 +10,12 @@ enum Route: Hashable {
     case post(id: Int, title: String?, floor: Int?, commentCount: Int?)
     /// 用户主页：name 是打开前已经知道的名字，主页先显示着
     case profile(uid: Int, name: String?)
+    /// 一个通知列表
+    case notices(NoticeTab)
+    /// 和 uid 的私信：name 是打开前已经知道的对方名字
+    case chat(uid: Int, name: String?)
+    /// 找人
+    case memberSearch
 }
 
 /// 底部栏的一格和它的名字

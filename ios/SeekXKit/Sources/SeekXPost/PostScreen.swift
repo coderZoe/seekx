@@ -73,7 +73,16 @@ public struct PostScreen: View {
                 if content.comments.isEmpty {
                     PageStatus(feed: feed, title: content.title, opensAtStart: opensAtStart, onBack: onBack)
                 } else {
-                    FloorList(feed: feed, onlyOp: onlyOp, riskAlert: model.riskAlert, rows: rows, context: contentContext, actions: floorActions, state: list)
+                    FloorList(
+                        feed: feed,
+                        onlyOp: onlyOp,
+                        riskAlert: model.riskAlert,
+                        rows: rows,
+                        context: contentContext,
+                        actions: floorActions,
+                        state: list,
+                        onFloorsSeen: model.floorsSeen
+                    )
                 }
             }
             .frame(maxHeight: .infinity)
@@ -108,13 +117,7 @@ public struct PostScreen: View {
     }
 
     private func openInBrowser() {
-        guard let address = postAddress else {
-            model.toasts.show(.failed(noAppForLink))
-            return
-        }
-        openURL(address) { accepted in
-            if !accepted { model.toasts.show(.failed(noAppForLink)) }
-        }
+        openURL.outside(NodeSeek.postShareUrl(postId), toasts: model.toasts)
     }
 
     /// 登录着：表态、收藏这些要登录的操作才显示
@@ -185,15 +188,7 @@ public struct PostScreen: View {
                 if id == postId { model.jumpTo(floor ?? 0) } else { onOpenPost(id, floor) }
             },
             openUser: { [onOpenUser] uid, name in onOpenUser(uid ?? name.flatMap { uids[$0] }, name) },
-            openOutside: { [openURL, toasts = model.toasts] address in
-                guard let url = URL(string: address) else {
-                    toasts.show(.failed(noAppForLink))
-                    return
-                }
-                openURL(url) { accepted in
-                    if !accepted { toasts.show(.failed(noAppForLink)) }
-                }
-            },
+            openOutside: { [openURL, toasts = model.toasts] in openURL.outside($0, toasts: toasts) },
             openImage: { [$viewing] url, floor in $viewing.wrappedValue = ImageAt(floor: floor, url: url) },
             toasts: model.toasts,
             uids: uids,
@@ -205,9 +200,6 @@ public struct PostScreen: View {
         return context
     }
 }
-
-/// 系统里没有能打开这个链接的 app 时的提示
-private let noAppForLink = "没有应用能打开这个链接"
 
 /// 只看楼主的提示条展开、收起：0.2 秒，先快后慢
 private let bannerMotion = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.2)

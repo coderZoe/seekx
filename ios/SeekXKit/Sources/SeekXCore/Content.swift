@@ -125,7 +125,7 @@ public struct InlineText: Hashable, Sendable {
     public var strike = false
     public var code = false
 
-    init(_ text: String, bold: Bool = false, italic: Bool = false, strike: Bool = false, code: Bool = false) {
+    public init(_ text: String, bold: Bool = false, italic: Bool = false, strike: Bool = false, code: Bool = false) {
         self.text = text
         self.bold = bold
         self.italic = italic
@@ -139,6 +139,12 @@ public struct Sticker: Hashable, Sendable {
     public let url: String
     public let code: String?
     public var still: String?
+
+    public init(url: String, code: String?, still: String? = nil) {
+        self.url = url
+        self.code = code
+        self.still = still
+    }
 
     /// 复制出来和纯文字里写成什么：短代码，认不出时写成"[表情]"
     public var text: String { code ?? unknownStickerText }

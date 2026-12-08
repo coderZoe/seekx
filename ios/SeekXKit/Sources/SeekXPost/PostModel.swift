@@ -53,6 +53,11 @@ final class PostModel {
         }
     }
 
+    /// 屏幕上出现了这些楼层：我是楼主时，这些楼层里回复我的通知算看过了（`Notices.floorsSeen`）
+    func floorsSeen(_ floors: [Comment]) {
+        forum.notices.floorsSeen(op: feed.content.op?.uid, floors: floors)
+    }
+
     /// 取到了内容：第一次时记进浏览历史，查要不要风险提醒
     func contentLoaded() {
         recordVisit()

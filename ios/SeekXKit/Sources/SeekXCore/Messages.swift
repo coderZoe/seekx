@@ -37,24 +37,43 @@ public struct Conversation: Hashable, Sendable {
     public let lastId: Int
     public let preview: String
     public let time: Date?
-    public let unread: Bool
+    public var unread: Bool
 }
 
-/// 通知列表里的一条：系统通知或者评论通知。key 在同一种通知里不重复
-public protocol Notice {
-    var key: Int { get }
-    var viewed: Bool { get }
-    var time: Date? { get }
+/// 通知列表里的一条：系统通知或者评论通知。一个通知列表里只有一种
+public enum Notice: Hashable, Sendable {
+    case system(SystemNotice)
+    case comment(CommentNotice)
+
+    /// 在同一个通知列表里不重复
+    public var key: Int {
+        switch self {
+        case .system(let notice): notice.id
+        case .comment(let notice): notice.commentId
+        }
+    }
+
+    public var viewed: Bool {
+        switch self {
+        case .system(let notice): notice.viewed
+        case .comment(let notice): notice.viewed
+        }
+    }
+
+    public var time: Date? {
+        switch self {
+        case .system(let notice): notice.time
+        case .comment(let notice): notice.time
+        }
+    }
 }
 
 /// 系统通知。类型由站点写入的固定文字决定，认不出的都是 [Kind.other]，不会丢
-public struct SystemNotice: Notice, Hashable, Sendable {
+public struct SystemNotice: Hashable, Sendable {
     public let id: Int
-    public let viewed: Bool
+    public var viewed: Bool
     public let time: Date?
     public let kind: Kind
-
-    public var key: Int { id }
 
     public enum Kind: Hashable, Sendable {
         /// reaction 是 upvote（星辰点赞）或 like（投喂鸡腿）
@@ -73,7 +92,7 @@ public struct SystemNotice: Notice, Hashable, Sendable {
 }
 
 /// "回复主题"和"@我"里的一条评论。两个列表各有自己的通知 id，只在一个列表里时另一个为 nil
-public struct CommentNotice: Notice, Hashable, Sendable {
+public struct CommentNotice: Hashable, Sendable {
     public let commentId: Int
     public var replyId: Int?
     public var mentionId: Int?
@@ -82,8 +101,6 @@ public struct CommentNotice: Notice, Hashable, Sendable {
     public let title: String
     public let user: SiteUser
     public let time: Date?
-
-    public var key: Int { commentId }
 }
 
 /// 一条评论和我的关系，由评论里站点写入的回复和引用标记决定
@@ -102,6 +119,12 @@ public struct SnippetTarget: Hashable, Sendable {
     public let floor: Int
     public let name: String
     public let kind: ReplyKind
+
+    public init(floor: Int, name: String, kind: ReplyKind) {
+        self.floor = floor
+        self.name = name
+        self.kind = kind
+    }
 }
 
 /// 通知里显示的楼层内容：帖子标题、这层自己写的话（只有文字和表情）、回复或引用的目标
@@ -145,12 +168,21 @@ public struct ChatMessage: Hashable, Sendable {
     public let time: Date?
     public let text: String
     public let blocks: [Block]
+
+    public init(id: Int, senderUid: Int, viewed: Bool, time: Date?, text: String, blocks: [Block]) {
+        self.id = id
+        self.senderUid = senderUid
+        self.viewed = viewed
+        self.time = time
+        self.text = text
+        self.blocks = blocks
+    }
 }
 
-/// 和某人的私信，站点没给全对方的信息时 peer 为 nil
+/// 和某人的私信，从旧到新；站点没给全对方的信息时 peer 为 nil
 public struct Chat: Hashable, Sendable {
     public let peer: ChatPeer?
-    public let messages: [ChatMessage]
+    public var messages: [ChatMessage]
 }
 
 /// 消息：未读数、评论和 @ 的通知、私信（系统通知也是私信）的地址、请求和解析。站点拒绝时抛出 [SiteRefusal]

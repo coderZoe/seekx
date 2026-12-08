@@ -7,6 +7,7 @@ public enum Icon: String, CaseIterable, Sendable {
     case back
     case block, chicken, comments, copy, diamond, disclosure, edit, error, image, lock, moreHoriz, openInNew, post, reply, star, stardust, textFields, upvote, views, visibility, visibilityOff
     case add, check, checkCircle, close, delete, dropDown, menu, search, arrowLeft, arrowRight, person, personFilled, share, warning, warningFilled
+    case email, notifications
 }
 
 extension Image {

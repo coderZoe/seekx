@@ -55,6 +55,22 @@ public struct ContentContext {
     }
 }
 
+/// 系统里没有能打开这个链接的 app 时的提示
+private let noAppForLink = "没有应用能打开这个链接"
+
+extension OpenURLAction {
+    /// 把站外链接交给系统打开，没有 app 能打开时在 toasts 里提示
+    public func outside(_ address: String, toasts: ToastState) {
+        guard let url = URL(string: address) else {
+            toasts.show(.failed(noAppForLink))
+            return
+        }
+        self(url) { accepted in
+            if !accepted { toasts.show(.failed(noAppForLink)) }
+        }
+    }
+}
+
 /// 一页里图片和表情的原始尺寸：加载过一次就记住，滑回来时先按它占好位置；页面建一份，由正文组件记，只放在内存里
 @MainActor @Observable
 public final class ImageSizes {

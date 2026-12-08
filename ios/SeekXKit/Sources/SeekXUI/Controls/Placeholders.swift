@@ -177,3 +177,24 @@ public struct StatusView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+extension View {
+    /// 占满给它的宽度，自己只画靠左的 fraction（0 到 1）那么宽：占位的骨头按比例画长短
+    public func widthFraction(_ fraction: CGFloat) -> some View {
+        FractionWidth(fraction: fraction) { self }
+    }
+}
+
+private struct FractionWidth: Layout {
+    let fraction: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let height = subviews.first?.sizeThatFits(ProposedViewSize(width: width * fraction, height: proposal.height)).height ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * fraction, height: bounds.height))
+    }
+}
