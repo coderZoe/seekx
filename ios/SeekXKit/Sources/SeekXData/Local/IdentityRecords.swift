@@ -52,6 +52,9 @@ final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> 
         sessionStore.followIdentity { [weak self] who in self?.load(who) }
     }
 
+    /// 什么也不做。Xcode 26 的编译器在最低支持 iOS 17 时，优化泛型类自动生成的 deinit 会崩溃，正式版编不出来；写出来就不会
+    deinit {}
+
     /// 放进一条并排到最前面，已经有这个键时 make 拿到原来那条，可以留下原来的一部分
     func put(_ itemKey: Key, make: (Item?) -> Item) {
         let item = make(records[itemKey])
