@@ -54,7 +54,7 @@ public struct LineIcon: View {
 }
 
 /// 设置卡里的一行：前面可以有图标（`TileIcon`、`LineIcon`），标题下面可以有灰色的说明（warning 为 true 时是红字），右边是 trailing；
-/// 标题和 trailing 排不进一行时 trailing 换到下一行靠右
+/// 标题和 trailing 排不进一行时 trailing 换到下一行靠右。设置搜索点进来要找它时会闪一下（`settingFocusTarget`）
 public struct SettingRow<Icon: View, Trailing: View>: View {
     private let title: String
     private let subtitle: String?
@@ -78,6 +78,7 @@ public struct SettingRow<Icon: View, Trailing: View>: View {
         .frame(maxWidth: .infinity, minHeight: rowHeight - rowPadding.top - rowPadding.bottom)
         .padding(rowPadding)
         .foregroundStyle(Theme.onSurface)
+        .settingFocusTarget(title)
     }
 }
 
@@ -135,7 +136,7 @@ extension ValueRow where Icon == EmptyView {
     }
 }
 
-/// 带开关的一行，整行都能点；标题下面可以有一行灰色的说明
+/// 带开关的一行，整行都能点；标题下面可以有一行灰色的说明。设置搜索点进来要找它时会闪一下
 public struct SwitchRow<Icon: View>: View {
     private let title: String
     private let subtitle: String?
@@ -157,6 +158,7 @@ public struct SwitchRow<Icon: View>: View {
         .frame(minHeight: rowHeight - rowPadding.top - rowPadding.bottom)
         .padding(rowPadding)
         .foregroundStyle(Theme.onSurface)
+        .settingFocusTarget(title)
     }
 }
 

@@ -4,10 +4,12 @@
 public final class Payments {
     private let site: SiteClient
     private let sessionStore: SessionStore
+    private let wallet: Wallet
 
-    init(site: SiteClient, sessionStore: SessionStore) {
+    init(site: SiteClient, sessionStore: SessionStore, wallet: Wallet) {
         self.site = site
         self.sessionStore = sessionStore
+        self.wallet = wallet
     }
 
     /// 收到的付款和我付过没有：照网页同时分开查，哪一项查不到时那一项为 nil、记进日志；没登录时不查我付没付
@@ -36,10 +38,14 @@ public final class Payments {
         return try NodeSeek.parsePaymentReceiver(try await site.post(NodeSeek.paymentPrepareRequest(code)))
     }
 
-    /// 按收款码付款，转出后不可退回
+    /// 按收款码付款，转出后不可退回；付出去以后钱包里的星辰跟着减少
     public func pay(_ code: ReceiveCode) async throws {
         _ = try sessionStore.requireUser("登录后才能付款")
+        let owner = sessionStore.identity
         try NodeSeek.checkPaid(try await site.post(NodeSeek.payRequest(code)))
+        if owner == sessionStore.identity {
+            wallet.adjust { Balance(coin: $0.coin, stardust: $0.stardust - code.amount) }
+        }
     }
 
     /// 查一项，查不到时为 nil、记进日志

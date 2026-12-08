@@ -1,4 +1,5 @@
 import Observation
+import SeekXAccount
 import SeekXData
 import SwiftUI
 
@@ -16,6 +17,8 @@ enum Route: Hashable {
     case chat(uid: Int, name: String?)
     /// 找人
     case memberSearch
+    /// "我"页上的入口和设置搜索打开的页（登录和主页除外）
+    case account(AccountEntry)
 }
 
 /// 底部栏的一格和它的名字

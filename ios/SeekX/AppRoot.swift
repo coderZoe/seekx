@@ -35,6 +35,7 @@ struct AppRoot: View {
         }
         .environment(\.siteImageFile) { [images = forum.images] in await images.original($0) }
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
+        .preferredColorScheme(forum.settings.appearance.colorScheme)
         // app 在前台时定时查未读数，退到后台就停
         .task(id: scenePhase == .active) {
             if scenePhase == .active { await forum.unread.watch() }
@@ -120,8 +121,21 @@ private struct RoutePage: View {
                 }
             case .memberSearch:
                 Placeholder(text: "找人之后做")
+            case .account:
+                Placeholder(text: "这一页之后做")
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+private extension Appearance {
+    /// 交给系统的深浅模式，跟着系统时为 nil
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
     }
 }

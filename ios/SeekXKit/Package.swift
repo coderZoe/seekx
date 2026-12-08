@@ -23,7 +23,7 @@ let package = Package(
         .target(name: "SeekXCore", dependencies: ["CommonMark", "SwiftSoup"]),
         .target(name: "SeekXUI", dependencies: ["SeekXCore"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXData", dependencies: ["SeekXCore", "SwiftDraw"], swiftSettings: [.defaultIsolation(MainActor.self)]),
-        .target(name: "SeekXAccount", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .target(name: "SeekXAccount", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXHome", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXPost", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXMessages", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),

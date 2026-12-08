@@ -1,3 +1,4 @@
+import SeekXAccount
 import SeekXData
 import SeekXHome
 import SeekXMessages
@@ -20,6 +21,11 @@ struct MainTabs: View {
     @State private var reselects: [Tab: Int] = [:]
     /// 首页的搜索盖着：连底部栏一起盖住
     @State private var searching = false
+    /// "我"页的设置搜索盖着，同样连底部栏一起盖住；从结果打开别的页再回来时，框里的字和结果还在
+    @State private var searchingSettings = false
+    @State private var settingsQuery = ""
+    /// 设置搜索要"我"页上闪一下的那一行
+    @State private var meFocus: SettingFocusRequest?
     @Environment(\.column) private var column
 
     var body: some View {
@@ -47,6 +53,8 @@ struct MainTabs: View {
             }
             .barTextSize()
         }
+        // 搜索层盖着时，下面的页面和底部栏读屏也摸不到
+        .accessibilityHidden(searching || searchingSettings)
         .background(Theme.surface)
         .overlay {
             if searching {
@@ -59,6 +67,31 @@ struct MainTabs: View {
                 }
                 .transition(.opacity)
             }
+        }
+        .overlay {
+            if searchingSettings {
+                SettingsSearch(forum: forum, query: $settingsQuery, onOpen: open) { title in
+                    closeSettingsSearch()
+                    meFocus = SettingFocusRequest(title: title, round: (meFocus?.round ?? 0) + 1)
+                } onClose: {
+                    closeSettingsSearch()
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func closeSettingsSearch() {
+        withAnimation(SettingsSearch.fade) { searchingSettings = false }
+        settingsQuery = ""
+    }
+
+    /// "我"页上的入口和设置搜索打开的页
+    private func open(_ entry: AccountEntry) {
+        switch entry {
+        case .login(let uid, let note): nav.open(.login(uid: uid, note: note), from: column)
+        case .profile(let uid, let name): nav.open(.profile(uid: uid, name: name), from: column)
+        default: nav.open(.account(entry), from: column)
         }
     }
 
@@ -76,7 +109,7 @@ struct MainTabs: View {
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
         case .messages:
-            MessagesScreen(forum: forum) {
+            MessagesScreen(forum: forum, active: nav.tab == .messages) {
                 nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
             } onOpenNotices: { tab in
                 nav.open(.notices(tab), from: column)
@@ -84,6 +117,10 @@ struct MainTabs: View {
                 nav.open(.chat(uid: uid, name: name), from: column)
             } onFindMembers: {
                 nav.open(.memberSearch, from: column)
+            }
+        case .account:
+            AccountScreen(forum: forum, toasts: toasts, active: nav.tab == .account, focus: meFocus, onOpen: open) {
+                withAnimation(SettingsSearch.fade) { searchingSettings = true }
             }
         default: Placeholder(text: "\(tab.label)之后做")
         }

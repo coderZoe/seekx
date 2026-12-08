@@ -67,6 +67,12 @@ final class MessagesModel {
     }
 }
 
+/// 什么时候要看看有没有还没取过的：页面出现、登录或换了账号（换了账号时对话和通知都回到还没取过）
+private struct OpenKey: Equatable {
+    let shown: Bool
+    let uid: Int?
+}
+
 /// 下面列表的一行：真人私信，或者放其他系统通知的那一行
 private enum InboxRow: Identifiable {
     case chat(ChatSummary)
@@ -87,24 +93,29 @@ private enum InboxRow: Identifiable {
     }
 }
 
-/// 消息页：三个通知入口，下面是私信和系统通知，按时间排列；没登录时只有去登录
+/// 消息页：三个通知入口，下面是私信和系统通知，按时间排列；没登录时只有去登录。
+/// active 是底部栏正停在这一格；页面重新出现（切到这一格、从后面的页面回来）和换了账号时，还没取过的对话和通知取一次
 public struct MessagesScreen: View {
     private let forum: Forum
+    private let active: Bool
     private let onLogin: () -> Void
     private let onOpenNotices: (NoticeTab) -> Void
     private let onOpenChat: (_ uid: Int, _ name: String?) -> Void
     private let onFindMembers: () -> Void
     @State private var model: MessagesModel
     @State private var scrolled = false
+    @State private var visible = false
 
     public init(
         forum: Forum,
+        active: Bool,
         onLogin: @escaping () -> Void,
         onOpenNotices: @escaping (NoticeTab) -> Void,
         onOpenChat: @escaping (_ uid: Int, _ name: String?) -> Void,
         onFindMembers: @escaping () -> Void
     ) {
         self.forum = forum
+        self.active = active
         self.onLogin = onLogin
         self.onOpenNotices = onOpenNotices
         self.onOpenChat = onOpenChat
@@ -138,9 +149,10 @@ public struct MessagesScreen: View {
             }
         }
         .background(Theme.surface)
-        // 登录、换账号后各取一次：换了账号时对话和通知都回到还没取过
-        .task(id: session.user?.uid) {
-            if session.user != nil { model.open() }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+        .task(id: OpenKey(shown: active && visible, uid: session.user?.uid)) {
+            if active, visible, session.user != nil { model.open() }
         }
     }
 }

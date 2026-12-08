@@ -58,7 +58,10 @@ public final class Forum {
     /// 用户
     public let members: Members
 
-    /// 签到
+    /// 我的鸡腿和星辰
+    public let wallet: Wallet
+
+    /// 签到和今天的进度
     public let attendance: Attendance
 
     /// 对楼层表态
@@ -112,8 +115,12 @@ public final class Forum {
         verification = HumanVerification(webViews: webViews)
         site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
         categories = Categories(site: site)
+        let wallet = Wallet(sessionStore: sessionStore)
+        self.wallet = wallet
+        let collections = Collections(site: site, sessionStore: sessionStore)
+        self.collections = collections
         unread = Unread(site: site, sessionStore: sessionStore)
-        pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories, unread: unread)
+        pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories, wallet: wallet, collections: collections, unread: unread)
         login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer, pageInfo: pageInfo)
         let posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
         self.posts = posts
@@ -122,12 +129,11 @@ public final class Forum {
         blockedPosts = BlockedPosts(sessionStore: sessionStore)
         blocks = Blocks(site: site, sessionStore: sessionStore)
         searchHistory = SearchHistory(sessionStore: sessionStore)
-        members = Members(site: site, sessionStore: sessionStore, searches: searches)
-        attendance = Attendance(site: site)
-        reactions = Reactions(site: site, attendance: attendance)
-        collections = Collections(site: site)
+        members = Members(site: site, sessionStore: sessionStore, wallet: wallet, searches: searches)
+        attendance = Attendance(site: site, sessionStore: sessionStore, wallet: wallet)
+        reactions = Reactions(site: site, sessionStore: sessionStore, wallet: wallet, attendance: attendance)
         votes = Votes(site: site)
-        payments = Payments(site: site, sessionStore: sessionStore)
+        payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
         levels = MemberLevels(site: site)
         let chats = Chats(site: site, sessionStore: sessionStore, unread: unread)
         self.chats = chats

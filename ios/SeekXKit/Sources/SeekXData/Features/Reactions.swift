@@ -10,16 +10,25 @@ public enum ReactionStep: Sendable {
 /// 对楼层表态：点赞、投喂鸡腿、反对
 public final class Reactions {
     private let site: SiteClient
+    private let sessionStore: SessionStore
+    private let wallet: Wallet
     private let attendance: Attendance
 
-    init(site: SiteClient, attendance: Attendance) {
+    init(site: SiteClient, sessionStore: SessionStore, wallet: Wallet, attendance: Attendance) {
         self.site = site
+        self.sessionStore = sessionStore
+        self.wallet = wallet
         self.attendance = attendance
     }
 
-    /// 表态，站点拒绝时抛出站点的原话
+    /// 表态，站点拒绝时抛出站点的原话；站点给了表态后的鸡腿数时，钱包里的跟着换
     public func react(commentId: Int, reaction: Reaction) async throws -> ReactionResult {
-        try NodeSeek.parseReaction(try await site.post(NodeSeek.reactionRequest(commentId: commentId, reaction: reaction)))
+        let owner = sessionStore.identity
+        let result = try NodeSeek.parseReaction(try await site.post(NodeSeek.reactionRequest(commentId: commentId, reaction: reaction)))
+        if let coin = result.coin, owner == sessionStore.identity {
+            wallet.adjust { Balance(coin: coin, stardust: $0.stardust) }
+        }
+        return result
     }
 
     /// 对这层表这个态之前先做什么，照网页：投喂鸡腿前先查今天还有没有免费的，查不到时抛出，这次不表态

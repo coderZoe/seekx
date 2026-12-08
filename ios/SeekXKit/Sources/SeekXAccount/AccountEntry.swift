@@ -1,0 +1,56 @@
+/// "我"页上的入口和设置搜索能打开的页；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有
+public enum AccountEntry: Hashable, Sendable {
+    /// 登录页：uid 是要重新登录的账号，添加账号时为 nil；note 是打开时要告诉用户的话
+    case login(uid: Int?, note: String?)
+    /// 自己的主页
+    case profile(uid: Int, name: String?)
+    case collections
+    case history
+    case blocks
+    case checkIn(focus: String?)
+    case quickTools
+    /// 快捷功能里的一项
+    case tool(QuickTool)
+    case generalSettings(focus: String?)
+    case security
+    case changePassword
+    case twoFactor
+    case email
+    case telegram
+    case signInHistory
+    case about(focus: String?)
+    case aboutNodeSeek
+    case privacy
+    case licenses
+    case coinRecords
+    case stardustRecords
+}
+
+/// 快捷功能里的一项，照网页首页"快捷功能区"的顺序排；needsLogin 为 true 的登录后才有；alsoTab 为 true 的也放在底部栏首页右边那一格，放在那里时这里不列出
+public enum QuickTool: Hashable, CaseIterable, Sendable {
+    case award, rulings, invite, providers, friends
+
+    var needsLogin: Bool {
+        switch self {
+        case .rulings, .invite: true
+        case .award, .providers, .friends: false
+        }
+    }
+
+    var alsoTab: Bool { self == .award }
+
+    var title: String {
+        switch self {
+        case .award: "推荐阅读"
+        case .rulings: "管理记录"
+        case .invite: "邀请好友"
+        case .providers: "合作商家"
+        case .friends: "友站链接"
+        }
+    }
+
+    /// 现在能用的快捷功能：没登录时去掉要登录的，已经放在底部栏的也去掉
+    static func available(loggedIn: Bool) -> [QuickTool] {
+        allCases.filter { (loggedIn || !$0.needsLogin) && !$0.alsoTab }
+    }
+}

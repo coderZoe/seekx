@@ -6,6 +6,12 @@ private let hideHighLevelPostsKey = "settings.hideHighLevelPosts"
 private let hidePinnedPostsKey = "settings.hidePinnedPosts"
 private let showSignaturesKey = "settings.showSignatures"
 private let blockedRepliesKey = "settings.blockedReplies"
+private let appearanceKey = "settings.appearance"
+
+/// app 的外观：跟着系统，或者一直浅色、一直深色
+public enum Appearance: String, CaseIterable, Sendable {
+    case system, light, dark
+}
 
 /// 帖子里屏蔽的人的回复怎么显示：不显示（和网页一样），或者折成一行、点开再看
 public enum BlockedReplies: String, CaseIterable, Sendable {
@@ -42,11 +48,17 @@ public final class Settings {
         didSet { defaults.set(blockedReplies.rawValue, forKey: blockedRepliesKey) }
     }
 
+    /// app 的外观
+    public var appearance: Appearance {
+        didSet { defaults.set(appearance.rawValue, forKey: appearanceKey) }
+    }
+
     init() {
         markVisited = defaults.object(forKey: markVisitedKey) as? Bool ?? true
         hideHighLevelPosts = defaults.object(forKey: hideHighLevelPostsKey) as? Bool ?? true
         hidePinnedPosts = defaults.object(forKey: hidePinnedPostsKey) as? Bool ?? false
         showSignatures = defaults.object(forKey: showSignaturesKey) as? Bool ?? false
         blockedReplies = (defaults.string(forKey: blockedRepliesKey)).flatMap(BlockedReplies.init(rawValue:)) ?? .hidden
+        appearance = defaults.string(forKey: appearanceKey).flatMap(Appearance.init(rawValue:)) ?? .system
     }
 }
