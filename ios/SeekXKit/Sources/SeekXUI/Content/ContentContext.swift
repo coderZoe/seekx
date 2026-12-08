@@ -1,0 +1,89 @@
+import Observation
+import SeekXCore
+import SwiftUI
+
+/// 正文内容能做的事：打开链接、楼层、图片和用户，复制后提示；openUser 为 nil 时 @名字和头像不能点。
+/// uids 是看过的楼层里名字对应的 uid，引用卡片的头像用它；imageSizes 记着图片和表情的原始尺寸，blockStates 记着块的展开和选中
+public struct ContentContext {
+    public var openFloor: (Int) -> Void
+    public var openPost: (_ postId: Int, _ floor: Int?) -> Void
+    public var openUser: ((_ uid: Int?, _ name: String?) -> Void)?
+    public var openOutside: (String) -> Void
+    public var openImage: (String) -> Void
+    public var toasts: ToastState
+    public var uids: [String: Int]
+    public var imageSizes: ImageSizes
+    public var blockStates: BlockStates
+
+    public init(
+        openFloor: @escaping (Int) -> Void,
+        openPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
+        openUser: ((_ uid: Int?, _ name: String?) -> Void)?,
+        openOutside: @escaping (String) -> Void,
+        openImage: @escaping (String) -> Void,
+        toasts: ToastState,
+        uids: [String: Int],
+        imageSizes: ImageSizes,
+        blockStates: BlockStates
+    ) {
+        self.openFloor = openFloor
+        self.openPost = openPost
+        self.openUser = openUser
+        self.openOutside = openOutside
+        self.openImage = openImage
+        self.toasts = toasts
+        self.uids = uids
+        self.imageSizes = imageSizes
+        self.blockStates = blockStates
+    }
+
+    /// 点了正文里的链接：站内的帖子、用户在 app 里打开，别的交给 openOutside
+    func openLink(_ url: String) {
+        switch NodeSeek.siteLink(url) {
+        case .post(let postId, let floor): openPost(postId, floor)
+        case .member(let uid):
+            if let openUser { openUser(uid, nil) } else { openOutside(url) }
+        case .chat, .lottery, .outside: openOutside(url)
+        }
+    }
+}
+
+/// 一页里图片和表情的原始尺寸：加载过一次就记住，滑回来时先按它占好位置；页面建一份，由正文组件记，只放在内存里
+@MainActor @Observable
+public final class ImageSizes {
+    private var sizes: [String: CGSize] = [:]
+
+    public init() {}
+
+    subscript(url: String) -> CGSize? { sizes[url] }
+
+    func record(_ url: String, _ size: CGSize) {
+        if sizes[url] != size { sizes[url] = size }
+    }
+}
+
+/// 正文里提示块、折叠块展开没有，标签页选中第几个，按块在页面里的位置（`ContentBlock` 的 key）记：
+/// 列表回收了这一行再显示出来时还是原来的样子；页面建一份，只放在内存里，没记过的照站点给的一开始的样子
+@MainActor @Observable
+public final class BlockStates {
+    private var open: [String: Bool] = [:]
+    private var tabs: [String: Int] = [:]
+
+    public init() {}
+
+    func isOpen(_ key: String) -> Bool? { open[key] }
+
+    func setOpen(_ key: String, _ value: Bool) { open[key] = value }
+
+    func selectedTab(_ key: String) -> Int { tabs[key] ?? 0 }
+
+    func selectTab(_ key: String, _ index: Int) { tabs[key] = index }
+}
+
+extension EnvironmentValues {
+    /// 正文文字的颜色：平常是正文色，引用里淡一些
+    @Entry public var contentTextColor = Theme.onSurface
+
+    /// 正文文字的粗细，为 nil 时照字体本来的：表格的表头加粗
+    @Entry var contentTextWeight: Font.Weight?
+}

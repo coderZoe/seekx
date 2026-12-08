@@ -5,8 +5,8 @@ import SwiftUI
 enum Route: Hashable {
     /// 登录页：uid 是要重新登录的账号（填好它记住的账号密码），添加账号时为 nil；note 是打开时要告诉用户的话
     case login(uid: Int?, note: String?)
-    /// 帖子页
-    case post(id: Int, title: String?, floor: Int?)
+    /// 帖子页：title 和 commentCount 是打开前已经知道的标题和评论数，floor 是打开后要跳到的楼层
+    case post(id: Int, title: String?, floor: Int?, commentCount: Int?)
     /// 用户主页：name 是打开前已经知道的名字，主页先显示着
     case profile(uid: Int, name: String?)
 }

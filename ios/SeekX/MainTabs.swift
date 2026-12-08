@@ -50,7 +50,7 @@ struct MainTabs: View {
         .overlay {
             if searching {
                 HomeSearch(forum: forum, toasts: toasts) { post in
-                    nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
+                    nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
                 } onOpenProfile: { member in
                     nav.open(.profile(uid: member.uid, name: member.name), from: column)
                 } onClose: {
@@ -68,11 +68,11 @@ struct MainTabs: View {
             HomeScreen(forum: forum, toasts: toasts, reselected: reselects[.home, default: 0]) {
                 withAnimation(HomeSearch.fade) { searching = true }
             } onOpenPost: { post in
-                nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
+                nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
         case .award:
             AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.award, default: 0]) { post in
-                nav.open(.post(id: post.id, title: post.title, floor: nil), from: column)
+                nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
         default: Placeholder(text: "\(tab.label)之后做")
         }
@@ -150,4 +150,3 @@ struct Placeholder: View {
             .background(Theme.surface)
     }
 }
-

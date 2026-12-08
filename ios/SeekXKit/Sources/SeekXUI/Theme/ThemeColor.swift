@@ -18,6 +18,11 @@ public struct ThemeColor: ShapeStyle, Sendable {
         Color(uiColor: shade(environment.colorScheme == .dark ? .dark : .light))
     }
 
+    /// 在 scheme 这种深浅模式下的固定颜色，交给 UIKit 时要和别的值比较是否变了用它
+    func uiColor(in scheme: ColorScheme) -> UIColor {
+        shade(scheme == .dark ? .dark : .light)
+    }
+
     /// 给 UIKit 用的颜色，跟着所在界面的深浅模式变
     public var uiColor: UIColor {
         let shade = shade

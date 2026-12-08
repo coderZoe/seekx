@@ -1,0 +1,41 @@
+import Observation
+import SeekXCore
+import SeekXData
+import SeekXUI
+
+/// 帖子页：楼层数据、页面自己的提示、正文图片的尺寸和块的展开选中；第一次取到内容时记进浏览历史
+@Observable
+final class PostModel {
+    let feed: PostFeed
+    let toasts: ToastState
+    let imageSizes = ImageSizes()
+    let blockStates = BlockStates()
+
+    @ObservationIgnored private let forum: Forum
+    @ObservationIgnored private let postId: Int
+    @ObservationIgnored private var opened = false
+    @ObservationIgnored private var recorded = false
+
+    init(forum: Forum, postId: Int, title: String?, commentCount: Int?) {
+        self.forum = forum
+        self.postId = postId
+        let toasts = ToastState()
+        self.toasts = toasts
+        feed = PostFeed(posts: forum.posts, postId: postId, title: title, listedCount: commentCount) { toasts.show($0) }
+    }
+
+    /// 打开帖子，只在第一次显示时取：从后面打开的页面返回时不重新取
+    func open(floor: Int?) {
+        guard !opened else { return }
+        opened = true
+        feed.open(floor: floor)
+    }
+
+    /// 第一次取到内容时记进浏览历史
+    func recordVisit() {
+        let content = feed.content
+        guard !recorded, content.loaded, let title = content.title else { return }
+        recorded = true
+        forum.history.record(postId: postId, title: title, category: content.categoryName, readLimit: content.readLimit, op: content.op)
+    }
+}

@@ -2,8 +2,9 @@ import SeekXCore
 import SwiftUI
 
 extension EnvironmentValues {
-    /// 按地址取站点的图，取不到时为 nil；app 最外层从数据层接过来
-    @Entry public var siteImage: @MainActor @Sendable (String) async -> UIImage? = { _ in nil }
+    /// 按地址取站点的图，取不到时为 nil；第二个参数不为 nil 时，比它宽的图缩到这么多像素宽（正文里的大图只解到显示用得上的大小）。
+    /// app 最外层从数据层接过来
+    @Entry public var siteImage: @MainActor @Sendable (String, Int?) async -> UIImage? = { _, _ in nil }
 }
 
 /// 一个人的头像：圆形，取到之前是浅灰的圆；uid 为 nil 时只有浅灰的圆
@@ -46,7 +47,7 @@ public struct SiteImage: View {
             .task(id: url) {
                 image = nil
                 guard let url else { return }
-                image = await load(url)
+                image = await load(url, nil)
             }
     }
 }

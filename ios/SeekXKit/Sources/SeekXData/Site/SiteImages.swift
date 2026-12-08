@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import ImageIO
 import SwiftDraw
 import UIKit
 
@@ -19,9 +20,10 @@ public final class SiteImages {
         decoded.totalCostLimit = decodedImageCacheBytes
     }
 
-    /// 这个地址的图，取不到或解不出来时为 nil
-    public func image(_ address: String) async -> UIImage? {
-        if let shown = decoded.object(forKey: address as NSString) { return shown }
+    /// 这个地址的图，取不到或解不出来时为 nil。maxPixelWidth 不为 nil 时，比它宽的图缩到这么宽再解：正文里的大图只解到显示用得上的大小
+    public func image(_ address: String, maxPixelWidth: Int? = nil) async -> UIImage? {
+        let key = maxPixelWidth.map { "\(address)#\($0)" } ?? address
+        if let shown = decoded.object(forKey: key as NSString) { return shown }
         guard let url = Self.secure(address) else { return nil }
         let avatar = NodeSeek.isAvatarUrl(url.absoluteString)
         var request = URLRequest(url: url, cachePolicy: avatar ? .useProtocolCachePolicy : .returnCacheDataElseLoad)
@@ -34,8 +36,9 @@ public final class SiteImages {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
             await cookies.save(from: http, for: http.url ?? url)
-            guard let image = await Self.decode(data, svg: http.mimeType == "image/svg+xml", scale: UITraitCollection.current.displayScale) else { return nil }
-            decoded.setObject(image, forKey: address as NSString, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
+            let svg = http.mimeType == "image/svg+xml"
+            guard let image = await Self.decode(data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth) else { return nil }
+            decoded.setObject(image, forKey: key as NSString, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
             return image
         } catch {
             if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
@@ -76,10 +79,31 @@ public final class SiteImages {
     }
 
     /// 在后台把图解出来，显示时不用再解。SVG（站点给没设头像的人的默认头像就是，地址照样以 .png 结尾）系统解不了，
-    /// 按它自己的大小、屏幕的倍数画成位图
+    /// 按它自己的大小、屏幕的倍数画成位图。比 maxPixelWidth 宽的图按比例缩到这么宽，照片里写的方向照样转正
     @concurrent
-    private nonisolated static func decode(_ data: Data, svg: Bool, scale: CGFloat) async -> UIImage? {
+    private nonisolated static func decode(_ data: Data, svg: Bool, scale: CGFloat, maxPixelWidth: Int?) async -> UIImage? {
         if svg { return SVG(data: data)?.rasterize(scale: scale) }
+        if let maxPixelWidth, let source = CGImageSourceCreateWithData(data as CFData, nil), let longest = fittedLongestSide(source, maxPixelWidth) {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: longest,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+        }
         return await UIImage(data: data)?.byPreparingForDisplay()
+    }
+
+    /// 图转正以后比 maxPixelWidth 宽时，缩到这么宽的话最长的一边有多少像素；不用缩时为 nil
+    private nonisolated static func fittedLongestSide(_ source: CGImageSource, _ maxPixelWidth: Int) -> Int? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        // 方向是 5 到 8 时，照片转正后宽高对调
+        let turned = (properties[kCGImagePropertyOrientation] as? Int).map { (5...8).contains($0) } ?? false
+        let shownWidth = turned ? height : width
+        guard shownWidth > maxPixelWidth, maxPixelWidth > 0 else { return nil }
+        return Int((Double(max(width, height)) * Double(maxPixelWidth) / Double(shownWidth)).rounded(.up))
     }
 }

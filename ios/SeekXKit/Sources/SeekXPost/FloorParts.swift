@@ -1,0 +1,549 @@
+import SeekXCore
+import SeekXUI
+import SwiftUI
+
+nonisolated private let nameLineGap: CGFloat = 4
+private let floorAvatar: CGFloat = 40
+private let sectionBand: CGFloat = 8
+private let flameSize: CGFloat = 17
+private let titleTop: CGFloat = 8
+private let titleMetaGap: CGFloat = 10
+private let sealSize: CGFloat = 62
+private let sealTop: CGFloat = 10
+private let sealEnd: CGFloat = 12
+private let sealOuterLine: CGFloat = 2
+private let sealInnerLine: CGFloat = 1
+private let sealRingGap: CGFloat = 3
+private let sealTilt: Double = -16
+/// 精品帖的标题右边给印章让出的地方，从屏幕右边算
+private let sealRoom: CGFloat = 72
+
+/// 楼层底部按钮的图标大小，点的范围比图标大一圈
+private let actionIconSize: CGFloat = 15
+private let reactionGap: CGFloat = 3
+private let actionPaddingH: CGFloat = 9
+private let actionPaddingV: CGFloat = 11
+/// 占位里表态按钮的个数，按钮上的数字按两个字宽占位
+private let reactionBones = 3
+private let countBoneChars: CGFloat = 2
+
+private let replyPreviewLines = 3
+private let cardRadius: CGFloat = 12
+
+/// 标题区：标题，下面是分区、精品只读等级标记和计数；精品帖右上方盖一枚印章
+struct PostTitleView: View {
+    let info: PostTitleInfo
+
+    var body: some View {
+        PostTitleLayout(sealed: info.award) {
+            TitleOrBone(title: info.title)
+        } meta: {
+            if let name = info.categoryName { Tag(name) }
+            PostMarks(award: info.award, locked: info.locked, readLimit: info.readLimit)
+            if let views = info.views { MetaCount.views(views) }
+            if let comments = info.comments { MetaCount.comments(comments) }
+            MetaCount.collections(info.collections)
+        }
+    }
+}
+
+/// 标题区的占位：分区和计数还没取到。标题从列表点进来时已经知道，直接显示；点链接进来时还不知道（为 nil），也是灰块
+struct PostTitleBone: View {
+    let title: String?
+
+    var body: some View {
+        PostTitleLayout(sealed: false) {
+            TitleOrBone(title: title)
+        } meta: {
+            TagBone(width: 30)
+            TextBone(.bodySmall).frame(width: 40)
+            TextBone(.bodySmall).frame(width: 30)
+            TextBone(.bodySmall).frame(width: 26)
+        }
+    }
+}
+
+/// 标题区的排版：标题，下面一行分区、标记和计数，放不下时换行；sealed 为 true 时右上方盖一枚精品印章，标题右边给它让出地方
+private struct PostTitleLayout<Title: View, Meta: View>: View {
+    let sealed: Bool
+    @ViewBuilder let title: Title
+    @ViewBuilder let meta: Meta
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            VStack(alignment: .leading, spacing: titleMetaGap) {
+                title
+                    .padding(.trailing, sealed ? sealRoom - 16 : 0)
+                    .frame(minHeight: sealed ? sealTop + sealSize - titleTop - titleMetaGap : nil, alignment: .topLeading)
+                FlowLayout(spacing: 12, lineSpacing: 8) { meta }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, titleTop)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if sealed {
+                AwardSeal().padding(.top, sealTop).padding(.trailing, sealEnd)
+            }
+        }
+    }
+}
+
+/// 精品帖标题旁的印章：斜着的圆形双线框，里面写"精品"，带一点透明。下面已经有"精品"标签，读屏时跳过它
+private struct AwardSeal: View {
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(Theme.awardSeal, lineWidth: sealOuterLine)
+            Circle().strokeBorder(Theme.awardSeal, lineWidth: sealInnerLine).padding(sealOuterLine + sealRingGap)
+            Text("精品").textStyle(.seal).foregroundStyle(Theme.awardSeal)
+        }
+        .frame(width: sealSize, height: sealSize)
+        .rotationEffect(.degrees(sealTilt))
+        .accessibilityHidden(true)
+    }
+}
+
+/// 帖子标题，还不知道（为 nil）时是两行灰块，第二行一半长
+private struct TitleOrBone: View {
+    let title: String?
+
+    var body: some View {
+        if let title {
+            Text(title).textStyle(.headlineSmall)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                TextBone(.headlineSmall)
+                PartialWidth(share: 0.5) { TextBone(.headlineSmall) }
+            }
+        }
+    }
+}
+
+/// 热门回复的小标题：火焰图标加文字，都用热门的颜色
+struct HotTitle: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(decorative: "flame", bundle: .module).resizable().scaledToFit().frame(width: flameSize, height: flameSize)
+            Text("热门回复").textStyle(.titleMedium)
+        }
+        .foregroundStyle(Theme.tangerineAccent)
+        .sectionTitlePadding()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 楼层列表上面的小标题，上面一道色带和前面隔开，后面跟回复数（不知道时不写）
+struct AllTitle: View {
+    let text: String
+    let count: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(Theme.sectionBand).frame(height: sectionBand)
+            HStack(spacing: 6) {
+                Text(text).textStyle(.titleMedium)
+                if let count {
+                    Text("\(count)").textStyle(.bodySmall).foregroundStyle(Theme.outline)
+                }
+            }
+            .sectionTitlePadding()
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+extension View {
+    fileprivate func sectionTitlePadding() -> some View {
+        padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 楼层头部：左边是头像、作者、标签、时间，右边是回复标签和楼层号；hot 为 true 时名字后面加"热门"标签
+struct FloorHead: View {
+    let comment: Comment
+    let context: ContentContext
+    let hot: Bool
+
+    var body: some View {
+        let user = comment.author.user
+        FloorHeadLayout {
+            UserButton(uid: user.uid, name: user.name, open: context.openUser) {
+                Avatar(uid: user.uid, size: floorAvatar)
+                    .overlay(Circle().strokeBorder(Theme.outlineVariant, lineWidth: 1))
+            }
+        } name: {
+            NameLine {
+                UserButton(uid: user.uid, name: user.name, open: context.openUser) {
+                    Text(nameOrUid(user.name, user.uid))
+                        .textStyle(.titleSmall)
+                        .foregroundStyle(Theme.onSurface)
+                        .lineLimit(1)
+                }
+                if comment.author.isOp || !comment.author.roles.isEmpty || comment.pinned || hot {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: nameLineGap) {
+                            if comment.author.isOp {
+                                Tag("楼主", color: Theme.onPrimaryContainer, background: Theme.primaryContainer, size: .compact)
+                            }
+                            if comment.pinned {
+                                Tag("置顶", color: Theme.onTertiaryContainer, background: Theme.tertiaryContainer, size: .compact)
+                            }
+                            if hot {
+                                Tag("热门", color: Theme.tangerineAccent, background: Theme.accentTile(Theme.tangerineAccent), size: .compact)
+                            }
+                            RoleMarks(comment.author.roles, size: .compact)
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                }
+            }
+        } meta: {
+            MetaText([relativeTime(comment.createdAt), comment.editedAt == nil ? nil : "已编辑"].compactMap { $0 }.joined(separator: " · "))
+        } trailing: {
+            let targets = comment.body.replyTargets
+            if !targets.isEmpty {
+                ReplyTag(targets.map { ReplyTo(uid: context.uids[$0.name], floor: $0.floor) }, onOpen: context.openFloor)
+                    .padding(.leading, 8)
+            }
+        } floor: {
+            Text("#\(comment.floor)").textStyle(.labelSmall).foregroundStyle(Theme.fadedText).lineLimit(1)
+        }
+    }
+}
+
+/// 一层楼的占位：头部、几行正文、底部按钮，和真的楼层用同样的排版，下面是分隔线。lines 是每行正文的长度占一行的几成
+struct FloorBone: View {
+    let lines: [CGFloat]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content.padding(.horizontal, 16)
+            FloorDivider()
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            FloorHeadLayout {
+                AvatarBone(size: floorAvatar)
+            } name: {
+                TextBone(.titleSmall).frame(width: 72)
+            } meta: {
+                TextBone(.bodySmall).frame(width: 96)
+            } trailing: {
+                EmptyView()
+            } floor: {
+                TextBone(.labelSmall).frame(width: 20)
+            }
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, share in
+                PartialWidth(share: share) { TextBone(.bodyMedium) }
+            }
+            FloorFootBone()
+        }
+    }
+}
+
+/// 占满给的宽度，里面的东西只占 share 那么宽、靠左：占位的灰条长短不一，像一行行的字
+private struct PartialWidth: Layout {
+    let share: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0
+        let height = subviews.first?.sizeThatFits(ProposedViewSize(width: width * share, height: nil)).height ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * share, height: bounds.height))
+    }
+}
+
+/// 楼层头部名字那一行：名字固定，后面的标签排在一排里左右滑，名字只有自己都放不下时才截短，整行不超出给它的宽度
+private struct NameLine<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        NameLineLayout { content }
+            .clipped()
+    }
+}
+
+private struct NameLineLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = arrange(proposal, subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = arrange(ProposedViewSize(width: bounds.width, height: nil), subviews)
+        let height = frames.map(\.height).max() ?? 0
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + (height - frame.height) / 2),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    /// 名字按完整的宽度放，放不下才截短；后面的标签分剩下的地方
+    private func arrange(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [CGRect] {
+        guard let name = subviews.first else { return [] }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let tags = subviews.dropFirst().first
+        let gap = tags == nil ? 0 : nameLineGap
+        let nameWanted = name.sizeThatFits(.unspecified)
+        let tagsWanted = tags?.sizeThatFits(.unspecified) ?? .zero
+        let room = width.map { max($0 - gap, 0) } ?? nameWanted.width + tagsWanted.width
+        let nameWidth = min(nameWanted.width, room)
+        let nameSize = name.sizeThatFits(ProposedViewSize(width: nameWidth, height: nil))
+        var frames = [CGRect(x: 0, y: 0, width: nameWidth, height: nameSize.height)]
+        if tags != nil {
+            let tagsWidth = max(min(tagsWanted.width, room - nameWidth), 0)
+            frames.append(CGRect(x: nameWidth + gap, y: 0, width: tagsWidth, height: tagsWanted.height))
+        }
+        return frames
+    }
+}
+
+/// 楼层头部的排版：头像，右边上下两行，再往右是 trailing 和楼层号。真的楼层和占位共用
+private struct FloorHeadLayout<Avatar: View, Name: View, Meta: View, Trailing: View, Floor: View>: View {
+    @ViewBuilder let avatar: Avatar
+    @ViewBuilder let name: Name
+    @ViewBuilder let meta: Meta
+    @ViewBuilder let trailing: Trailing
+    @ViewBuilder let floor: Floor
+
+    var body: some View {
+        HStack(spacing: 0) {
+            avatar
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                meta
+            }
+            .padding(.leading, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing.layoutPriority(1)
+            floor.fixedSize().padding(.leading, 10).layoutPriority(1)
+        }
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+    }
+}
+
+/// 楼层之间的分隔线，贯穿整个屏幕
+struct FloorDivider: View {
+    var body: some View {
+        Rectangle().fill(Theme.hairline).frame(height: 0.5)
+    }
+}
+
+/// 折着的楼层写什么：不写名字，屏蔽本来就是不想看到这个人
+private func foldedText(_ floor: Int) -> String { "已屏蔽的回复 · #\(floor)" }
+
+/// 屏蔽的人的楼层选了折叠时代替整层的一行：左边"已屏蔽的回复 · #N"，右边"点开看"或"收起"，整行能点
+struct FoldedFloor: View {
+    let floor: Int
+    let open: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 8) {
+                Image(icon: .block).sized(18).foregroundStyle(Theme.outline)
+                Text(foldedText(floor))
+                    .textStyle(.bodyMedium)
+                    .foregroundStyle(Theme.outline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(open ? "收起" : "点开看").textStyle(.bodyMedium).foregroundStyle(Theme.onSurfaceVariant)
+                Image(icon: .arrowRight)
+                    .sized(20)
+                    .foregroundStyle(Theme.onSurfaceVariant)
+                    .rotationEffect(.degrees(open ? -90 : 90))
+            }
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.highlight)
+    }
+}
+
+/// 楼层底部：左边是回复数，点了展开或收起回复列表；右边是点赞、鸡腿、反对的数
+struct FloorFoot: View {
+    let comment: Comment
+    let replyCount: Int
+    let expanded: Bool
+    let onToggleReplies: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if replyCount > 0 { repliesButton }
+            Spacer(minLength: 0)
+            ReactionCount(icon: Image(icon: .upvote), label: "点赞", count: comment.upvoteCount, active: comment.upvoted)
+            ReactionCount(icon: Image(icon: .chicken), label: "鸡腿", count: comment.likeCount, active: comment.liked)
+            ReactionCount(icon: Image(decorative: "dislike", bundle: .module), label: "反对", count: comment.dislikeCount, active: comment.disliked)
+        }
+        .padding(.top, 2)
+        .padding(.bottom, 4)
+    }
+
+    private var repliesButton: some View {
+        let color = expanded ? Theme.primary : Theme.fadedText
+        return Button(action: onToggleReplies) {
+            HStack(spacing: 4) {
+                Image(icon: .comments).sized(actionIconSize)
+                Text(compactCount(replyCount)).textStyle(.labelSmall).lineLimit(1)
+                Image(icon: .arrowRight).sized(actionIconSize).rotationEffect(.degrees(expanded ? -90 : 90))
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, actionPaddingH)
+            .padding(.vertical, actionPaddingV)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plainFade)
+        .accessibilityLabel("\(replyCount) 条回复")
+        .accessibilityHint(expanded ? "收起回复" : "展开回复")
+    }
+}
+
+/// 表态的数：没操作过时是灰色，操作过时图标和数字变红，和网页一样
+private struct ReactionCount: View {
+    let icon: Image
+    let label: String
+    let count: Int
+    let active: Bool
+
+    var body: some View {
+        HStack(spacing: reactionGap) {
+            icon.resizable().scaledToFit().frame(width: actionIconSize, height: actionIconSize)
+            Text(compactCount(count)).textStyle(.labelSmall).lineLimit(1)
+        }
+        .foregroundStyle(active ? Theme.reacted : Theme.fadedText)
+        .padding(.horizontal, actionPaddingH)
+        .padding(.vertical, actionPaddingV)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) \(count)")
+    }
+}
+
+/// 楼层底部的占位：右边三个带数字的表态按钮，和真的按钮一样大；数字的宽度跟着系统文字大小放大
+private struct FloorFootBone: View {
+    @ScaledMetric(relativeTo: .body) private var countWidth = TextStyle.labelSmall.size * countBoneChars
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            ForEach(0..<reactionBones, id: \.self) { _ in
+                Bone()
+                    .frame(width: actionIconSize + reactionGap + countWidth, height: actionIconSize)
+                    .padding(.horizontal, actionPaddingH)
+                    .padding(.vertical, actionPaddingV)
+            }
+        }
+        .padding(.top, 2)
+        .padding(.bottom, 4)
+    }
+}
+
+/// 展开的回复列表，点一条跳到那层；hasMoreAfter 时后面的页里可能还有，onFindMore 往后取
+struct ReplyList: View {
+    let entries: [ReplyEntry]
+    let folded: Set<Int>
+    let hasMoreAfter: Bool
+    let context: ContentContext
+    let onFindMore: () -> Void
+    let onCollapse: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 1.5).fill(Theme.primary).frame(width: 3, height: 14)
+                Text("\(entries.count) 条回复").textStyle(.labelLarge)
+            }
+            ForEach(entries, id: \.comment.floor) { entry in
+                let floor = entry.comment.floor
+                if folded.contains(floor) {
+                    FoldedReplyCard(floor: floor) { context.openFloor(floor) }
+                } else {
+                    ReplyCard(entry: entry, context: context) { context.openFloor(floor) }
+                }
+            }
+            if hasMoreAfter {
+                PlainTextButton("后面的页里可能还有回复，继续查找", action: onFindMore).frame(maxWidth: .infinity)
+            }
+            PlainTextButton("收起回复", action: onCollapse).frame(maxWidth: .infinity)
+        }
+        .padding(.bottom, 8)
+    }
+}
+
+private struct ReplyCard: View {
+    let entry: ReplyEntry
+    let context: ContentContext
+    let onOpen: () -> Void
+
+    var body: some View {
+        let user = entry.comment.author.user
+        Button(action: onOpen) {
+            HStack(alignment: .top, spacing: 10) {
+                UserButton(uid: user.uid, name: user.name, open: context.openUser) {
+                    Avatar(uid: user.uid, size: 28)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(nameOrUid(user.name, user.uid)).textStyle(.labelLarge).lineLimit(1)
+                            MetaText(entry.kind == .quote ? "引用了这层" : "回复了这层").fixedSize()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        MetaText("#\(entry.comment.floor)").fixedSize()
+                    }
+                    if !entry.preview.isEmpty {
+                        RichText(entry.preview, style: .compactBody, context: context, maxLines: replyPreviewLines, selectable: false)
+                            .environment(\.contentTextColor, Theme.onSurfaceVariant)
+                    }
+                    if !entry.alsoFloors.isEmpty {
+                        MetaText("同时回复了 " + entry.alsoFloors.map { "#\($0)" }.joined(separator: "、"))
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.highlight)
+        .replyCardBox()
+    }
+}
+
+/// 楼层下面回复列表里屏蔽的人的那一条：和别的回复一样的小卡，只写"已屏蔽的回复 · #N"，点了跳到那一层
+private struct FoldedReplyCard: View {
+    let floor: Int
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 8) {
+                Image(icon: .block).sized(16).foregroundStyle(Theme.outline)
+                Text(foldedText(floor)).textStyle(.bodyMedium).foregroundStyle(Theme.outline)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.highlight)
+        .replyCardBox()
+    }
+}
+
+extension View {
+    /// 回复小卡的外观：浅色的底、细边、圆角
+    fileprivate func replyCardBox() -> some View {
+        background(Theme.softFill)
+            .clipShape(RoundedRectangle(cornerRadius: cardRadius))
+            .overlay(RoundedRectangle(cornerRadius: cardRadius).strokeBorder(Theme.hairline, lineWidth: 1))
+    }
+}

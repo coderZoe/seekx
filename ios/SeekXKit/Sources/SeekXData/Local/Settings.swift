@@ -4,6 +4,13 @@ import Observation
 private let markVisitedKey = "settings.markVisited"
 private let hideHighLevelPostsKey = "settings.hideHighLevelPosts"
 private let hidePinnedPostsKey = "settings.hidePinnedPosts"
+private let showSignaturesKey = "settings.showSignatures"
+private let blockedRepliesKey = "settings.blockedReplies"
+
+/// 帖子里屏蔽的人的回复怎么显示：不显示（和网页一样），或者折成一行、点开再看
+public enum BlockedReplies: String, CaseIterable, Sendable {
+    case hidden, folded
+}
 
 /// app 的设置，存在本机，所有账号共用
 @Observable
@@ -25,9 +32,21 @@ public final class Settings {
         didSet { defaults.set(hidePinnedPosts, forKey: hidePinnedPostsKey) }
     }
 
+    /// 帖子里楼层下面显示作者的签名
+    public var showSignatures: Bool {
+        didSet { defaults.set(showSignatures, forKey: showSignaturesKey) }
+    }
+
+    /// 帖子里屏蔽的人的回复怎么显示
+    public var blockedReplies: BlockedReplies {
+        didSet { defaults.set(blockedReplies.rawValue, forKey: blockedRepliesKey) }
+    }
+
     init() {
         markVisited = defaults.object(forKey: markVisitedKey) as? Bool ?? true
         hideHighLevelPosts = defaults.object(forKey: hideHighLevelPostsKey) as? Bool ?? true
         hidePinnedPosts = defaults.object(forKey: hidePinnedPostsKey) as? Bool ?? false
+        showSignatures = defaults.object(forKey: showSignaturesKey) as? Bool ?? false
+        blockedReplies = (defaults.string(forKey: blockedRepliesKey)).flatMap(BlockedReplies.init(rawValue:)) ?? .hidden
     }
 }

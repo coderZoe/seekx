@@ -8,5 +8,6 @@ public enum Clipboard {
         toasts.show(.done(copied))
     }
 
-    private static let copied = "已复制"
+    /// 复制后提示的话
+    static let copied = "已复制"
 }

@@ -1,0 +1,127 @@
+import Observation
+import SwiftUI
+
+/// 拉多远开始刷新，也是刷新时内容停在多低：正好露出放圆弧的那一块
+let pullThreshold: CGFloat = 64
+private let arcSize: CGFloat = 24
+
+/// 拉够了时圆弧画到一圈的几成：差一小截没合上，再往下拉也不会合上
+private let fullPullArc = 0.9
+
+/// 从没拉到拉够，圆弧跟着手转过多少度，看得出在动
+private let pullTurn = 180.0
+
+/// 刷新完圆弧长成一整圈用多久：从最短的一成圈长满用 0.3 秒，缺口小的按比例缩短
+private let closeDuration = 0.3
+
+/// 内容停在下面、收回去的快慢
+let pullSettle = Animation.spring(duration: 0.3, bounce: 0)
+
+/// 下拉刷新走到了哪一步
+private enum PullStage {
+    /// 没在刷新：显示跟手拉出来的圆弧
+    case off
+    /// 刷新中：从 since 起转圈
+    case spinning(since: Date)
+    /// 刷新完了，圆弧从 at 时的长度 from 起正长成一整圈：合上之前内容不收回去
+    case closing(since: Date, at: Date, from: Double)
+    /// 合上了：内容收回去，整圈跟着缩小，完全收回去后回到 off
+    case closed
+}
+
+/// 下拉刷新：内容往下拉出了多远、走到了哪一步。和系统的下拉刷新一样，拉够了就开始刷新，不用等松手；
+/// 刷新时和刚刷新完内容停在圆弧下面（`hold`），刷新完圆弧长成一整圈、合上，内容再收回去。
+/// SwiftUI 的滚动视图（`RefreshScroll`）和 UIKit 的列表都用它，圆弧由 `RefreshIndicator` 画
+@MainActor @Observable
+public final class PullRefresh {
+    /// 内容往下拉出了多远
+    private(set) var pulled: CGFloat = 0
+    fileprivate private(set) var stage = PullStage.off
+    /// 内容该停在下面多高变了时调：UIKit 的列表靠它改内容边距
+    @ObservationIgnored public var onHoldChange: ((CGFloat) -> Void)?
+
+    public init() {}
+
+    /// 刷新时和刚刷新完内容停在下面多高，别的时候是 0
+    public var hold: CGFloat { holding ? pullThreshold : 0 }
+
+    var holding: Bool {
+        switch stage {
+        case .spinning, .closing: true
+        case .off, .closed: false
+        }
+    }
+
+    /// 内容现在往下拉出了 distance：拉够了就用 refresh 刷新，refresh 为 nil 时只是回弹；合上后内容收回到顶，回到没在刷新
+    public func pull(_ distance: CGFloat, refresh: (() async -> Void)?) {
+        pulled = max(distance, 0)
+        switch stage {
+        case .off where pulled >= pullThreshold: if let refresh { start(refresh) }
+        case .closed where pulled == 0: stage = .off
+        default: break
+        }
+    }
+
+    private func start(_ refresh: @escaping () async -> Void) {
+        let since = Date.now
+        withAnimation(pullSettle) { stage = .spinning(since: since) }
+        onHoldChange?(hold)
+        Task {
+            await refresh()
+            let now = Date.now
+            let from = Spin.sweep(now.timeIntervalSince(since))
+            stage = .closing(since: since, at: now, from: from)
+            try? await Task.sleep(for: .seconds(closeDuration * (1 - from) / (1 - Spin.shortest)))
+            withAnimation(pullSettle) { stage = .closed }
+            onHoldChange?(hold)
+        }
+    }
+}
+
+/// 下拉刷新的圆弧：跟手拉出来的从正上方顺时针一点点画出来并跟着手转，刷新时转圈，刷新完长成一整圈；
+/// 没拉也没在刷新时什么都不画（不留一个缩到 0 的视图：它的位置算出来是无穷大，读屏还会留下一个空节点）。top 是内容最上面被别的东西压住多高
+public struct RefreshIndicator: View {
+    private let state: PullRefresh
+    private let top: CGFloat
+
+    public init(_ state: PullRefresh, top: CGFloat = 0) {
+        self.state = state
+        self.top = top
+    }
+
+    public var body: some View {
+        if state.pulled > 0 || state.holding {
+            let opened = min(state.pulled / pullThreshold, 1)
+            TimelineView(.animation(paused: !state.holding)) { timeline in
+                arc(at: timeline.date)
+                    .stroke(Theme.primary, style: StrokeStyle(lineWidth: arcSize * arcStroke, lineCap: .round))
+            }
+            .frame(width: arcSize, height: arcSize)
+            .scaleEffect(opened)
+            .opacity(opened)
+            .offset(y: top + (opened * pullThreshold - arcSize) / 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// 现在这一步的圆弧：跟手拉出来的按拉了几成从正上方顺时针画出来并跟着手转；刷新时转圈；刷新完从当时的长度长成一整圈
+    private func arc(at date: Date) -> ArcShape {
+        let width = arcSize * arcStroke
+        switch state.stage {
+        case .off:
+            let share = Double(min(state.pulled / pullThreshold, 1))
+            return ArcShape(start: share * pullTurn - 90, share: share * fullPullArc, width: width)
+        case .spinning(let since):
+            let t = date.timeIntervalSince(since)
+            return ArcShape(start: Spin.turn(t), share: Spin.sweep(t), width: width)
+        case .closing(let since, let at, let from):
+            let duration = closeDuration * (1 - from) / (1 - Spin.shortest)
+            let progress = min(max(date.timeIntervalSince(at) / max(duration, 0.001), 0), 1)
+            let eased = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1)).value(at: progress)
+            return ArcShape(start: Spin.turn(date.timeIntervalSince(since)), share: from + (1 - from) * eased, width: width)
+        case .closed:
+            return ArcShape(start: -90, share: 1, width: width)
+        }
+    }
+}

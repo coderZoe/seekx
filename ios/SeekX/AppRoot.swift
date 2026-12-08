@@ -1,5 +1,6 @@
 import SeekXAccount
 import SeekXData
+import SeekXPost
 import SeekXUI
 import SwiftUI
 
@@ -27,7 +28,7 @@ struct AppRoot: View {
             .background(Theme.surface)
         }
         .foregroundStyle(Theme.onSurface)
-        .environment(\.siteImage) { [images = forum.images] in await images.image($0) }
+        .environment(\.siteImage) { [images = forum.images] in await images.image($0, maxPixelWidth: $1) }
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
     }
 
@@ -36,7 +37,7 @@ struct AppRoot: View {
         NavigationStack(path: $nav.path) {
             MainTabs(forum: forum, nav: nav)
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { page($0) }
+                .navigationDestination(for: Route.self) { RoutePage(route: $0, forum: forum, nav: nav) }
         }
         .environment(\.column, .list)
     }
@@ -53,20 +54,37 @@ struct AppRoot: View {
                 NavigationStack(path: $nav.path) {
                     Rectangle().fill(Theme.surface).ignoresSafeArea()
                         .toolbar(.hidden, for: .navigationBar)
-                        .navigationDestination(for: Route.self) { page($0) }
+                        .navigationDestination(for: Route.self) { RoutePage(route: $0, forum: forum, nav: nav) }
                 }
                 .environment(\.column, .detail)
             }
         }
     }
 
-    @ViewBuilder
-    private func page(_ route: Route) -> some View {
+}
+
+/// 压在主页面上的一页；从这一页再打开的页面开在它所在的那一栏
+private struct RoutePage: View {
+    let route: Route
+    let forum: Forum
+    let nav: Navigator
+    @Environment(\.column) private var column
+
+    var body: some View {
         Group {
             switch route {
-            case .login(let uid, let note): LoginScreen(forum: forum, uid: uid, note: note) { nav.close() }
-            case .post(_, let title, _): Placeholder(text: title ?? "帖子")
-            case .profile(let uid, let name): Placeholder(text: name ?? "用户 \(uid)")
+            case .login(let uid, let note):
+                LoginScreen(forum: forum, uid: uid, note: note) { nav.close() }
+            case .post(let id, let title, let floor, let commentCount):
+                PostScreen(forum: forum, postId: id, title: title, floor: floor, commentCount: commentCount) {
+                    nav.close()
+                } onOpenPost: { postId, floor in
+                    nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
+                } onOpenUser: { uid, name in
+                    if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+                }
+            case .profile(let uid, let name):
+                Placeholder(text: name ?? "用户 \(uid)")
             }
         }
         .toolbar(.hidden, for: .navigationBar)

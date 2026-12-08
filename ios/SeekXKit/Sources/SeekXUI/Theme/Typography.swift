@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 一种用途的字：字号、行高、粗细，中文不加字间距。字号跟着系统的文字大小设置放大，行高跟着一起放大。
 /// 字体用系统的（中文是苹方），等宽的用系统的等宽字体
-public struct TextStyle: Sendable {
+public struct TextStyle: Equatable, Sendable {
     public let size: CGFloat
     public let lineHeight: CGFloat
     public let weight: Font.Weight
@@ -57,6 +57,20 @@ public struct TextStyle: Sendable {
     public static let brandName = TextStyle(28, 34, .bold, tracking: -0.3)
     /// 输入金额的大数字
     public static let amount = TextStyle(28, 34, .semibold)
+
+    /// 同样大小、换成 weight 粗细的字
+    func weighted(_ weight: Font.Weight) -> TextStyle {
+        TextStyle(size, lineHeight, weight, monospaced: monospaced, tracking: tracking)
+    }
+
+    /// 正文里 h1 到 h6 的标题，照网页正文的样式：字号是正文的几倍，行高是字号的几倍，加粗
+    static func heading(_ level: Int) -> TextStyle {
+        let sizes: [CGFloat] = [2, 17.0 / 14, 16.0 / 14, 1.1, 1, 0.67]
+        let lineHeights: [CGFloat] = [1.5, 1.5, 1.25, 1.25, 1.25, 1.25]
+        let index = min(max(level, 1), sizes.count) - 1
+        let size = bodyMedium.size * sizes[index]
+        return TextStyle(size, size * lineHeights[index], .bold)
+    }
 
     /// 按文字大小设置放大 scale 倍后的字体
     func font(scale: CGFloat) -> Font {
