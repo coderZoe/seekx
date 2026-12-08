@@ -258,9 +258,7 @@ private struct PageStatus: View {
                     }
                 }
                 .clipped()
-                .task(id: posts.canLoadMore) {
-                if posts.canLoadMore { posts.loadMore() }
-            }
+                .loadsMoreWhenShown(posts)
         }
     }
 }

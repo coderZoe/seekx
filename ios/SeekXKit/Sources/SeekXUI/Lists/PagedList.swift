@@ -118,6 +118,13 @@ public final class PagedList<Item, Key> {
 }
 
 extension View {
+    /// 这一块在屏幕上时，list 能接着取就取下一页：第一页的占位、列表最后的状态行用它。页面的数据建好时不取，取第一页的就是占位
+    public func loadsMoreWhenShown<Item, Key>(_ list: PagedList<Item, Key>) -> some View {
+        task(id: list.canLoadMore) {
+            if list.canLoadMore { list.loadMore() }
+        }
+    }
+
     /// 这一行在 list 的第 index 项（一共 count 项）：离末尾不到 `pagedListPreload` 项时，出现在屏幕上就取下一页
     public func loadsMore<Item, Key>(_ list: PagedList<Item, Key>, at index: Int, of count: Int) -> some View {
         modifier(LoadMoreNearEnd(list: list, near: index >= count - pagedListPreload))
@@ -158,9 +165,7 @@ public struct PagingStatus<Item, Key, Ended: View>: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .task(id: list.canLoadMore) {
-            if list.canLoadMore { list.loadMore() }
-        }
+        .loadsMoreWhenShown(list)
     }
 }
 

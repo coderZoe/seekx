@@ -20,7 +20,7 @@ private let checkInWays: [CheckInKind?] = [nil] + checkInKinds
 
 private let manual = "手动"
 
-/// 签到页的数据：排行榜一页页取，第一页和今天的进度一起取（`Attendance.refreshToday`），签到后重新取第一页
+/// 签到页的数据：排行榜一页页取，第一页和今天的进度一起取（`Attendance.refreshToday`），由排行榜的占位出现时去取；签到后重新取第一页
 @Observable
 final class CheckInModel {
     let toasts = ToastState()
@@ -37,7 +37,6 @@ final class CheckInModel {
             let board = if let page { try await attendance.boardPage(page) } else { try await attendance.refreshToday() }
             return (board.items, board.next)
         }
-        list.loadMore()
     }
 
     /// 签到：签上了、站点不让签、没签成的原因都写成一条提示；站点回答了之后重新取第一页
@@ -177,6 +176,7 @@ private struct Ranks: View {
                     ForEach(0..<boneRows, id: \.self) { _ in RankBone() }
                 }
             }
+            .loadsMoreWhenShown(list)
         } else if items.isEmpty {
             Group {
                 if let error = list.error {
