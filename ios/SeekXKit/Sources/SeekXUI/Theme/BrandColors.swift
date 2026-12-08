@@ -1,36 +1,36 @@
-import UIKit
+import SwiftUI
 
 /// app 的品牌色：深蓝的主色配带一点蓝紫的灰，浅色深色各一套，和 Android 版同一套。
 /// 名字是两端共用的设计用语：primary 主色，surface 页面，surfaceContainer… 由浅到深的几档底，outline 细线和淡字
 nonisolated struct Tones: Sendable {
-    let isLight: Bool
-    let primary: UIColor
-    let onPrimary: UIColor
-    let primaryContainer: UIColor
-    let onPrimaryContainer: UIColor
-    let inversePrimary: UIColor
-    let secondary: UIColor
-    let onSecondary: UIColor
-    let secondaryContainer: UIColor
-    let onSecondaryContainer: UIColor
-    let tertiary: UIColor
-    let onTertiary: UIColor
-    let tertiaryContainer: UIColor
-    let onTertiaryContainer: UIColor
-    let surface: UIColor
-    let onSurface: UIColor
-    let surfaceVariant: UIColor
-    let onSurfaceVariant: UIColor
-    let inverseSurface: UIColor
-    let inverseOnSurface: UIColor
-    let outline: UIColor
-    let outlineVariant: UIColor
-    let scrim: UIColor
-    let surfaceContainerLowest: UIColor
-    let surfaceContainerLow: UIColor
-    let surfaceContainer: UIColor
-    let surfaceContainerHigh: UIColor
-    let surfaceContainerHighest: UIColor
+    var isLight: Bool
+    var primary: UIColor
+    var onPrimary: UIColor
+    var primaryContainer: UIColor
+    var onPrimaryContainer: UIColor
+    var inversePrimary: UIColor
+    var secondary: UIColor
+    var onSecondary: UIColor
+    var secondaryContainer: UIColor
+    var onSecondaryContainer: UIColor
+    var tertiary: UIColor
+    var onTertiary: UIColor
+    var tertiaryContainer: UIColor
+    var onTertiaryContainer: UIColor
+    var surface: UIColor
+    var onSurface: UIColor
+    var surfaceVariant: UIColor
+    var onSurfaceVariant: UIColor
+    var inverseSurface: UIColor
+    var inverseOnSurface: UIColor
+    var outline: UIColor
+    var outlineVariant: UIColor
+    var scrim: UIColor
+    var surfaceContainerLowest: UIColor
+    var surfaceContainerLow: UIColor
+    var surfaceContainer: UIColor
+    var surfaceContainerHigh: UIColor
+    var surfaceContainerHighest: UIColor
 
     /// 浅色模式
     static let light = Tones(
@@ -100,4 +100,34 @@ nonisolated struct Tones: Sendable {
     static func of(_ traits: UITraitCollection) -> Tones {
         traits.userInterfaceStyle == .dark ? dark : light
     }
+
+    /// scheme 这种外观下的那一套，onAccent 时是画在主色实心底上的那一套
+    static func of(_ scheme: ColorScheme, onAccent: Bool) -> Tones {
+        switch (scheme == .dark, onAccent) {
+        case (false, false): light
+        case (false, true): lightOnAccent
+        case (true, false): dark
+        case (true, true): darkOnAccent
+        }
+    }
+
+    private static let lightOnAccent = light.onAccent
+    private static let darkOnAccent = dark.onAccent
+
+    /// 画在主色实心底上的内容（自己发的私信气泡）用的一套：主色和字换成主色底上的字色，次要的字、线和浅底是它的几档透明
+    private var onAccent: Tones {
+        var tones = self
+        tones.primary = onPrimary
+        tones.onSurface = onPrimary
+        tones.onSurfaceVariant = onPrimary.scaledAlpha(onAccentVariantAlpha)
+        tones.outline = onPrimary.scaledAlpha(onAccentVariantAlpha)
+        tones.outlineVariant = onPrimary.scaledAlpha(onAccentLineAlpha)
+        tones.surfaceContainerHighest = onPrimary.scaledAlpha(onAccentFillAlpha)
+        return tones
+    }
 }
+
+/// 主色底上次要的字和描边、分隔线、浅底各是主色底上字色的几成
+nonisolated private let onAccentVariantAlpha: CGFloat = 0.8
+nonisolated private let onAccentLineAlpha: CGFloat = 0.4
+nonisolated private let onAccentFillAlpha: CGFloat = 0.35

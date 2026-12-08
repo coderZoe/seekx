@@ -6,6 +6,8 @@ import SwiftUI
 
 private let alertRadius: CGFloat = 12
 private let alertIcon: CGFloat = 16
+private let closeIcon: CGFloat = 16
+private let closeSize: CGFloat = 36
 
 /// 一楼正文下面的交易风险提醒，照网页：内容第一次取到后按楼主现在的等级查一次，关掉以后这次打开不再显示
 @Observable
@@ -49,7 +51,7 @@ struct RiskAlertCard: View {
                 .textStyle(.bodySmall)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            StripCloseButton(label: "关闭提醒", action: onDismiss)
+            PlainIconButton("关闭提醒", size: closeSize, action: onDismiss) { Image(icon: .close).sized(closeIcon) }
                 .frame(maxHeight: .infinity)
         }
         .foregroundStyle(Theme.onCautionTile)

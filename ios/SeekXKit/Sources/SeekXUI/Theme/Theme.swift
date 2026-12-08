@@ -6,6 +6,8 @@ nonisolated public enum Theme {
     // MARK: 品牌色
 
     public static let primary = ThemeColor { $0.primary }
+    /// 主色实心底上选中文字时两头的把手：浅色模式是主色底上的字色，深色模式是反色的主色
+    public static let onAccentSelectionHandle = ThemeColor { $0.isLight ? $0.onPrimary : $0.inversePrimary }
     public static let onPrimary = ThemeColor { $0.onPrimary }
     public static let primaryContainer = ThemeColor { $0.primaryContainer }
     public static let onPrimaryContainer = ThemeColor { $0.onPrimaryContainer }

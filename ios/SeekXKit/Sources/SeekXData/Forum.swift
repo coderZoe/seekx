@@ -85,6 +85,9 @@ public final class Forum {
     /// 通知和通知里的楼层内容
     public let notices: Notices
 
+    /// 编辑器记住的选择，按账号记
+    public let editorChoices: EditorChoices
+
     /// 消息页上所有数字加起来，底部"消息"的角标用它：通知列表和系统通知没看过的条数，加上每个私信对方发来没看的条数，数不出几条的私信按 1 条算
     public var inboxUnread: Int {
         let lists = notices.lists
@@ -130,6 +133,7 @@ public final class Forum {
         self.chats = chats
         let floors = FloorSnippets(sessionStore: sessionStore) { try await posts.page(postId: $0, page: $1) }
         notices = Notices(site: site, sessionStore: sessionStore, floors: floors, unread: unread) { chats.systemConversation }
+        editorChoices = EditorChoices(sessionStore: sessionStore)
     }
 
 }

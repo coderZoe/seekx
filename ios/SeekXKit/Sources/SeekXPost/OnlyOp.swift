@@ -8,8 +8,6 @@ private let bannerIcon: CGFloat = 16
 private let bannerSpinner: CGFloat = 14
 private let closeIcon: CGFloat = 16
 private let closeSize: CGFloat = 36
-/// 小叉看起来 36 见方，按的范围上下左右各多出一点
-private let closeTapOutset: CGFloat = 6
 /// 加载期间关闭的叉淡出、加载完淡入
 private let closeFade = Animation.linear(duration: 0.15)
 
@@ -101,7 +99,7 @@ struct OnlyOpBanner: View {
             Text("只看楼主")
                 .textStyle(.bodyMedium)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            StripCloseButton(label: "退出只看楼主", action: onExit)
+            PlainIconButton("退出只看楼主", size: closeSize, action: onExit) { Image(icon: .close).sized(closeIcon) }
                 .foregroundStyle(Theme.onSurfaceVariant)
                 .opacity(loading ? 0 : 1)
                 .animation(closeFade, value: loading)
@@ -112,22 +110,5 @@ struct OnlyOpBanner: View {
         .padding(.leading, 16)
         .padding(.trailing, 4)
         .background(Theme.filterBanner)
-    }
-}
-
-/// 提示条右边的小叉：看起来 36 见方，按的范围往外多出一点；颜色跟着外面的字色
-struct StripCloseButton: View {
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(icon: .close)
-                .sized(closeIcon)
-                .frame(width: closeSize, height: closeSize)
-                .contentShape(Rectangle().inset(by: -closeTapOutset))
-        }
-        .buttonStyle(.plainFade)
-        .accessibilityLabel(label)
     }
 }

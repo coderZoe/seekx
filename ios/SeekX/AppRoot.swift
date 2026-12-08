@@ -91,6 +91,8 @@ private struct RoutePage: View {
                     nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
                 } onOpenUser: { uid, name in
                     if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+                } onOpenChat: { uid in
+                    nav.open(.chat(uid: uid, name: nil), from: column)
                 }
             case .profile(let uid, let name):
                 Placeholder(text: name ?? "用户 \(uid)")
@@ -101,9 +103,21 @@ private struct RoutePage: View {
                     nav.open(.post(id: postId, title: title, floor: floor, commentCount: nil), from: column)
                 } onOpenUser: { uid, name in
                     if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+                } onOpenChat: { uid in
+                    nav.open(.chat(uid: uid, name: nil), from: column)
                 }
             case .chat(let uid, let name):
-                Placeholder(text: "和 \(name ?? "用户 \(uid)") 的私信之后做")
+                ChatScreen(forum: forum, uid: uid, name: name) {
+                    nav.close()
+                } onOpenPost: { postId, floor in
+                    nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
+                } onOpenChat: { other in
+                    nav.open(.chat(uid: other, name: nil), from: column)
+                } onOpenProfile: { uid, name in
+                    nav.open(.profile(uid: uid, name: name), from: column)
+                } onLogin: {
+                    nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
+                }
             case .memberSearch:
                 Placeholder(text: "找人之后做")
             }

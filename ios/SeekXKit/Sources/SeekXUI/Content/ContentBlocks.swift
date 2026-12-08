@@ -40,6 +40,7 @@ public struct ContentBlock: View {
     private let trimTop: Bool
     private let trimBottom: Bool
     private let targets: [Int]
+    @Environment(\.contentHugsWidth) private var hugsWidth
 
     public init(_ block: Block, key: String, context: ContentContext, trimTop: Bool = false, trimBottom: Bool = false, targets: [Int] = []) {
         self.block = block
@@ -53,7 +54,7 @@ public struct ContentBlock: View {
     public var body: some View {
         let margin = block.margin
         content
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: hugsWidth ? nil : .infinity, alignment: .leading)
             .padding(.top, trimTop ? 0 : margin)
             .padding(.bottom, trimBottom ? 0 : margin)
     }

@@ -118,7 +118,7 @@ private struct TextStyleModifier: ViewModifier {
 
 extension DynamicTypeSize {
     /// 这一档文字大小比默认那档放大多少倍，照系统正文的放大比例
-    var textScale: CGFloat {
+    public var textScale: CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: contentSizeCategory)
         return UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traits) / 100
     }

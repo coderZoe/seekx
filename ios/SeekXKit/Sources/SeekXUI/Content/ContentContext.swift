@@ -17,6 +17,10 @@ public struct ContentContext {
     public var vote: ((Int) -> AnyView)?
     /// 正文里的收款码画成什么，为 nil 时是没有付款情况、不能付款的收款卡：帖子页放能付款的卡片
     public var receive: ((ReceiveCode) -> AnyView)?
+    /// 打开和这个 uid 的私信，为 nil 时私信链接交给 openOutside
+    public var openChat: ((Int) -> Void)?
+    /// openUser 为 nil 时用户主页的链接怎么打开：打开这个 uid 的主页，也为 nil 时交给 openOutside
+    public var openProfile: ((Int) -> Void)?
     public var toasts: ToastState
     public var uids: [String: Int]
     public var imageSizes: ImageSizes
@@ -44,13 +48,21 @@ public struct ContentContext {
         self.blockStates = blockStates
     }
 
-    /// 点了正文里的链接：站内的帖子、用户在 app 里打开，别的交给 openOutside
+    /// 点了正文里的链接：站内的帖子、用户、私信在 app 里打开，别的交给 openOutside
     func openLink(_ url: String) {
         switch NodeSeek.siteLink(url) {
         case .post(let postId, let floor): openPost(postId, floor)
         case .member(let uid):
-            if let openUser { openUser(uid, nil) } else { openOutside(url) }
-        case .chat, .lottery, .outside: openOutside(url)
+            if let openUser {
+                openUser(uid, nil)
+            } else if let openProfile {
+                openProfile(uid)
+            } else {
+                openOutside(url)
+            }
+        case .chat(let uid):
+            if let openChat { openChat(uid) } else { openOutside(url) }
+        case .lottery, .outside: openOutside(url)
         }
     }
 }
@@ -107,6 +119,16 @@ extension EnvironmentValues {
     /// 正文文字的颜色：平常是正文色，引用里淡一些
     @Entry public var contentTextColor = Theme.onSurface
 
+    /// 里面的正文按字实际占的宽度排，不撑满给的宽度（`View.contentHugsWidth`）
+    @Entry var contentHugsWidth = false
+
     /// 正文文字的粗细，为 nil 时照字体本来的：表格的表头加粗
     @Entry var contentTextWeight: Font.Weight?
+}
+
+extension View {
+    /// 里面的正文按字实际占的宽度排，不撑满给的宽度：私信气泡跟着字收窄。引用、代码这类自带底色的块照样占满
+    public func contentHugsWidth() -> some View {
+        environment(\.contentHugsWidth, true)
+    }
 }

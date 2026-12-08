@@ -4,7 +4,7 @@ import SeekXUI
 import SwiftUI
 
 /// 帖子详情：打开前已经知道的标题和评论数先用上，floor 是打开后要跳到的那一层。
-/// onOpenPost 打开别的帖子，onOpenUser 打开一个人（uid 不知道时为 nil）
+/// onOpenPost 打开别的帖子，onOpenUser 打开一个人（uid 不知道时为 nil），onOpenChat 打开和这个 uid 的私信
 public struct PostScreen: View {
     private let forum: Forum
     private let postId: Int
@@ -12,6 +12,7 @@ public struct PostScreen: View {
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
     private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    private let onOpenChat: (_ uid: Int) -> Void
     @State private var model: PostModel
     @State private var list = FloorListState()
     @State private var sharing: SharedLink?
@@ -26,7 +27,8 @@ public struct PostScreen: View {
         commentCount: Int?,
         onBack: @escaping () -> Void,
         onOpenPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
-        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void
+        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void,
+        onOpenChat: @escaping (_ uid: Int) -> Void
     ) {
         self.forum = forum
         self.postId = postId
@@ -34,6 +36,7 @@ public struct PostScreen: View {
         self.onBack = onBack
         self.onOpenPost = onOpenPost
         self.onOpenUser = onOpenUser
+        self.onOpenChat = onOpenChat
         _model = State(initialValue: PostModel(forum: forum, postId: postId, title: title, commentCount: commentCount))
     }
 
@@ -197,6 +200,7 @@ public struct PostScreen: View {
         )
         context.vote = { [votes = model.votes] id in AnyView(VoteCard(id: id, votes: votes, canVote: canAct)) }
         context.receive = { [payments = model.payments] code in AnyView(PostReceiveCard(code: code, payments: payments, loggedIn: canAct)) }
+        context.openChat = onOpenChat
         return context
     }
 }

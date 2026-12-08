@@ -138,16 +138,19 @@ public struct PlainTextButton: View {
     }
 }
 
-/// 只有图标的按钮，图标颜色默认跟着外面的字色：按下时变淡，不能点时整个淡到 38%；字号调到辅助功能那几档时长按由系统放大显示图标和 label
+/// 只有图标的按钮，图标颜色默认跟着外面的字色：按下时变淡，不能点时整个淡到 38%；字号调到辅助功能那几档时长按由系统放大显示图标和 label。
+/// 给了 size 时按这么大排（提示条、气泡旁边这类挤的地方），能按到的范围照样往外扩到 48 见方
 public struct PlainIconButton<Content: View>: View {
     private let label: String
+    private let size: CGFloat?
     private let action: () -> Void
     private let content: Content
     @Environment(\.isEnabled) private var isEnabled
 
     /// label 是读屏念的这个按钮做什么
-    public init(_ label: String, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    public init(_ label: String, size: CGFloat? = nil, action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.label = label
+        self.size = size
         self.action = action
         self.content = content()
     }
@@ -155,8 +158,9 @@ public struct PlainIconButton<Content: View>: View {
     public var body: some View {
         Button(action: action) {
             content
-                .frame(width: iconButtonSize, height: iconButtonSize)
+                .frame(width: size ?? iconButtonSize, height: size ?? iconButtonSize)
                 .minimumTapTarget()
+                .environment(\.compactTapTargets, size != nil)
         }
         .buttonStyle(.plainFade)
         .opacity(isEnabled ? 1 : Theme.disabledAlpha)
@@ -167,20 +171,22 @@ public struct PlainIconButton<Content: View>: View {
     }
 }
 
-/// 只有图标的圆形实心按钮：按下时整个变淡，busy 时图标换成小转圈、点了没反应
+/// 只有图标的圆形实心按钮：按下时整个变淡，busy 时图标换成小转圈、点了没反应；给了 size 时圆按这么大排，能按到的范围照样至少 48 见方
 public struct CircleIconButton: View {
     private let icon: Image
     private let label: String
     private let look: ButtonLook
+    private let size: CGFloat?
     private let busy: Bool
     private let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     /// label 是读屏念的这个按钮做什么
-    public init(_ icon: Image, label: String, look: ButtonLook = .solid, busy: Bool = false, action: @escaping () -> Void) {
+    public init(_ icon: Image, label: String, look: ButtonLook = .solid, size: CGFloat? = nil, busy: Bool = false, action: @escaping () -> Void) {
         self.icon = icon
         self.label = label
         self.look = look
+        self.size = size
         self.busy = busy
         self.action = action
     }
@@ -195,10 +201,11 @@ public struct CircleIconButton: View {
                     icon.sized(circleIconSize).foregroundStyle(content)
                 }
             }
-            .frame(width: iconButtonSize, height: iconButtonSize)
+            .frame(width: size ?? iconButtonSize, height: size ?? iconButtonSize)
             .background((isEnabled ? look.container : look.disabledContainer).color, in: Circle())
             .animation(stateFade, value: isEnabled)
             .minimumTapTarget()
+            .environment(\.compactTapTargets, size != nil)
         }
         .buttonStyle(.fade)
         .allowsHitTesting(!busy)

@@ -1,5 +1,17 @@
 import SwiftUI
 
+nonisolated extension EnvironmentValues {
+    /// 里面的内容画在主色实心底上，颜色用画在主色底上的那一套（`View.onAccentColors`）
+    @Entry var onAccent = false
+}
+
+extension View {
+    /// on 为 true 时里面的内容画在主色实心底上（自己发的私信气泡）：字、链接、线和浅底都换成配主色底的颜色
+    public func onAccentColors(_ on: Bool = true) -> some View {
+        environment(\.onAccent, on)
+    }
+}
+
 /// 跟着浅色深色模式变的一种颜色：按当前那套品牌色（`Tones`）算出来。
 /// 能直接当 SwiftUI 的填充和字色用；交给 UIKit 时用 `uiColor`
 public struct ThemeColor: ShapeStyle, Sendable {
@@ -15,12 +27,12 @@ public struct ThemeColor: ShapeStyle, Sendable {
     }
 
     public func resolve(in environment: EnvironmentValues) -> Color {
-        Color(uiColor: shade(environment.colorScheme == .dark ? .dark : .light))
+        Color(uiColor: shade(.of(environment.colorScheme, onAccent: environment.onAccent)))
     }
 
-    /// 在 scheme 这种深浅模式下的固定颜色，交给 UIKit 时要和别的值比较是否变了用它
-    func uiColor(in scheme: ColorScheme) -> UIColor {
-        shade(scheme == .dark ? .dark : .light)
+    /// 在 scheme 这种深浅模式下的固定颜色，onAccent 时是画在主色底上的那一套里的；交给 UIKit 时要和别的值比较是否变了用它
+    func uiColor(in scheme: ColorScheme, onAccent: Bool = false) -> UIColor {
+        shade(.of(scheme, onAccent: onAccent))
     }
 
     /// 给 UIKit 用的颜色，跟着所在界面的深浅模式变

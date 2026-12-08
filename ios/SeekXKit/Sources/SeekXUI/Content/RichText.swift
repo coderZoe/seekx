@@ -42,6 +42,8 @@ public struct RichText: View {
     private let selectable: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.onAccent) private var onAccent
+    @Environment(\.contentHugsWidth) private var hugsWidth
     @Environment(\.contentTextColor) private var textColor
     @Environment(\.contentTextWeight) private var weight
 
@@ -71,14 +73,14 @@ public struct RichText: View {
             targets: targets,
             style: weight.map { style.weighted($0) } ?? style,
             scale: typeSize.textScale,
-            textColor: textColor.uiColor(in: colorScheme),
-            linkColor: linkColor.uiColor(in: colorScheme),
-            markColor: Theme.onSurfaceVariant.uiColor(in: colorScheme),
-            codeFill: Theme.surfaceContainerHigh.uiColor(in: colorScheme),
+            textColor: textColor.uiColor(in: colorScheme, onAccent: onAccent),
+            linkColor: linkColor.uiColor(in: colorScheme, onAccent: onAccent),
+            markColor: Theme.onSurfaceVariant.uiColor(in: colorScheme, onAccent: onAccent),
+            codeFill: Theme.surfaceContainerHigh.uiColor(in: colorScheme, onAccent: onAccent),
             userLinks: context.openUser != nil,
             stickerSizes: stickerSizes
         )
-        RichTextView(spec: spec, maxLines: maxLines, clipsOverflow: clipsOverflow, selectable: selectable, context: context)
+        RichTextView(spec: spec, maxLines: maxLines, clipsOverflow: clipsOverflow, selectable: selectable, hugsWidth: hugsWidth, context: context)
     }
 
     /// 这段文字里的表情已经知道的原图大小
@@ -127,11 +129,16 @@ private struct StickerSpot {
     let fallback: String?
 }
 
+/// 按字实际宽度排时多留的宽度：量宽度和真正排字用的不是同一套排版，差一点就可能多断出一行
+private let hugSlack: CGFloat = 1
+
 private struct RichTextView: UIViewRepresentable {
     let spec: RichTextSpec
     let maxLines: Int
     let clipsOverflow: Bool
     let selectable: Bool
+    /// 按字实际占的宽度报大小，不撑满给的宽度
+    let hugsWidth: Bool
     let context: ContentContext
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -156,7 +163,8 @@ private struct RichTextView: UIViewRepresentable {
         view.onCopied = { content.toasts.show(.done(Clipboard.copied)) }
         view.isSelectable = selectable
         view.isUserInteractionEnabled = selectable
-        view.tintColor = Theme.primary.uiColor
+        // 选中文字的把手和底色跟着它：主色实心底上换成看得清的那种
+        view.tintColor = (context.environment.onAccent ? Theme.onAccentSelectionHandle : Theme.primary).uiColor
         view.textContainer.maximumNumberOfLines = maxLines
         view.textContainer.lineBreakMode = maxLines == 0 ? .byWordWrapping : clipsOverflow ? .byClipping : .byTruncatingTail
         guard coordinator.shown != spec else { return }
@@ -176,9 +184,19 @@ private struct RichTextView: UIViewRepresentable {
         let width = proposal.width.flatMap { $0.isFinite ? max($0, 0) : nil } ?? .greatestFiniteMagnitude
         if let measured = context.coordinator.measured, measured.width == width { return measured.size }
         let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        let size = CGSize(width: ceil(min(fitted.width, width)), height: ceil(fitted.height))
+        var size = CGSize(width: ceil(min(fitted.width, width)), height: ceil(fitted.height))
+        if hugsWidth, let used = usedWidth(uiView, within: width), used < size.width {
+            size = CGSize(width: used, height: ceil(uiView.sizeThatFits(CGSize(width: used, height: .greatestFiniteMagnitude)).height))
+        }
         context.coordinator.measured = (width, size)
         return size
+    }
+
+    /// 按 width 排时最长的那一行有多宽，多留一点免得换成别的宽度后断行变了；没有字时为 nil
+    private func usedWidth(_ view: ContentTextView, within width: CGFloat) -> CGFloat? {
+        guard let text = view.attributedText, text.length > 0 else { return nil }
+        let bounds = text.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        return ceil(bounds.width) + hugSlack
     }
 
     /// 接管文字里的点击：可点的地方交给 open；长按链接时系统自己的菜单不弹

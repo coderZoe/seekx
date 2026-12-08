@@ -114,6 +114,7 @@ public struct NoticeScreen: View {
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
     private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    private let onOpenChat: (_ uid: Int) -> Void
     @State private var model: NoticeModel
     @State private var scrolled = false
     @State private var viewing: ViewedImage?
@@ -124,12 +125,14 @@ public struct NoticeScreen: View {
         tab: NoticeTab,
         onBack: @escaping () -> Void,
         onOpenPost: @escaping (_ postId: Int, _ title: String?, _ floor: Int?) -> Void,
-        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void
+        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void,
+        onOpenChat: @escaping (_ uid: Int) -> Void
     ) {
         self.forum = forum
         self.onBack = onBack
         self.onOpenPost = onOpenPost
         self.onOpenUser = onOpenUser
+        self.onOpenChat = onOpenChat
         _model = State(initialValue: NoticeModel(forum: forum, tab: tab))
     }
 
@@ -189,9 +192,9 @@ public struct NoticeScreen: View {
         }
     }
 
-    /// 通知里的链接、用户、图片：站内帖子和用户在 app 里打开，图片看大图，别的交给系统
+    /// 通知里的链接、用户、图片：站内帖子、私信和用户在 app 里打开，图片看大图，别的交给系统
     private var contentContext: ContentContext {
-        ContentContext(
+        var context = ContentContext(
             openFloor: { _ in },
             openPost: { [onOpenPost] postId, floor in onOpenPost(postId, nil, floor) },
             openUser: onOpenUser,
@@ -202,6 +205,8 @@ public struct NoticeScreen: View {
             imageSizes: model.imageSizes,
             blockStates: model.blockStates
         )
+        context.openChat = onOpenChat
+        return context
     }
 }
 
