@@ -139,7 +139,8 @@ public struct ActionPanel: View {
     }
 }
 
-/// 从底部升起、贴着底边的面板，放不下时面板里面上下滚动；dismissible 为 true 时点遮罩、往下拖都能收起。放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`。
+/// 从底部升起、贴着底边的面板，放不下时面板里面上下滚动；点遮罩、往下拖都能收起，dismissible 为 false 时都不行，显示途中可以改（比如正在付款时不让关）。
+/// 放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`。
 /// 往下拖用系统的上下滚动来做：面板上面垫着一屏高的空白，一起放在滚动里，往下滚就是往下拖面板；点和拖由系统分辨，开始拖了手指下的按钮就不算点
 public struct BottomPanel<Content: View>: View {
     private let dismissible: Bool
@@ -155,11 +156,7 @@ public struct BottomPanel<Content: View>: View {
     }
 
     public var body: some View {
-        if dismissible {
-            pullable
-        } else {
-            ModalLayer(dismissible: false, alignment: .bottom, transition: ModalMotion.sheet) { panel }
-        }
+        pullable
     }
 
     private var panel: some View {
@@ -187,7 +184,7 @@ public struct BottomPanel<Content: View>: View {
                     .opacity(shown)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
-                    .onTapGesture { modal.dismiss() }
+                    .onTapGesture { close() }
                     .accessibilityHidden(true)
                     .transition(.opacity)
                     .zIndex(0)
@@ -210,6 +207,7 @@ public struct BottomPanel<Content: View>: View {
                 .scrollTargetBehavior(PanelSnap(panelHeight: panelHeight))
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
+                .scrollDisabled(!dismissible)
                 .transition(ModalMotion.sheet)
                 .zIndex(1)
                 .onChange(of: shown) { _, now in
@@ -218,14 +216,20 @@ public struct BottomPanel<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .accessibilityAction(.escape) { close() }
     }
 
     /// 面板外面的空白：点一下收起，和点遮罩一样
     private var outside: some View {
         Color.clear
             .contentShape(Rectangle())
-            .onTapGesture { modal.dismiss() }
+            .onTapGesture { close() }
             .accessibilityHidden(true)
+    }
+
+    /// 点遮罩、点外面、读屏的"返回"手势：能关时才收起
+    private func close() {
+        if dismissible { modal.dismiss() }
     }
 }
 

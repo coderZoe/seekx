@@ -75,7 +75,8 @@ public struct ContentBlock: View {
         case .divider: Rectangle().fill(Theme.hairline).frame(height: 1)
         case .vote(let id):
             if let vote = context.vote { vote(id) } else { MetaText("投票 \(NodeSeek.voteLink(id))") }
-        case .receive: MetaText("收款码")
+        case .receive(let code):
+            if let receive = context.receive { receive(code) } else { ReceiveCard(code: code, stats: nil, statsShown: false, onPay: nil) }
         }
     }
 }

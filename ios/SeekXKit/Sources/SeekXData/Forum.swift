@@ -70,6 +70,9 @@ public final class Forum {
     /// 帖子里的投票
     public let votes: Votes
 
+    /// 收款码和付款
+    public let payments: Payments
+
     /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
     public var postFilter: PostFilter {
         PostFilter(
@@ -100,6 +103,7 @@ public final class Forum {
         reactions = Reactions(site: site, attendance: attendance)
         collections = Collections(site: site)
         votes = Votes(site: site)
+        payments = Payments(site: site, sessionStore: sessionStore)
     }
 
 }

@@ -15,6 +15,8 @@ public struct ContentContext {
     public var floor: Int?
     /// 正文里的投票画成什么，为 nil 时只写一行投票的链接：帖子页放能投票的卡片
     public var vote: ((Int) -> AnyView)?
+    /// 正文里的收款码画成什么，为 nil 时是没有付款情况、不能付款的收款卡：帖子页放能付款的卡片
+    public var receive: ((ReceiveCode) -> AnyView)?
     public var toasts: ToastState
     public var uids: [String: Int]
     public var imageSizes: ImageSizes

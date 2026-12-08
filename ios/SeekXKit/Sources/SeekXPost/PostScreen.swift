@@ -87,6 +87,9 @@ public struct PostScreen: View {
         .modal(item: pendingReaction) { pending in
             AlertDialog(title: pending.message, actions: [DialogAction("取消"), DialogAction("确定") { model.reactions.confirm(pending) }])
         }
+        .modal(item: payment) { [payments = model.payments] payment in
+            PaymentPanel(payment: payment, onConfirm: payments.confirm, onClose: payments.close)
+        }
         .modal(item: confirmingVote) { [votes = model.votes] id in
             AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
         }
@@ -123,6 +126,12 @@ public struct PostScreen: View {
         guard loggedIn else { return nil }
         let reactions = model.reactions
         return FloorActions(react: { reactions.react($0, $1) })
+    }
+
+    /// 打开着的付款面板；面板收起时这次付款结束
+    private var payment: Binding<Payment?> {
+        let payments = model.payments
+        return Binding { payments.current } set: { if $0 == nil { payments.close() } }
     }
 
     /// 在问要不要提交投票；对话框收起时不再问
@@ -185,6 +194,7 @@ public struct PostScreen: View {
             blockStates: model.blockStates
         )
         context.vote = { [votes = model.votes] id in AnyView(VoteCard(id: id, votes: votes, canVote: canAct)) }
+        context.receive = { [payments = model.payments] code in AnyView(PostReceiveCard(code: code, payments: payments, loggedIn: canAct)) }
         return context
     }
 }
