@@ -56,6 +56,8 @@ struct FloorRow: Equatable {
         case content(Block, targets: [Int], first: Bool, last: Bool)
         /// 分别回复多层时，开头不是段落的一段前面单独一行标出回复的楼层；first 表示这是楼层的第一行内容
         case marks(targets: [Int], first: Bool)
+        /// 一楼正文下面的交易风险提醒，是网页上的原话
+        case riskAlert(String)
         /// 正文下面的签名
         case signature([Inline])
         case foot(Comment, replyCount: Int, expanded: Bool)
@@ -105,8 +107,8 @@ struct FloorVisibility {
 }
 
 /// 把已加载的内容拍平成列表的行：标题（不从第 1 页开始时是往前取页的那一行）、主楼、热门回复、其余楼层，屏蔽的人的楼层照 visibility 不显示或折着；
-/// onlyOp 为 true 时只看楼主（`OnlyOp`），switching 为 true 时主楼下面只有一块占位；signatures 为 false 时不要签名那几行
-func buildRows(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool, switching: Bool, signatures: Bool) -> [PostRow] {
+/// riskAlert 是一楼正文下面的交易风险提醒；onlyOp 为 true 时只看楼主（`OnlyOp`），switching 为 true 时主楼下面只有一块占位；signatures 为 false 时不要签名那几行
+func buildRows(_ content: PostContent, visibility: FloorVisibility, riskAlert: String?, onlyOp: Bool, switching: Bool, signatures: Bool) -> [PostRow] {
     var rows: [PostRow] = []
     let shown = { (comment: Comment) in visibility.listed(comment) && (!onlyOp || comment.author.isOp) }
     let atStart = content.firstPage == 1
@@ -127,7 +129,7 @@ func buildRows(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool
     }
     let builder = FloorRowBuilder(content: content, visibility: visibility, signatures: signatures)
     if switching {
-        if let first, shown(first) { rows += builder.rows(of: first, hot: false, separated: true) }
+        if let first, shown(first) { rows += builder.rows(of: first, hot: false, separated: true, riskAlert: riskAlert) }
         rows.append(.switching)
         return rows
     }
@@ -136,7 +138,7 @@ func buildRows(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool
     let others = content.comments.dropFirst(first == nil ? 0 : 1).filter(shown)
     let opTitled = onlyOp && atStart
     if let first, shown(first) {
-        rows += builder.rows(of: first, hot: false, separated: showHot || (!opTitled && !others.isEmpty))
+        rows += builder.rows(of: first, hot: false, separated: showHot || (!opTitled && !others.isEmpty), riskAlert: riskAlert)
     }
     if showHot {
         rows.append(.hotTitle)
@@ -181,7 +183,7 @@ private struct FloorRowBuilder {
     let visibility: FloorVisibility
     let signatures: Bool
 
-    func rows(of comment: Comment, hot: Bool, separated: Bool) -> [PostRow] {
+    func rows(of comment: Comment, hot: Bool, separated: Bool, riskAlert: String? = nil) -> [PostRow] {
         let id = FloorID(floor: comment.floor, hot: hot)
         let prefix = "\(comment.floor)\(hot ? "h" : "")"
         func row(_ part: FloorRow.Part, _ key: String) -> PostRow {
@@ -202,6 +204,7 @@ private struct FloorRowBuilder {
                 rows.append(row(.marks(targets: part.targets, first: index == 0), "\(index)"))
             }
         }
+        if let riskAlert { rows.append(row(.riskAlert(riskAlert), "risk")) }
         if signatures, !comment.signature.isEmpty { rows.append(row(.signature(comment.signature), "signature")) }
         let entries = (content.replies[comment.floor] ?? []).filter { visibility.listed($0.comment) }
         let expanded = content.expanded.contains(id)

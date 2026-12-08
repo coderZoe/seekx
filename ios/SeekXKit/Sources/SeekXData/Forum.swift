@@ -73,6 +73,9 @@ public final class Forum {
     /// 收款码和付款
     public let payments: Payments
 
+    /// 用户的等级
+    public let levels: MemberLevels
+
     /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
     public var postFilter: PostFilter {
         PostFilter(
@@ -104,6 +107,7 @@ public final class Forum {
         collections = Collections(site: site)
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore)
+        levels = MemberLevels(site: site)
     }
 
 }

@@ -73,7 +73,7 @@ public struct PostScreen: View {
                 if content.comments.isEmpty {
                     PageStatus(feed: feed, title: content.title, opensAtStart: opensAtStart, onBack: onBack)
                 } else {
-                    FloorList(feed: feed, onlyOp: onlyOp, rows: rows, context: contentContext, actions: floorActions, state: list)
+                    FloorList(feed: feed, onlyOp: onlyOp, riskAlert: model.riskAlert, rows: rows, context: contentContext, actions: floorActions, state: list)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -94,7 +94,7 @@ public struct PostScreen: View {
             AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
         }
         .task { model.open(floor: floor) }
-        .onChange(of: content.loaded, initial: true) { model.recordVisit() }
+        .onChange(of: content.loaded, initial: true) { model.contentLoaded() }
     }
 
     /// 帖子的网页地址，分享和在浏览器打开用
@@ -165,7 +165,14 @@ public struct PostScreen: View {
 
     private var rows: [PostRow] {
         let onlyOp = model.onlyOp
-        return buildRows(model.feed.content, visibility: floorVisibility, onlyOp: onlyOp.on, switching: onlyOp.switching, signatures: forum.settings.showSignatures)
+        return buildRows(
+            model.feed.content,
+            visibility: floorVisibility,
+            riskAlert: model.riskAlert.text,
+            onlyOp: onlyOp.on,
+            switching: onlyOp.switching,
+            signatures: forum.settings.showSignatures
+        )
     }
 
     private var contentContext: ContentContext {

@@ -65,6 +65,7 @@ private final class FloorFlash {
 struct FloorList: View {
     let feed: PostFeed
     let onlyOp: OnlyOp
+    let riskAlert: PostRiskAlert
     let rows: [PostRow]
     let context: ContentContext
     let actions: FloorActions?
@@ -73,7 +74,7 @@ struct FloorList: View {
 
     var body: some View {
         let pages = LoadedPages(first: feed.content.firstPage, last: feed.content.lastPage)
-        FloorCollection(feed: feed, onlyOp: onlyOp, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
+        FloorCollection(feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay(alignment: .top) { RefreshIndicator(pull) }
             .overlay(alignment: .bottom) {
@@ -95,6 +96,7 @@ private struct LoadedPages: Equatable {
 private struct FloorCollection: UIViewRepresentable {
     let feed: PostFeed
     let onlyOp: OnlyOp
+    let riskAlert: PostRiskAlert
     let rows: [PostRow]
     let pages: LoadedPages
     /// 要移到哪一层，从这里传进来，变了时列表才会更新
@@ -105,7 +107,7 @@ private struct FloorCollection: UIViewRepresentable {
     let pull: PullRefresh
 
     func makeUIView(context: Context) -> FloorListView {
-        FloorListView(feed: feed, onlyOp: onlyOp, state: state, pull: pull)
+        FloorListView(feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, state: state, pull: pull)
     }
 
     func updateUIView(_ view: FloorListView, context: Context) {
@@ -116,6 +118,7 @@ private struct FloorCollection: UIViewRepresentable {
 private final class FloorListView: UIView, UICollectionViewDelegate {
     private let feed: PostFeed
     private let onlyOp: OnlyOp
+    private let riskAlert: PostRiskAlert
     private let state: FloorListState
     private let pull: PullRefresh
     private let flash = FloorFlash()
@@ -135,9 +138,10 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var pendingJump: (jump: Jump, animated: Bool)?
     private var handledJump: Jump?
 
-    init(feed: PostFeed, onlyOp: OnlyOp, state: FloorListState, pull: PullRefresh) {
+    init(feed: PostFeed, onlyOp: OnlyOp, riskAlert: PostRiskAlert, state: FloorListState, pull: PullRefresh) {
         self.feed = feed
         self.onlyOp = onlyOp
+        self.riskAlert = riskAlert
         self.state = state
         self.pull = pull
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimatedRowHeight))
@@ -233,11 +237,12 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         guard let row = rows[id], let content else { return }
         let feed = feed
         let onlyOp = onlyOp
+        let riskAlert = riskAlert
         let actions = actions
         let flash = flash
         let siteImage = siteImage
         cell.contentConfiguration = UIHostingConfiguration {
-            FloorListRow(row: row, feed: feed, onlyOp: onlyOp, context: content, actions: actions, flash: flash)
+            FloorListRow(row: row, feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, context: content, actions: actions, flash: flash)
                 .environment(\.siteImage, siteImage)
                 // 格子拿去显示别的行时，SwiftUI 里的状态不跟过去
                 .id(id)
@@ -320,6 +325,7 @@ private struct FloorListRow: View {
     let row: PostRow
     let feed: PostFeed
     let onlyOp: OnlyOp
+    let riskAlert: PostRiskAlert
     let context: ContentContext
     let actions: FloorActions?
     let flash: FloorFlash
@@ -336,7 +342,7 @@ private struct FloorListRow: View {
             AllTitle(text: text, count: count)
         case .floor(let floorRow):
             let flashing = !floorRow.id.hot && floorRow.id.floor == flash.floor
-            FloorRowView(row: floorRow, feed: feed, context: context, actions: actions)
+            FloorRowView(row: floorRow, feed: feed, riskAlert: riskAlert, context: context, actions: actions)
                 .background {
                     if flashing {
                         TimelineView(.animation) { timeline in
@@ -356,6 +362,7 @@ private struct FloorListRow: View {
 private struct FloorRowView: View {
     let row: FloorRow
     let feed: PostFeed
+    let riskAlert: PostRiskAlert
     let context: ContentContext
     let actions: FloorActions?
 
@@ -384,6 +391,8 @@ private struct FloorRowView: View {
             ContentBlock(block, key: row.key, context: floorContext, trimTop: first, trimBottom: last, targets: targets)
         case .marks(let targets, let first):
             ReplyMarks(targets: targets, context: floorContext, trimTop: first)
+        case .riskAlert(let text):
+            RiskAlertCard(text: text, onDismiss: riskAlert.dismiss)
         case .signature(let inlines):
             Signature(inlines, context: floorContext)
         case .foot(let comment, let replyCount, let expanded):
