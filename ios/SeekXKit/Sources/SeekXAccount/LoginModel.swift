@@ -61,8 +61,9 @@ final class LoginModel {
     init(forum: Forum, uid: Int?) {
         self.forum = forum
         self.uid = uid
-        signIn = forum.login.openSignIn(uid: uid) { [weak self] in self?.finished = true }
-        emailCode = EmailCode { [weak self] address in try await self?.signIn.sendEmailCode(address) }
+        let signIn = forum.login.openSignIn(uid: uid) { [weak self] in self?.finished = true }
+        self.signIn = signIn
+        emailCode = EmailCode { address in try await signIn.sendEmailCode(address) }
         if let uid, let saved = forum.login.savedCredentials(uid) {
             username = saved.username
             password = saved.password
@@ -82,24 +83,33 @@ final class LoginModel {
             return
         }
         let (name, secret, remember) = (username, password, rememberPassword)
-        talk { [signIn] in self.reach(try await signIn!.password(username: name, password: secret, remember: remember)) }
+        talk { [weak self, signIn] in
+            let reply = try await signIn!.password(username: name, password: secret, remember: remember)
+            self?.reach(reply)
+        }
     }
 
     /// 交两步验证码；站点说这次登录过期了时回到账号密码，给了改用邮箱的入口时记下
     func submitOtp() {
         guard !busy, otp.count == otpLength else { return }
         let code = otp
-        talk { [signIn] in
+        talk { [weak self, signIn] in
             do {
-                self.reach(try await signIn!.otp(code))
+                let reply = try await signIn!.otp(code)
+                self?.reach(reply)
             } catch let refusal as OtpRefusal {
-                if let fallback = refusal.emailFallback { self.emailFallback = fallback }
-                if refusal.expired {
-                    self.step = .password
-                    self.otp = ""
-                }
+                self?.refused(refusal)
                 throw refusal
             }
+        }
+    }
+
+    /// 两步验证码没通过：给了改用邮箱的入口时记下，说这次登录过期了时回到账号密码
+    private func refused(_ refusal: OtpRefusal) {
+        if let fallback = refusal.emailFallback { emailFallback = fallback }
+        if refusal.expired {
+            step = .password
+            otp = ""
         }
     }
 
@@ -178,18 +188,19 @@ final class LoginModel {
         busy = false
     }
 
-    /// 把这一步交给站点，等它回话；人机验证被取消时停下，出错时显示原因
+    /// 把这一步交给站点，等它回话；人机验证被取消时停下，出错时显示原因。
+    /// 等的时候不抓着这份状态（action 里也不抓），页面关掉时它随即释放，没做完的这一步跟着停下
     private func talk(_ action: @escaping () async throws -> Void) {
         error = nil
         busy = true
-        talking = Task {
+        talking = Task { [weak self] in
             do {
                 try await action()
             } catch is CancellationError {
-                busy = false
+                self?.busy = false
             } catch {
-                busy = false
-                self.error = error.userMessage
+                self?.busy = false
+                self?.error = error.userMessage
             }
         }
     }

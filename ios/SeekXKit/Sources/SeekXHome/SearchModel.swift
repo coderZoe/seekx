@@ -99,15 +99,16 @@ final class SearchModel {
         members = nil
         membersError = nil
         membersLoading = true
-        finding = Task {
+        finding = Task { [weak self, forum] in
             do {
-                members = try await forum.members.find(entry.query)
+                let found = try await forum.members.find(entry.query)
+                self?.members = found
             } catch is CancellationError {
                 return
             } catch {
-                membersError = error.userMessage
+                self?.membersError = error.userMessage
             }
-            membersLoading = false
+            self?.membersLoading = false
         }
     }
 }

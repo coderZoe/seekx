@@ -6,7 +6,8 @@ import SwiftUI
 /// 正常滑动速度下滑到底之前下一页已经到了；一页只有十几条的列表（主页的评论）第一屏就露出了这几项，打开时就接着取第二页
 let pagedListPreload = 10
 
-/// 一页页往下取的列表：fetch 的参数是上一页给的 next，第一页为 nil；id 认出两页里重复的条目，只留先到的；errorText 把出的错写成给用户看的话。同一时间只取一页
+/// 一页页往下取的列表：fetch 的参数是上一页给的 next，第一页为 nil；id 认出两页里重复的条目，只留先到的；errorText 把出的错写成给用户看的话。同一时间只取一页。
+/// 取页的任务不抓着列表，列表跟着页面没了时，还没取回来的那页跟着停下
 @Observable
 public final class PagedList<Item, Key> {
     public private(set) var items: [Item] = []
@@ -33,6 +34,11 @@ public final class PagedList<Item, Key> {
         self.fetch = fetch
     }
 
+    /// 不写成 isolated：Xcode 26 的编译器在最低支持 iOS 17 时，优化泛型类的 isolated deinit 会崩溃，正式版编不出来；停掉任务在哪个线程上都行
+    deinit {
+        task?.cancel()
+    }
+
     /// 第一页还没到：没开始取，或者正在取、也没出错
     public var waitingFirst: Bool { items.isEmpty && error == nil && (loading || !started) }
 
@@ -42,8 +48,7 @@ public final class PagedList<Item, Key> {
     /// 取下一页，还没取过时取第一页，出错后的重试也是它
     public func loadMore() {
         guard !loading, !ended else { return }
-        let shown = items
-        load(after: next) { self.merged(shown, $0) }
+        load(after: next, replacing: false)
     }
 
     /// 下拉刷新：重新取第一页，等取完再返回；还没取过的列表不用刷新
@@ -57,7 +62,7 @@ public final class PagedList<Item, Key> {
     /// 重新取第一页，取到后换掉现有内容，取的时候现有内容留着
     public func reload() {
         task?.cancel()
-        load(after: nil) { self.merged([], $0) }
+        load(after: nil, replacing: true)
     }
 
     /// 清掉现有内容，回到还没取过的样子
@@ -78,28 +83,37 @@ public final class PagedList<Item, Key> {
         return shown + page.filter { seen.insert(id($0)).inserted }
     }
 
-    private func load(after: Key?, merge: @escaping ([Item]) -> [Item]) {
+    /// 取 after 后面的那一页，接在现有内容后面；replacing 时换掉现有内容
+    private func load(after: Key?, replacing: Bool) {
         round += 1
         let current = round
         loading = true
         started = true
         error = nil
-        task = Task {
+        task = Task { [weak self, fetch] in
+            let page: Result<(items: [Item], next: Key?), Error>
             do {
-                let page = try await fetch(after)
-                guard current == round else { return }
-                items = merge(page.items)
-                next = page.next
-                ended = page.next == nil
-            } catch is CancellationError {
+                page = .success(try await fetch(after))
             } catch {
-                if current == round { self.error = errorText(error) }
+                page = .failure(error)
             }
-            if current == round {
-                loading = false
-                refreshing = false
-            }
+            self?.receive(page, round: current, replacing: replacing)
         }
+    }
+
+    /// 第 current 轮取的页回来了；后来又开始了新的一轮时不算数
+    private func receive(_ page: Result<(items: [Item], next: Key?), Error>, round current: Int, replacing: Bool) {
+        guard current == round else { return }
+        switch page {
+        case .success(let page):
+            items = merged(replacing ? [] : items, page.items)
+            next = page.next
+            ended = page.next == nil
+        case .failure(let error):
+            if !(error is CancellationError) { self.error = errorText(error) }
+        }
+        loading = false
+        refreshing = false
     }
 }
 

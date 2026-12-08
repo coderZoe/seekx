@@ -36,26 +36,26 @@ final class EmailCode {
         error = NodeSeek.emailAddressProblem(address)
         guard error == nil else { return }
         sending = true
-        Task {
-            defer { sending = false }
+        Task { [weak self, sendTo] in
             do {
                 try await sendTo(address)
-                countDown()
+                self?.countDown()
             } catch {
-                self.error = error.userMessage
+                self?.error = error.userMessage
             }
+            self?.sending = false
         }
     }
 
     private func countDown() {
         countdown?.cancel()
-        countdown = Task {
+        countdown = Task { [weak self] in
             for left in stride(from: NodeSeek.emailCodeIntervalSeconds, through: 1, by: -1) {
-                resendIn = left
+                self?.resendIn = left
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { return }
             }
-            resendIn = 0
+            self?.resendIn = 0
         }
     }
 

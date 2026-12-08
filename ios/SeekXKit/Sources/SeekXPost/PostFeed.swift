@@ -64,20 +64,17 @@ final class PostFeed {
     /// 用户名对应的 uid，由看过的楼层累积，回复标签和引用卡片的头像用它
     private(set) var uids: [String: Int] = [:]
 
-    @ObservationIgnored private let posts: Posts
-    @ObservationIgnored private let postId: Int
+    @ObservationIgnored private let pages: PostPages
     @ObservationIgnored private let listedCount: Int?
     @ObservationIgnored private let notify: (Toast) -> Void
-    @ObservationIgnored private var pages: [Int: PostPage] = [:]
-    /// 用户在等的那几页，取到了为 true
+    /// 用户在等的那几页，取到了为 true。取页的任务不抓着这份数据：页面关掉时它随即释放，没取完的页跟着停下
     @ObservationIgnored private var requested: Task<Bool, Never>?
     /// 用户在等的那几页取完后，接着在后台补后面的页
     @ObservationIgnored private var ahead: Task<Void, Never>?
     @ObservationIgnored private var jumpSequence = 0
 
     init(posts: Posts, postId: Int, title: String?, listedCount: Int?, notify: @escaping (Toast) -> Void) {
-        self.posts = posts
-        self.postId = postId
+        pages = PostPages(posts: posts, postId: postId)
         self.listedCount = listedCount
         self.notify = notify
         content = PostContent(title: title)
@@ -130,7 +127,7 @@ final class PostFeed {
 
     /// 下拉刷新：从头重新取，第一页取回来就返回
     func refresh() async {
-        pages.removeAll()
+        pages.forgetAll()
         refreshing = true
         load([1], .replace)
         _ = await requested?.value
@@ -139,7 +136,7 @@ final class PostFeed {
     /// 重新取最后一页，看有没有新回复
     func reloadEnd() {
         let last = content.lastPage
-        pages[last] = nil
+        pages.forget(last)
         load([last], .append)
     }
 
@@ -194,37 +191,48 @@ final class PostFeed {
         ahead?.cancel()
         loading = true
         error = nil
-        let requested = Task {
+        let jumping = jumpFloor != nil
+        let requested = Task { [weak self, pages] in
             do {
                 for number in numbers {
-                    let page = try await fetch(number)
+                    let page = try await pages.page(number)
                     try Task.checkCancellation()
-                    merge(page, placement)
+                    self?.merge(page, placement)
                 }
-                refreshing = false
-                if let jumpFloor { requestJump(jumpFloor) }
+                self?.arrived(jumpingTo: jumpFloor)
                 return true
             } catch {
-                if !Task.isCancelled { fail(error, jumping: jumpFloor != nil) }
+                if !Task.isCancelled { self?.fail(error, jumping: jumping) }
                 return false
             }
         }
         self.requested = requested
-        ahead = Task {
+        ahead = Task { [weak self, pages] in
             guard await requested.value, !Task.isCancelled else { return }
             do {
                 try await SiteWork.run(.prefetch("帖子后面的页")) {
-                    while content.pageCount <= eagerPageLimit, content.hasMoreAfter {
-                        let page = try await fetch(content.lastPage + 1)
+                    while let number = self?.eagerNext {
+                        let page = try await pages.page(number)
                         try Task.checkCancellation()
-                        merge(page, .append)
+                        self?.merge(page, .append)
                     }
                 }
-                loading = false
+                self?.loading = false
             } catch {
-                if !Task.isCancelled { fail(error, jumping: jumpFloor != nil) }
+                if !Task.isCancelled { self?.fail(error, jumping: jumping) }
             }
         }
+    }
+
+    /// 用户在等的页都到了
+    private func arrived(jumpingTo floor: Int?) {
+        refreshing = false
+        if let floor { requestJump(floor) }
+    }
+
+    /// 后台接着取的下一页：不超过 `eagerPageLimit` 页的帖子取到最后一页，更长的不接着取
+    private var eagerNext: Int? {
+        content.pageCount <= eagerPageLimit && content.hasMoreAfter ? content.lastPage + 1 : nil
     }
 
     private func fail(_ error: Error, jumping: Bool) {
@@ -238,15 +246,6 @@ final class PostFeed {
         }
     }
 
-    /// 第 number 页：取过的直接用。请求回来时这次加载已经被新的顶掉了，取到的页不留，免得混进新的这次里
-    private func fetch(_ number: Int) async throws -> PostPage {
-        if let page = pages[number] { return page }
-        let page = try await posts.page(postId: postId, page: number)
-        try Task.checkCancellation()
-        pages[number] = page
-        return page
-    }
-
     /// 并入一页。热评和置顶回复除了在第 1 页出现，也在各自的页里，主列表只收属于这一页的楼层
     private func merge(_ page: PostPage, _ placement: Placement) {
         let floors = page.comments.filter { NodeSeek.pageOfFloor($0.floor) == page.page }.sorted { $0.floor < $1.floor }
@@ -258,7 +257,7 @@ final class PostFeed {
         for comment in page.comments {
             if let uid = comment.author.user.uid, let name = comment.author.user.name { uids[name] = uid }
         }
-        let seen = pages.values.flatMap(\.comments)
+        let seen = pages.comments
         let lastPage = switch placement {
         case .replace: page.page
         case .append: max(content.lastPage, page.page)
@@ -290,5 +289,37 @@ final class PostFeed {
     private func floorCount(highest: Int, reachedEnd: Bool) -> Int? {
         if let listedCount { return max(listedCount, highest) }
         return reachedEnd ? highest : nil
+    }
+}
+
+/// 帖子取过的页：再要同一页时直接用，不再请求
+private final class PostPages {
+    private let posts: Posts
+    private let postId: Int
+    private var pages: [Int: PostPage] = [:]
+
+    init(posts: Posts, postId: Int) {
+        self.posts = posts
+        self.postId = postId
+    }
+
+    /// 取过的页里的所有楼层
+    var comments: [Comment] { pages.values.flatMap(\.comments) }
+
+    /// 第 number 页：取过的直接用。请求回来时这次已经取消了（被新的加载顶掉、页面关了），取到的页不留，免得混进新的那次里
+    func page(_ number: Int) async throws -> PostPage {
+        if let page = pages[number] { return page }
+        let page = try await posts.page(postId: postId, page: number)
+        try Task.checkCancellation()
+        pages[number] = page
+        return page
+    }
+
+    func forget(_ number: Int) {
+        pages[number] = nil
+    }
+
+    func forgetAll() {
+        pages.removeAll()
     }
 }

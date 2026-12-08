@@ -22,10 +22,9 @@ final class HomeModel {
     init(forum: Forum) {
         self.forum = forum
         posts = PagedList(id: \.id, errorText: { $0.userMessage }) { [weak self] page in
-            guard let self else { throw CancellationError() }
-            let current = view
+            guard let current = self?.view else { throw CancellationError() }
             let result = try await forum.posts.list(category: current.category?.key, sort: current.sort, page: page)
-            if page == nil { rotating = result.rotating }
+            if page == nil { self?.rotating = result.rotating }
             return (result.items, result.next)
         }
         // 登录或退出后重新取

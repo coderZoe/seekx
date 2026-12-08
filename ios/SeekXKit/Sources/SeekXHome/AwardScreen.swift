@@ -13,7 +13,7 @@ final class AwardModel {
 
     init(forum: Forum) {
         posts = PagedList(id: \.id, errorText: { $0.userMessage }) { [weak self] page in
-            guard let self else { throw CancellationError() }
+            guard let sort = self?.sort else { throw CancellationError() }
             let result = try await forum.posts.award(sort: sort, page: page)
             return (result.items, result.next)
         }
