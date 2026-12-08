@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-private let chatMarkdownKey = "chat-markdown"
+private let chatMarkdownKey = "editor.chat-markdown"
 
 /// 编辑器记住的选择，按账号记在本机：私信按不按 Markdown 发。没登录时用默认值，改了也不记
 @Observable
@@ -21,15 +21,10 @@ public final class EditorChoices {
 
     public func toggleChatMarkdown() {
         chatMarkdown.toggle()
-        if let key = Self.key(chatMarkdownKey, sessionStore.identity) { defaults.set(chatMarkdown, forKey: key) }
+        if let uid = sessionStore.identity.uid { defaults.set(chatMarkdown, forKey: AccountDefaults.key(chatMarkdownKey, uid)) }
     }
 
     private func load(_ who: Identity) {
-        chatMarkdown = Self.key(chatMarkdownKey, who).flatMap { defaults.object(forKey: $0) as? Bool } ?? false
-    }
-
-    /// 这个账号的这个选择存在哪个键下，没登录时为 nil
-    private static func key(_ name: String, _ who: Identity) -> String? {
-        who.uid.map { "editor.\(name).account-\($0)" }
+        chatMarkdown = who.uid.flatMap { defaults.object(forKey: AccountDefaults.key(chatMarkdownKey, $0)) as? Bool } ?? false
     }
 }

@@ -121,11 +121,32 @@ private struct RoutePage: View {
                 }
             case .memberSearch:
                 Placeholder(text: "找人之后做")
-            case .account:
-                Placeholder(text: "这一页之后做")
+            case .account(let entry):
+                AccountPage(entry: entry, forum: forum, nav: nav)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// "我"页上的入口和设置搜索打开的那一页
+private struct AccountPage: View {
+    let entry: AccountEntry
+    let forum: Forum
+    let nav: Navigator
+    @Environment(\.column) private var column
+
+    var body: some View {
+        switch entry {
+        case .checkIn(let focus):
+            CheckInScreen(forum: forum, focus: focus) {
+                nav.close()
+            } onOpenProfile: { uid, name in
+                nav.open(.profile(uid: uid, name: name), from: column)
+            }
+        default:
+            Placeholder(text: "这一页之后做")
+        }
     }
 }
 

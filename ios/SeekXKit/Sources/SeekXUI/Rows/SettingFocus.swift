@@ -25,19 +25,69 @@ struct SettingRowID: Hashable {
 }
 
 extension View {
-    /// 设置搜索点进这一页时：标题是 request.title 的那一行滚到看得见的地方，再闪一下（设置行自带，见 `settingFocusTarget`）；
-    /// proxy 是这一页滚动用的，request 为 nil 时什么也不做
+    /// 设置搜索点进这一页时：标题是 request.title 的那一行滚到看得见的地方，等这一页出现完了（推进来的动画结束）再闪一下
+    /// （设置行自带，见 `settingFocusTarget`）；proxy 是这一页滚动用的，request 为 nil 时什么也不做
     public func settingFocus(_ request: SettingFocusRequest?, proxy: ScrollViewProxy) -> some View {
-        environment(\.settingFocus, request)
-            .onChange(of: request, initial: true) { _, request in
-                if let request { proxy.scrollTo(SettingRowID(title: request.title), anchor: .center) }
-            }
+        modifier(SettingFocusSource(request: request, proxy: proxy))
     }
 
     /// 设置行自己带着：`settingFocus(_:proxy:)` 要的是标题为 title 的这一行时，主色淡底亮一下再淡掉。
     /// 每一次请求只闪一次，闪完才算闪过：从后面的页面回来时已经闪过，不再闪
     public func settingFocusTarget(_ title: String) -> some View {
         modifier(SettingFocusTarget(title: title))
+    }
+}
+
+/// 把要闪的那一行交给这一页里的设置行：这一页出现完了才交出去，闪的时候页面已经停稳
+private struct SettingFocusSource: ViewModifier {
+    let request: SettingFocusRequest?
+    let proxy: ScrollViewProxy
+    @State private var presented = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.settingFocus, presented ? request : nil)
+            .background { PresentationWatch { presented = true } }
+            .onChange(of: request, initial: true) { _, request in
+                if let request { proxy.scrollTo(SettingRowID(title: request.title), anchor: .center) }
+            }
+    }
+}
+
+/// 所在的页面出现完了（推进来、盖上来的动画结束）时调 onPresented，只调一次
+private struct PresentationWatch: UIViewControllerRepresentable {
+    let onPresented: () -> Void
+
+    func makeUIViewController(context: Context) -> PresentationWatchController {
+        PresentationWatchController(onPresented: onPresented)
+    }
+
+    func updateUIViewController(_ controller: PresentationWatchController, context: Context) {}
+}
+
+private final class PresentationWatchController: UIViewController {
+    private let onPresented: () -> Void
+    private var presented = false
+
+    init(onPresented: @escaping () -> Void) {
+        self.onPresented = onPresented
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func loadView() {
+        view = UIView()
+        view.isUserInteractionEnabled = false
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !presented else { return }
+        presented = true
+        onPresented()
     }
 }
 
