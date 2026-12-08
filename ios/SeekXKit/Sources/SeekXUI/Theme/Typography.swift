@@ -55,7 +55,7 @@ public struct TextStyle: Equatable, Sendable {
     public static let seal = TextStyle(15, 18, .heavy, tracking: 1)
     /// app 的名字 SeekX，登录页标志下面
     public static let brandName = TextStyle(28, 34, .bold, tracking: -0.3)
-    /// 输入金额的大数字
+    /// 金额的大数字：输入金额、收款码上的数额、鸡腿和星辰记录最上面的数
     public static let amount = TextStyle(28, 34, .semibold)
 
     /// 同样大小、换成 weight 粗细的字

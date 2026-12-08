@@ -240,7 +240,7 @@ public struct UserButton<Label: View>: View {
         if let open {
             Button { open(uid, name) } label: { label }
                 .buttonStyle(.plainFade)
-                .accessibilityLabel(name ?? "")
+                .accessibilityLabel(nameOrUid(name, uid))
         } else {
             label
         }

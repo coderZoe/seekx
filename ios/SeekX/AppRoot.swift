@@ -144,6 +144,14 @@ private struct AccountPage: View {
             } onOpenProfile: { uid, name in
                 nav.open(.profile(uid: uid, name: name), from: column)
             }
+        case .coinRecords:
+            CoinRecordsScreen(forum: forum) { nav.close() }
+        case .stardustRecords:
+            StardustRecordsScreen(forum: forum) {
+                nav.close()
+            } onOpenUser: { uid, name in
+                if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+            }
         default:
             Placeholder(text: "这一页之后做")
         }

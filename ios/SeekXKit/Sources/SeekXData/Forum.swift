@@ -115,7 +115,7 @@ public final class Forum {
         verification = HumanVerification(webViews: webViews)
         site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
         categories = Categories(site: site)
-        let wallet = Wallet(sessionStore: sessionStore)
+        let wallet = Wallet(site: site, sessionStore: sessionStore)
         self.wallet = wallet
         let collections = Collections(site: site, sessionStore: sessionStore)
         self.collections = collections
