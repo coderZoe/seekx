@@ -66,6 +66,15 @@ final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> 
         save(records.all.filter { !keys.contains(key($0)) })
     }
 
+    /// 把几条放回各自的位置：offset 是删之前在列表里的位置（从 0 数），已经有这个键的不放
+    func insert(_ items: [(offset: Int, element: Item)]) {
+        let back = items.filter { !records.contains(key($0.element)) }.sorted { $0.offset < $1.offset }
+        guard !back.isEmpty else { return }
+        var all = records.all
+        for (at, item) in back { all.insert(item, at: min(at, all.count)) }
+        save(Array(all.prefix(limit)))
+    }
+
     private func load(_ who: Identity) {
         owner = who
         records = Records(Self.read(AccountFiles.url(who, fileName), limit: limit, key: key), key: key)

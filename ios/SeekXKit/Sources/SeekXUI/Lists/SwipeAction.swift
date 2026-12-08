@@ -44,10 +44,10 @@ extension View {
 }
 
 /// 左滑露出一个操作的一块：停在露出 width 宽的操作处，点操作或拉过整行一半松手就执行，执行时先整个滑出去再调 onAction；
-/// 点内容时露着操作就合上，否则调 onClick。content 自己画底色，整块按 radius 裁成圆角；id 在 group 里认出这一项。
+/// 点内容时露着操作就合上，否则调 onClick。content 自己画底色，整块裁成 shape；id 在 group 里认出这一项；enabled 为 false 时（多选这类时候）不能左滑，点内容照样调 onClick。
 /// 左滑用系统的横向滚动来做：内容后面接着一段和整行一样宽的空白，往左滚就是往左拖，最远滚到内容整个出去；横拖还是竖着滑由系统分辨，开始拖了内容就不算点。
 /// 停靠规则（`SwipeSnap`）连代码发起的滚动也会经过：滚回合上的目标它不改；点操作时不靠滚动，而是让内容从露出操作的地方再往左平移出去
-public struct SwipeAction<ID: Hashable, Content: View>: View {
+public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
     private let id: ID
     private let group: SwipeGroup
     private let label: String
@@ -55,7 +55,8 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
     private let color: ThemeColor
     private let contentColor: ThemeColor
     private let width: CGFloat
-    private let radius: CGFloat
+    private let shape: S
+    private let enabled: Bool
     private let onAction: () -> Void
     private let onClick: () -> Void
     private let content: Content
@@ -76,7 +77,8 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
         color: ThemeColor,
         contentColor: ThemeColor,
         width: CGFloat,
-        radius: CGFloat,
+        shape: S,
+        enabled: Bool = true,
         onAction: @escaping () -> Void,
         onClick: @escaping () -> Void,
         @ViewBuilder content: () -> Content
@@ -88,7 +90,8 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
         self.color = color
         self.contentColor = contentColor
         self.width = width
-        self.radius = radius
+        self.shape = shape
+        self.enabled = enabled
         self.onAction = onAction
         self.onClick = onClick
         self.content = content()
@@ -101,7 +104,9 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
                     Button { tapContent(proxy) } label: { content }
                         .buttonStyle(.highlight)
                         // 读屏聚焦的是这个按钮，操作挂在它上面：读屏用户在操作菜单里选，不用左滑
-                        .accessibilityAction(named: label, onAction)
+                        .accessibilityActions {
+                            if enabled { Button(label, action: onAction) }
+                        }
                         .containerRelativeFrame(.horizontal)
                         // 只平移内容这一块：量滚动位置的那一层不跟着动，滚开多少还是滚开多少
                         .offset(x: -leaving)
@@ -120,9 +125,10 @@ public struct SwipeAction<ID: Hashable, Content: View>: View {
                 .onGeometryChange(for: CGFloat.self, of: { -$0.frame(in: .scrollView).minX }) { offset = $0 }
             }
             .scrollIndicators(.hidden)
+            .scrollDisabled(!enabled)
             .scrollTargetBehavior(SwipeSnap(reveal: width))
             .background(alignment: .leading) { actionLayer }
-            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .clipShape(shape)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { rowWidth = $0 }
             .closesSwipe(in: group, except: AnyHashable(id))
             .sensoryFeedback(Haptic.threshold, trigger: beyond)

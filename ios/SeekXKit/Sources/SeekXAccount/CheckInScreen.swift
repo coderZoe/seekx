@@ -195,7 +195,6 @@ private struct Ranks: View {
                     .loadsMore(list, at: index, of: items.count)
                 }
             }
-            .pageWidth()
             PagingStatus(list).padding(.vertical, 12)
         }
     }

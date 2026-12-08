@@ -24,6 +24,11 @@ nonisolated public struct Visit: Codable, Hashable, Sendable {
     }
 
     public var readLimit: ReadLimit? { ReadLimit.of(rank) }
+
+    /// 标题或楼主的名字里有没有 text，不分大小写
+    public func matches(_ text: String) -> Bool {
+        title.range(of: text, options: .caseInsensitive) != nil || opName?.range(of: text, options: .caseInsensitive) != nil
+    }
 }
 
 /// 浏览历史，按身份存在本机：点开帖子、内容取到时记一条，同一个帖子再看时换上新的标题和时间并排到最前
@@ -45,5 +50,17 @@ public final class History {
     /// 看了一个帖子：op 是楼主，不知道时为 nil
     public func record(postId: Int, title: String, category: String?, readLimit: ReadLimit?, op: SiteUser?) {
         records.put(postId) { _ in Visit(postId: postId, title: title, category: category, readLimit: readLimit, op: op) }
+    }
+
+    /// 删掉这些帖子的记录，返回删掉的那几条和它们在 `visits` 里原来的位置，撤销时交给 `restore`
+    public func remove(_ postIds: Set<Int>) -> [(offset: Int, element: Visit)] {
+        let removed = visits.all.enumerated().filter { postIds.contains($0.element.postId) }
+        records.remove(postIds)
+        return removed
+    }
+
+    /// 把删掉的几条放回原来的位置
+    public func restore(_ removed: [(offset: Int, element: Visit)]) {
+        records.insert(removed)
     }
 }

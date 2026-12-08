@@ -167,7 +167,6 @@ private struct Records<Record, Key, Row: View>: View {
                     GroupRow(first: index == 0, last: index == day.items.count - 1, dividerStart: recordDividerStart) {
                         row(record)
                     }
-                    .pageWidth()
                     .loadsMore(list, at: day.offset + index, of: list.items.count)
                 }
             }

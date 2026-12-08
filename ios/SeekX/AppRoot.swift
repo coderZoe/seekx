@@ -144,6 +144,12 @@ private struct AccountPage: View {
             } onOpenProfile: { uid, name in
                 nav.open(.profile(uid: uid, name: name), from: column)
             }
+        case .history:
+            HistoryScreen(forum: forum) {
+                nav.close()
+            } onOpenPost: { postId, title in
+                nav.open(.post(id: postId, title: title, floor: nil, commentCount: nil), from: column)
+            }
         case .coinRecords:
             CoinRecordsScreen(forum: forum) { nav.close() }
         case .stardustRecords:

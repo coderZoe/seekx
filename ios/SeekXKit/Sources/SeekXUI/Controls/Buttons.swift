@@ -69,7 +69,7 @@ private let circleIconSize: CGFloat = 20
 private let stateFade = Animation.easeInOut(duration: 0.22)
 
 /// 有底的胶囊按钮，字前面可以带一个图标：按下时整个变淡，能不能点换了时颜色渐变过去；
-/// 不能点（`.disabled`）时换成不能点的颜色，busy 时图标的位置换成小转圈、点了没反应；fills 为 true 时占满给它的宽度（整行的大按钮、一排平分的按钮）
+/// 不能点（`.disabled`）时换成不能点的颜色，busy 时图标的位置换成小转圈、点了没反应；fills 为 true 时占满给它的宽度（整行的大按钮、一排平分的按钮）；minWidth 是最窄多宽，字少时胶囊也有这么宽
 public struct CapsuleButton: View {
     private let text: String
     private let size: ButtonSize
@@ -77,16 +77,27 @@ public struct CapsuleButton: View {
     private let icon: Image?
     private let busy: Bool
     private let fills: Bool
+    private let minWidth: CGFloat?
     private let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(_ text: String, size: ButtonSize = .medium, look: ButtonLook = .soft, icon: Image? = nil, busy: Bool = false, fills: Bool = false, action: @escaping () -> Void) {
+    public init(
+        _ text: String,
+        size: ButtonSize = .medium,
+        look: ButtonLook = .soft,
+        icon: Image? = nil,
+        busy: Bool = false,
+        fills: Bool = false,
+        minWidth: CGFloat? = nil,
+        action: @escaping () -> Void
+    ) {
         self.text = text
         self.size = size
         self.look = look
         self.icon = icon
         self.busy = busy
         self.fills = fills
+        self.minWidth = minWidth
         self.action = action
     }
 
@@ -96,7 +107,7 @@ public struct CapsuleButton: View {
                 .foregroundStyle((isEnabled ? look.content : look.disabledContent).color)
                 .padding(.horizontal, size.padding)
                 .padding(.vertical, verticalPadding)
-                .frame(maxWidth: fills ? .infinity : nil, minHeight: size.height)
+                .frame(minWidth: minWidth, maxWidth: fills ? .infinity : nil, minHeight: size.height)
                 .background((isEnabled ? look.container : look.disabledContainer).color, in: Capsule())
                 .animation(stateFade, value: isEnabled)
                 .minimumTapTarget()

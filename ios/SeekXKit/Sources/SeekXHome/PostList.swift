@@ -72,7 +72,7 @@ struct PostList: View {
                                     color: Theme.destructiveTile,
                                     contentColor: Theme.destructive,
                                     width: blockWidth,
-                                    radius: cardRadius,
+                                    shape: RoundedRectangle(cornerRadius: cardRadius),
                                     onAction: { onBlock(post) },
                                     onClick: { onOpenPost(post) }
                                 ) {
