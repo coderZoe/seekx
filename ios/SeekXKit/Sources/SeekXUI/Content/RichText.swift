@@ -337,7 +337,7 @@ private final class ContentTextView: UITextView {
     /// 换上新文字里的表情：同一个位置还是同一张图的视图留着接着用，已经取到的图不用重取
     func showStickers(
         _ spots: [StickerSpot],
-        load: @escaping @MainActor @Sendable (String) async -> UIImage?,
+        load: @escaping @MainActor @Sendable (String) async -> LoadedImage?,
         loaded: @escaping @MainActor @Sendable (String, CGSize) -> Void
     ) {
         var kept: [Int: StickerView] = [:]
@@ -428,14 +428,14 @@ nonisolated private final class StickerAttachment: NSTextAttachment {
     }
 }
 
-/// 文字里的一个表情：放进窗口时取图，取到后报告原图大小，离开窗口时停下没取完的
-private final class StickerView: UIImageView {
+/// 文字里的一个表情：放进窗口时取图，取到后报告原图大小，离开窗口时停下没取完的；动图会动
+private final class StickerView: AnimatedImageView {
     let source: String
-    private let load: @MainActor @Sendable (String) async -> UIImage?
+    private let load: @MainActor @Sendable (String) async -> LoadedImage?
     private let loaded: @MainActor @Sendable (String, CGSize) -> Void
     private var loading: Task<Void, Never>?
 
-    init(source: String, load: @escaping @MainActor @Sendable (String) async -> UIImage?, loaded: @escaping @MainActor @Sendable (String, CGSize) -> Void) {
+    init(source: String, load: @escaping @MainActor @Sendable (String) async -> LoadedImage?, loaded: @escaping @MainActor @Sendable (String, CGSize) -> Void) {
         self.source = source
         self.load = load
         self.loaded = loaded
@@ -455,14 +455,14 @@ private final class StickerView: UIImageView {
             loading = nil
             return
         }
-        guard image == nil, loading == nil else { return }
+        guard picture == nil, loading == nil else { return }
         loading = Task { [weak self, source, load, loaded] in
-            let image = await load(source)
+            let picture = await load(source)
             guard let self, !Task.isCancelled else { return }
             loading = nil
-            guard let image else { return }
-            self.image = image
-            loaded(source, image.size)
+            guard let picture else { return }
+            self.picture = picture
+            loaded(source, picture.still.size)
         }
     }
 }

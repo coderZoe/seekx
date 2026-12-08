@@ -28,7 +28,9 @@ struct AppRoot: View {
             .background(Theme.surface)
         }
         .foregroundStyle(Theme.onSurface)
-        .environment(\.siteImage) { [images = forum.images] in await images.image($0, maxPixelWidth: $1) }
+        .environment(\.siteImage) { [images = forum.images] in
+            await images.image($0, maxPixelWidth: $1).map { LoadedImage(still: $0.still, animation: $0.animation) }
+        }
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
     }
 

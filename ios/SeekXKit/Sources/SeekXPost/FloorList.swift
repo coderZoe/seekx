@@ -110,7 +110,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     /// 列表里现在的行，按先后
     private var shownIDs: [String] = []
     private var content: ContentContext?
-    private var siteImage: @MainActor @Sendable (String, Int?) async -> UIImage? = { _, _ in nil }
+    private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
     /// 上一次显示的是第几页到第几页，用来认出接上了前面的页
     private var shownPages: LoadedPages?
     /// 等列表有了尺寸、排好版再移过去的那一次；animated 是在已经显示着的楼层之间移动
@@ -161,7 +161,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
 
     /// 换上新的行：行有增减时才交给集合视图（接上了前面的页时，屏幕上第一个楼层的行停在原来的位置），显示着的格子直接用新的内容重画。
     /// 按滚动位置要做的事（顶栏、取相邻的页、移到某一层）都放到接下来排版时做
-    func show(_ newRows: [PostRow], pages: LoadedPages, jump: Jump?, content: ContentContext, siteImage: @escaping @MainActor @Sendable (String, Int?) async -> UIImage?) {
+    func show(_ newRows: [PostRow], pages: LoadedPages, jump: Jump?, content: ContentContext, siteImage: @escaping @MainActor @Sendable (String, Int?) async -> LoadedImage?) {
         guard let dataSource else { return }
         self.content = content
         self.siteImage = siteImage

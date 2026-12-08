@@ -4,7 +4,7 @@ import SwiftUI
 extension EnvironmentValues {
     /// 按地址取站点的图，取不到时为 nil；第二个参数不为 nil 时，比它宽的图缩到这么多像素宽（正文里的大图只解到显示用得上的大小）。
     /// app 最外层从数据层接过来
-    @Entry public var siteImage: @MainActor @Sendable (String, Int?) async -> UIImage? = { _, _ in nil }
+    @Entry public var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
 }
 
 /// 一个人的头像：圆形，取到之前是浅灰的圆；uid 为 nil 时只有浅灰的圆
@@ -26,11 +26,11 @@ public struct Avatar: View {
     }
 }
 
-/// 站点的一张图，填满给的大小、多出来的裁掉；取到之前什么都不画
+/// 站点的一张图，填满给的大小、多出来的裁掉，动图会动；取到之前什么都不画
 public struct SiteImage: View {
     private let url: String?
     @Environment(\.siteImage) private var load
-    @State private var image: UIImage?
+    @State private var picture: LoadedImage?
 
     public init(url: String?) {
         self.url = url
@@ -39,15 +39,15 @@ public struct SiteImage: View {
     public var body: some View {
         Color.clear
             .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
+                if let picture {
+                    LoadedImageView(picture, contentMode: .scaleAspectFill)
                 }
             }
             .clipped()
             .task(id: url) {
-                image = nil
+                picture = nil
                 guard let url else { return }
-                image = await load(url, nil)
+                picture = await load(url, nil)
             }
     }
 }

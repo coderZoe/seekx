@@ -4,13 +4,26 @@ import SwiftDraw
 import UIKit
 
 /// 显示站点图片用的加载：和页面请求一样带网页的浏览器标识和当前账号的 Cookie，照网页带上来源，http 的地址改用 https 去取。
-/// 下载的图存进磁盘，头像和表情、别的图各存一份：头像照站点给的有效期，别的图存下就一直用；解好的图在内存里留一些
+/// 下载的图存进磁盘，头像和表情、别的图各存一份：头像照站点给的有效期，别的图存下就一直用；解好的图在内存里留一些。
+/// 动图（多帧的 GIF、APNG）除了解好的第一帧，还交出原始数据，由显示的地方一帧帧播放
 public final class SiteImages {
+    /// 解好的一张图：still 是静态的样子（动图是第一帧），animation 是动图的原始数据，不是动图时为 nil
+    public typealias Picture = (still: UIImage, animation: Data?)
+
+    /// 内存里留着的一张解好的图
+    private final class Decoded {
+        let picture: Picture
+
+        init(_ picture: Picture) {
+            self.picture = picture
+        }
+    }
+
     private let site: SiteClient
     private let webViews: WebViews
     private let reused: URLSession
     private let photos: URLSession
-    private let decoded = NSCache<NSString, UIImage>()
+    private let decoded = NSCache<NSString, Decoded>()
 
     init(site: SiteClient, webViews: WebViews) {
         self.site = site
@@ -21,9 +34,9 @@ public final class SiteImages {
     }
 
     /// 这个地址的图，取不到或解不出来时为 nil。maxPixelWidth 不为 nil 时，比它宽的图缩到这么宽再解：正文里的大图只解到显示用得上的大小
-    public func image(_ address: String, maxPixelWidth: Int? = nil) async -> UIImage? {
+    public func image(_ address: String, maxPixelWidth: Int? = nil) async -> Picture? {
         let key = maxPixelWidth.map { "\(address)#\($0)" } ?? address
-        if let shown = decoded.object(forKey: key as NSString) { return shown }
+        if let shown = decoded.object(forKey: key as NSString) { return shown.picture }
         guard let url = Self.secure(address) else { return nil }
         let avatar = NodeSeek.isAvatarUrl(url.absoluteString)
         var request = URLRequest(url: url, cachePolicy: avatar ? .useProtocolCachePolicy : .returnCacheDataElseLoad)
@@ -37,9 +50,11 @@ public final class SiteImages {
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
             await cookies.save(from: http, for: http.url ?? url)
             let svg = http.mimeType == "image/svg+xml"
-            guard let image = await Self.decode(data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth) else { return nil }
-            decoded.setObject(image, forKey: key as NSString, cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
-            return image
+            guard let picture = await Self.decode(data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth) else { return nil }
+            let still = picture.still
+            let cost = Int(still.size.width * still.size.height * still.scale * still.scale * 4) + (picture.animation?.count ?? 0)
+            decoded.setObject(Decoded(picture), forKey: key as NSString, cost: cost)
+            return picture
         } catch {
             if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
                 Diagnostics.networkFailed(Diagnostics.place(of: url), "图片没取到：\(error.localizedDescription)")
@@ -79,20 +94,26 @@ public final class SiteImages {
     }
 
     /// 在后台把图解出来，显示时不用再解。SVG（站点给没设头像的人的默认头像就是，地址照样以 .png 结尾）系统解不了，
-    /// 按它自己的大小、屏幕的倍数画成位图。比 maxPixelWidth 宽的图按比例缩到这么宽，照片里写的方向照样转正
+    /// 按它自己的大小、屏幕的倍数画成位图。比 maxPixelWidth 宽的图按比例缩到这么宽，照片里写的方向照样转正。不止一帧的是动图，原始数据一起交出去
     @concurrent
-    private nonisolated static func decode(_ data: Data, svg: Bool, scale: CGFloat, maxPixelWidth: Int?) async -> UIImage? {
-        if svg { return SVG(data: data)?.rasterize(scale: scale) }
-        if let maxPixelWidth, let source = CGImageSourceCreateWithData(data as CFData, nil), let longest = fittedLongestSide(source, maxPixelWidth) {
+    private nonisolated static func decode(_ data: Data, svg: Bool, scale: CGFloat, maxPixelWidth: Int?) async -> Picture? {
+        if svg {
+            guard let drawing = SVG(data: data) else { return nil }
+            return (drawing.rasterize(scale: scale), nil)
+        }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let animation = CGImageSourceGetCount(source) > 1 ? data : nil
+        if let maxPixelWidth, let longest = fittedLongestSide(source, maxPixelWidth) {
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceThumbnailMaxPixelSize: longest,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceShouldCacheImmediately: true,
             ]
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { (UIImage(cgImage: $0), animation) }
         }
-        return await UIImage(data: data)?.byPreparingForDisplay()
+        guard let still = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
+        return (still, animation)
     }
 
     /// 图转正以后比 maxPixelWidth 宽时，缩到这么宽的话最长的一边有多少像素；不用缩时为 nil

@@ -12,7 +12,7 @@ struct ContentImage: View {
     @Environment(\.siteImage) private var load
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
-    @State private var image: UIImage?
+    @State private var image: LoadedImage?
     @State private var failed = false
 
     var body: some View {
@@ -35,7 +35,7 @@ struct ContentImage: View {
         frame
             .overlay {
                 if let image {
-                    Image(uiImage: image).resizable().scaledToFit()
+                    LoadedImageView(image, contentMode: .scaleAspectFit)
                 } else if failed {
                     MetaText("图片加载失败")
                 } else {
@@ -66,7 +66,7 @@ struct ContentImage: View {
         if let loaded {
             image = loaded
             failed = false
-            context.imageSizes.record(url, loaded.size)
+            context.imageSizes.record(url, loaded.still.size)
         } else if image == nil {
             failed = true
         }
