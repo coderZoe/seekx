@@ -111,8 +111,10 @@ fun MessagesScreen(
     val notificationsAllowed = rememberNotificationsAllowed()
     val enable = rememberEnableNotifications(forum.settings)
     val loggedIn = session is SessionState.LoggedIn
+    val uid = session.user?.uid
 
-    LaunchedEffect(loggedIn) { if (loggedIn) vm.open() }
+    // 登录、换账号后各取一次：换了账号时对话和通知都回到还没取过
+    LaunchedEffect(uid) { if (uid != null) vm.open() }
     val listState = rememberLazyListState()
 
     Scaffold(
