@@ -3,12 +3,13 @@ import SeekXCore
 import SeekXData
 import SeekXUI
 
-/// 帖子页：楼层数据、只看楼主、表态和收藏、页面自己的提示、正文图片的尺寸和块的展开选中；第一次取到内容时记进浏览历史
+/// 帖子页：楼层数据、只看楼主、表态和收藏、投票、页面自己的提示、正文图片的尺寸和块的展开选中；第一次取到内容时记进浏览历史
 @Observable
 final class PostModel {
     let feed: PostFeed
     let onlyOp: OnlyOp
     let reactions: PostReactions
+    let votes: PostVotes
     let toasts: ToastState
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
@@ -28,6 +29,7 @@ final class PostModel {
         onlyOp = OnlyOp(feed: feed)
         let actions = Work { toasts.show(.failed($0.userMessage)) }
         reactions = PostReactions(reactions: forum.reactions, collections: forum.collections, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
+        votes = PostVotes(votes: forum.votes, actions: actions)
     }
 
     /// 打开帖子，只在第一次显示时取：从后面打开的页面返回时不重新取

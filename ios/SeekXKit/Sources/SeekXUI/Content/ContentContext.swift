@@ -13,6 +13,8 @@ public struct ContentContext {
     public var openImage: (_ url: String, _ floor: Int?) -> Void
     /// 这段正文在第几层，不在楼层里时为 nil
     public var floor: Int?
+    /// 正文里的投票画成什么，为 nil 时只写一行投票的链接：帖子页放能投票的卡片
+    public var vote: ((Int) -> AnyView)?
     public var toasts: ToastState
     public var uids: [String: Int]
     public var imageSizes: ImageSizes

@@ -87,6 +87,9 @@ public struct PostScreen: View {
         .modal(item: pendingReaction) { pending in
             AlertDialog(title: pending.message, actions: [DialogAction("取消"), DialogAction("确定") { model.reactions.confirm(pending) }])
         }
+        .modal(item: confirmingVote) { [votes = model.votes] id in
+            AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
+        }
         .task { model.open(floor: floor) }
         .onChange(of: content.loaded, initial: true) { model.recordVisit() }
     }
@@ -122,6 +125,12 @@ public struct PostScreen: View {
         return FloorActions(react: { reactions.react($0, $1) })
     }
 
+    /// 在问要不要提交投票；对话框收起时不再问
+    private var confirmingVote: Binding<Int?> {
+        let votes = model.votes
+        return Binding { votes.confirming } set: { if $0 == nil { votes.cancel() } }
+    }
+
     /// 在问要不要投喂鸡腿或反对；对话框收起时（点了取消、点了外面）不再问
     private var pendingReaction: Binding<PendingReaction?> {
         let reactions = model.reactions
@@ -153,7 +162,8 @@ public struct PostScreen: View {
     private var contentContext: ContentContext {
         let model = model
         let uids = model.feed.uids
-        return ContentContext(
+        let canAct = loggedIn
+        var context = ContentContext(
             openFloor: { model.jumpTo($0) },
             openPost: { [postId, onOpenPost] id, floor in
                 if id == postId { model.jumpTo(floor ?? 0) } else { onOpenPost(id, floor) }
@@ -174,6 +184,8 @@ public struct PostScreen: View {
             imageSizes: model.imageSizes,
             blockStates: model.blockStates
         )
+        context.vote = { [votes = model.votes] id in AnyView(VoteCard(id: id, votes: votes, canVote: canAct)) }
+        return context
     }
 }
 

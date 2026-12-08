@@ -73,7 +73,8 @@ public struct ContentBlock: View {
         case .alert(let alert): ContentAlert(alert: alert, key: key, context: context)
         case .details(let summary, let open, let blocks): ContentDetails(summary: summary, open: open, blocks: blocks, key: key, context: context)
         case .divider: Rectangle().fill(Theme.hairline).frame(height: 1)
-        case .vote(let id): MetaText("投票 \(NodeSeek.voteLink(id))")
+        case .vote(let id):
+            if let vote = context.vote { vote(id) } else { MetaText("投票 \(NodeSeek.voteLink(id))") }
         case .receive: MetaText("收款码")
         }
     }
