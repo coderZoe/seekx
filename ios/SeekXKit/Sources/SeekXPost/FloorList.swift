@@ -7,8 +7,10 @@ import UIKit
 /// 跳到一层后那一层闪一下：先亮着停一会儿，再慢慢淡掉
 private let flashHold: Double = 0.4
 private let flashFade: Double = 1
-/// 列表末尾的状态下面留的空，最后一层不贴着屏幕底边
+/// 列表末尾的状态下面留的空，最后一层不贴着屏幕底边，也不被底部的楼层胶囊挡住
 private let listEndSpace: CGFloat = 96
+/// 底部的楼层胶囊离屏幕底边（避开系统的横条）多远
+private let controlMargin: CGFloat = 16
 /// 还没排出来的行先按这个高度估，排出来后换成真的高度
 private let estimatedRowHeight: CGFloat = 120
 
@@ -23,11 +25,13 @@ private let floorBones: [[CGFloat]] = [
 ]
 
 /// 楼层列表滚到了哪：scrolled 是往上滚过了，顶栏画分界线；titleHidden 是标题区不在屏幕上，顶栏显示标题；
+/// shownFloor 是看到了哪一层，以屏幕最下面那一行为准，只有底部的楼层胶囊读它；
 /// topFloor 是屏幕最上面那一行算在哪一层（打开只看楼主时记下，关掉时回到这里），只在用的时候读，不跟着刷新界面
 @Observable
 final class FloorListState {
     fileprivate(set) var scrolled = false
     fileprivate(set) var titleHidden = false
+    fileprivate(set) var shownFloor = 0
     @ObservationIgnored fileprivate(set) var topFloor = 0
 }
 
@@ -72,6 +76,10 @@ struct FloorList: View {
         FloorCollection(feed: feed, onlyOp: onlyOp, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay(alignment: .top) { RefreshIndicator(pull) }
+            .overlay(alignment: .bottom) {
+                FloorControls(feed: feed, onlyOp: onlyOp, state: state)
+                    .padding(.bottom, controlMargin)
+            }
     }
 }
 
@@ -287,6 +295,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         let shown = collection.indexPathsForVisibleItems.map(\.item)
         guard let first = shown.min(), let last = shown.max() else { return }
         if positions.indices.contains(first) { state.topFloor = positions[first] }
+        if positions.indices.contains(last), state.shownFloor != positions[last] { state.shownFloor = positions[last] }
         guard !onlyOp.paused, !onlyOp.switching else { return }
         if first < floorLoadThreshold { feed.loadPrevious() }
         if last >= collection.numberOfItems(inSection: 0) - floorLoadThreshold { feed.loadNext() }
@@ -376,6 +385,78 @@ private struct FloorRowView: View {
             ReplyList(entries: entries, folded: folded, hasMoreAfter: hasMoreAfter, context: context, onFindMore: feed.loadNext) {
                 feed.toggleReplies(row.id)
             }
+        }
+    }
+}
+
+/// 底部正中：正在取跳转目标所在的页时写正在跳到第几层，下面是看到的楼层和总楼层，点了选要跳到哪一层；只看楼主时不能跳
+private struct FloorControls: View {
+    let feed: PostFeed
+    let onlyOp: OnlyOp
+    let state: FloorListState
+    @State private var choosing = false
+
+    var body: some View {
+        let shown = state.shownFloor
+        let total = feed.content.floorCount
+        VStack(spacing: 8) {
+            if let pending = feed.pendingFloor {
+                Pill("正在跳到 #\(pending)…", enabled: false) {}
+            }
+            Pill(total.map { "\(shown) / \($0)" } ?? "#\(shown)", enabled: !onlyOp.on) { choosing = true }
+                .accessibilityLabel(total.map { "看到第 \(shown) 层，共 \($0) 层" } ?? "看到第 \(shown) 层")
+                .accessibilityHint(onlyOp.on ? "" : "选择要跳到的楼层")
+        }
+        .modal(isPresented: $choosing) {
+            FloorPicker(shown: shown, total: total ?? NodeSeek.lastFloorOfPage(feed.content.pageCount)) { feed.jumpTo($0) }
+        }
+    }
+}
+
+/// 浮在列表上的小胶囊：主色的字、浅底带阴影，按下时变淡；enabled 为 false 时点了没反应
+private struct Pill: View {
+    let text: String
+    let enabled: Bool
+    let action: () -> Void
+
+    init(_ text: String, enabled: Bool, action: @escaping () -> Void) {
+        self.text = text
+        self.enabled = enabled
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(verbatim: text)
+                .textStyle(.labelLarge)
+                .foregroundStyle(Theme.primary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Theme.surfaceContainerHighest, in: Capsule())
+                .elevation(4)
+                .minimumTapTarget()
+        }
+        .buttonStyle(.fade)
+        .disabled(!enabled)
+    }
+}
+
+/// 选要跳到哪一层：拖滑块，标题跟着写跳到第几层
+private struct FloorPicker: View {
+    let total: Int
+    let onJump: (Int) -> Void
+    @State private var floor: Double
+
+    init(shown: Int, total: Int, onJump: @escaping (Int) -> Void) {
+        self.total = total
+        self.onJump = onJump
+        _floor = State(initialValue: Double(min(shown, total)))
+    }
+
+    var body: some View {
+        let target = Int(floor.rounded())
+        AlertDialog(title: "跳到 #\(target)", actions: [DialogAction("取消"), DialogAction("跳转") { onJump(target) }]) {
+            ValueSlider(value: $floor, in: 0...Double(max(total, 1))) { "第 \(Int($0.rounded())) 层" }
         }
     }
 }

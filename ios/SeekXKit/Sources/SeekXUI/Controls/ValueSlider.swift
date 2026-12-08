@@ -7,15 +7,18 @@ private let track: CGFloat = 4
 private let halo: CGFloat = 9
 private let haloFade = Animation.easeInOut(duration: 0.15)
 
-/// 滑杆：细轨道，走过的部分是主色，主色的小圆钮，按住拖动时外面有一圈淡色；点一下跳过去，拖着走；读屏时上下滑动调值，一次一成
+/// 滑杆：细轨道，走过的部分是主色，主色的小圆钮，按住拖动时外面有一圈淡色；点一下跳过去，拖着走；读屏时上下滑动调值，一次一成，
+/// 念的是 valueText 给的话，不给时念走到了几成
 public struct ValueSlider: View {
     @Binding private var value: Double
     private let range: ClosedRange<Double>
+    private let valueText: ((Double) -> String)?
     @State private var holding = false
 
-    public init(value: Binding<Double>, in range: ClosedRange<Double>) {
+    public init(value: Binding<Double>, in range: ClosedRange<Double>, valueText: ((Double) -> String)? = nil) {
         self._value = value
         self.range = range
+        self.valueText = valueText
     }
 
     public var body: some View {
@@ -48,7 +51,7 @@ public struct ValueSlider: View {
         }
         .frame(height: tapTarget)
         .accessibilityElement()
-        .accessibilityValue(String(format: "%.0f%%", fraction * 100))
+        .accessibilityValue(valueText?(value) ?? String(format: "%.0f%%", fraction * 100))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: set(fraction: fraction + 0.1)
