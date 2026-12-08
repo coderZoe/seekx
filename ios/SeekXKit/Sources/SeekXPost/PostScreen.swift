@@ -48,20 +48,44 @@ public struct PostScreen: View {
                     .accessibilityHidden(!titleInBar)
             } navigation: {
                 BackButton(action: onBack)
+            } actions: {
+                if !content.comments.isEmpty, loggedIn {
+                    CollectButton(collected: content.collected) { model.reactions.toggleCollected() }
+                }
             }
             Group {
                 if content.comments.isEmpty {
                     PageStatus(feed: feed, title: content.title, opensAtStart: opensAtStart, onBack: onBack)
                 } else {
-                    FloorList(feed: feed, rows: rows, context: contentContext, state: list)
+                    FloorList(feed: feed, rows: rows, context: contentContext, actions: floorActions, state: list)
                 }
             }
             .frame(maxHeight: .infinity)
         }
         .background(Theme.surface)
         .overlay { ToastHost(model.toasts) }
+        .modal(item: pendingReaction) { pending in
+            AlertDialog(title: pending.message, actions: [DialogAction("取消"), DialogAction("确定") { model.reactions.confirm(pending) }])
+        }
         .task { model.open(floor: floor) }
         .onChange(of: content.loaded, initial: true) { model.recordVisit() }
+    }
+
+    /// 登录着：表态、收藏这些要登录的操作才显示
+    private var loggedIn: Bool {
+        if case .loggedIn = forum.login.session { true } else { false }
+    }
+
+    private var floorActions: FloorActions? {
+        guard loggedIn else { return nil }
+        let reactions = model.reactions
+        return FloorActions(react: { reactions.react($0, $1) })
+    }
+
+    /// 在问要不要投喂鸡腿或反对；对话框收起时（点了取消、点了外面）不再问
+    private var pendingReaction: Binding<PendingReaction?> {
+        let reactions = model.reactions
+        return Binding { reactions.pending } set: { if $0 == nil { reactions.cancel() } }
     }
 
     /// 从第 1 页打开：没有要跳的楼层，或者要跳的楼层就在第 1 页
@@ -111,3 +135,16 @@ public struct PostScreen: View {
 
 /// 系统里没有能打开这个链接的 app 时的提示
 private let noAppForLink = "没有应用能打开这个链接"
+
+/// 顶栏的收藏：收藏了是红色的星
+private struct CollectButton: View {
+    let collected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        PlainIconButton("收藏", action: action) {
+            Image(icon: .star).sized(22).foregroundStyle(collected ? Theme.reacted : Theme.onSurface)
+        }
+        .accessibilityAddTraits(collected ? .isSelected : [])
+    }
+}

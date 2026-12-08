@@ -140,6 +140,20 @@ final class PostFeed {
         load([last], .append)
     }
 
+    /// 改一层楼（表态后的状态和数），取过的页里的那一层一起改
+    func updateComment(_ id: Int, _ change: (inout Comment) -> Void) {
+        pages.updateComment(id, change)
+        content.comments = content.comments.updating(id, change)
+        content.hot = content.hot.updating(id, change)
+    }
+
+    /// 收藏了没有和收藏数，取过的页一起改
+    func setCollected(_ collected: Bool, count: Int) {
+        pages.setCollected(collected, count: count)
+        content.collected = collected
+        content.collectionCount = count
+    }
+
     func toggleReplies(_ id: FloorID) {
         if content.expanded.contains(id) { content.expanded.remove(id) } else { content.expanded.insert(id) }
     }
@@ -292,7 +306,7 @@ final class PostFeed {
     }
 }
 
-/// 帖子取过的页：再要同一页时直接用，不再请求
+/// 帖子取过的页：再要同一页时直接用，不再请求；楼层和收藏改过的跟着改，之后从这里重新排列表时还是改过的样子
 private final class PostPages {
     private let posts: Posts
     private let postId: Int
@@ -321,5 +335,34 @@ private final class PostPages {
 
     func forgetAll() {
         pages.removeAll()
+    }
+
+    func updateComment(_ id: Int, _ change: (inout Comment) -> Void) {
+        pages = pages.mapValues { page in
+            var page = page
+            page.comments = page.comments.updating(id, change)
+            return page
+        }
+    }
+
+    func setCollected(_ collected: Bool, count: Int) {
+        pages = pages.mapValues { page in
+            var page = page
+            page.collected = collected
+            page.collectionCount = count
+            return page
+        }
+    }
+}
+
+extension [Comment] {
+    /// 把 id 这一层按 change 改过的楼层
+    fileprivate func updating(_ id: Int, _ change: (inout Comment) -> Void) -> [Comment] {
+        map { comment in
+            guard comment.id == id else { return comment }
+            var changed = comment
+            change(&changed)
+            return changed
+        }
     }
 }

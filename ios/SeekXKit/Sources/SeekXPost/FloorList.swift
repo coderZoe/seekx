@@ -60,12 +60,13 @@ struct FloorList: View {
     let feed: PostFeed
     let rows: [PostRow]
     let context: ContentContext
+    let actions: FloorActions?
     let state: FloorListState
     @State private var pull = PullRefresh()
 
     var body: some View {
         let pages = LoadedPages(first: feed.content.firstPage, last: feed.content.lastPage)
-        FloorCollection(feed: feed, rows: rows, pages: pages, jump: feed.jump, context: context, state: state, pull: pull)
+        FloorCollection(feed: feed, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay(alignment: .top) { RefreshIndicator(pull) }
     }
@@ -87,6 +88,7 @@ private struct FloorCollection: UIViewRepresentable {
     /// 要移到哪一层，从这里传进来，变了时列表才会更新
     let jump: Jump?
     let context: ContentContext
+    let actions: FloorActions?
     let state: FloorListState
     let pull: PullRefresh
 
@@ -95,7 +97,7 @@ private struct FloorCollection: UIViewRepresentable {
     }
 
     func updateUIView(_ view: FloorListView, context: Context) {
-        view.show(rows, pages: pages, jump: jump, content: self.context, siteImage: context.environment.siteImage)
+        view.show(rows, pages: pages, jump: jump, content: self.context, actions: actions, siteImage: context.environment.siteImage)
     }
 }
 
@@ -110,6 +112,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     /// 列表里现在的行，按先后
     private var shownIDs: [String] = []
     private var content: ContentContext?
+    private var actions: FloorActions?
     private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
     /// 上一次显示的是第几页到第几页，用来认出接上了前面的页
     private var shownPages: LoadedPages?
@@ -161,9 +164,17 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
 
     /// 换上新的行：行有增减时才交给集合视图（接上了前面的页时，屏幕上第一个楼层的行停在原来的位置），显示着的格子直接用新的内容重画。
     /// 按滚动位置要做的事（顶栏、取相邻的页、移到某一层）都放到接下来排版时做
-    func show(_ newRows: [PostRow], pages: LoadedPages, jump: Jump?, content: ContentContext, siteImage: @escaping @MainActor @Sendable (String, Int?) async -> LoadedImage?) {
+    func show(
+        _ newRows: [PostRow],
+        pages: LoadedPages,
+        jump: Jump?,
+        content: ContentContext,
+        actions: FloorActions?,
+        siteImage: @escaping @MainActor @Sendable (String, Int?) async -> LoadedImage?
+    ) {
         guard let dataSource else { return }
         self.content = content
+        self.actions = actions
         self.siteImage = siteImage
         let shownBefore = Set(rows.keys)
         rows = Dictionary(newRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -192,7 +203,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         setNeedsLayout()
     }
 
-    /// 屏幕上的格子换上现在的行和正文能做的事
+    /// 屏幕上的格子换上现在的行、正文和楼层能做的事
     private func redrawVisibleCells() {
         guard let dataSource else { return }
         for indexPath in collection.indexPathsForVisibleItems {
@@ -204,10 +215,11 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private func configure(_ cell: UICollectionViewCell, _ id: String) {
         guard let row = rows[id], let content else { return }
         let feed = feed
+        let actions = actions
         let flash = flash
         let siteImage = siteImage
         cell.contentConfiguration = UIHostingConfiguration {
-            FloorListRow(row: row, feed: feed, context: content, flash: flash)
+            FloorListRow(row: row, feed: feed, context: content, actions: actions, flash: flash)
                 .environment(\.siteImage, siteImage)
                 // 格子拿去显示别的行时，SwiftUI 里的状态不跟过去
                 .id(id)
@@ -286,6 +298,7 @@ private struct FloorListRow: View {
     let row: PostRow
     let feed: PostFeed
     let context: ContentContext
+    let actions: FloorActions?
     let flash: FloorFlash
 
     var body: some View {
@@ -300,7 +313,7 @@ private struct FloorListRow: View {
             AllTitle(text: "全部回复", count: count)
         case .floor(let floorRow):
             let flashing = !floorRow.id.hot && floorRow.id.floor == flash.floor
-            FloorRowView(row: floorRow, feed: feed, context: context)
+            FloorRowView(row: floorRow, feed: feed, context: context, actions: actions)
                 .background {
                     if flashing {
                         TimelineView(.animation) { timeline in
@@ -319,6 +332,7 @@ private struct FloorRowView: View {
     let row: FloorRow
     let feed: PostFeed
     let context: ContentContext
+    let actions: FloorActions?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -341,7 +355,7 @@ private struct FloorRowView: View {
         case .signature(let inlines):
             Signature(inlines, context: context)
         case .foot(let comment, let replyCount, let expanded):
-            FloorFoot(comment: comment, replyCount: replyCount, expanded: expanded) { feed.toggleReplies(row.id) }
+            FloorFoot(comment: comment, replyCount: replyCount, expanded: expanded, actions: actions) { feed.toggleReplies(row.id) }
         case .replies(let entries, let folded, let hasMoreAfter):
             ReplyList(entries: entries, folded: folded, hasMoreAfter: hasMoreAfter, context: context, onFindMore: feed.loadNext) {
                 feed.toggleReplies(row.id)

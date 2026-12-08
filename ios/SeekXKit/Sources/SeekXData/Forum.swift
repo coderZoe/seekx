@@ -58,6 +58,15 @@ public final class Forum {
     /// 用户
     public let members: Members
 
+    /// 签到
+    public let attendance: Attendance
+
+    /// 对楼层表态
+    public let reactions: Reactions
+
+    /// 我的收藏
+    public let collections: Collections
+
     /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
     public var postFilter: PostFilter {
         PostFilter(
@@ -84,6 +93,9 @@ public final class Forum {
         blocks = Blocks(site: site, sessionStore: sessionStore)
         searchHistory = SearchHistory(sessionStore: sessionStore)
         members = Members(site: site, sessionStore: sessionStore, searches: searches)
+        attendance = Attendance(site: site)
+        reactions = Reactions(site: site, attendance: attendance)
+        collections = Collections(site: site)
     }
 
 }

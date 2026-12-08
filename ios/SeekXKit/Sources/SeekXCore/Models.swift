@@ -217,12 +217,12 @@ public struct PostPage: Hashable, Sendable {
     public let views: Int?
     public let page: Int
     public let pageCount: Int
-    public let collectionCount: Int
-    public let collected: Bool
+    public var collectionCount: Int
+    public var collected: Bool
     public let award: Bool
     public let locked: Bool
     public let readLimit: ReadLimit?
-    public let comments: [Comment]
+    public var comments: [Comment]
 }
 
 /// 一层楼的作者：isOp 表示是楼主，roles 是站点给的身份称号
@@ -241,12 +241,12 @@ public struct Comment: Hashable, Sendable {
     public let createdAt: Date?
     public let editedAt: Date?
     public let markdown: String
-    public let upvoted: Bool
-    public let liked: Bool
-    public let disliked: Bool
-    public let upvoteCount: Int
-    public let likeCount: Int
-    public let dislikeCount: Int
+    public var upvoted: Bool
+    public var liked: Bool
+    public var disliked: Bool
+    public var upvoteCount: Int
+    public var likeCount: Int
+    public var dislikeCount: Int
     public let body: CommentBody
     /// 签名：作者在网站设置里填的，站点渲染好随楼层一起给，段落之间换行；只有登录后的页面才有，没有时为空
     public let signature: [Inline]

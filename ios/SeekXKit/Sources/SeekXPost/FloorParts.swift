@@ -26,6 +26,9 @@ private let actionPaddingV: CGFloat = 11
 /// 占位里表态按钮的个数，按钮上的数字按两个字宽占位
 private let reactionBones = 3
 private let countBoneChars: CGFloat = 2
+/// 表态成功的那一下：图标先放大到 1.6 倍，再带一点回弹缩回原大小
+private let popScale: CGFloat = 1.6
+private let popSpring = Spring(response: 0.16, dampingRatio: 0.5)
 
 private let replyPreviewLines = 3
 private let cardRadius: CGFloat = 12
@@ -371,23 +374,40 @@ struct FoldedFloor: View {
     }
 }
 
-/// 楼层底部：左边是回复数，点了展开或收起回复列表；右边是点赞、鸡腿、反对的数
+/// 楼层上要登录才能做的操作；没登录时为 nil，楼层底部只显示数
+struct FloorActions {
+    /// 点赞、投喂鸡腿、反对
+    let react: (Comment, Reaction) -> Void
+}
+
+/// 楼层底部：左边是回复数，点了展开或收起回复列表；右边是点赞、投喂鸡腿、反对，没登录时只显示数
 struct FloorFoot: View {
     let comment: Comment
     let replyCount: Int
     let expanded: Bool
+    let actions: FloorActions?
     let onToggleReplies: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             if replyCount > 0 { repliesButton }
             Spacer(minLength: 0)
-            ReactionCount(icon: Image(icon: .upvote), label: "点赞", count: comment.upvoteCount, active: comment.upvoted)
-            ReactionCount(icon: Image(icon: .chicken), label: "鸡腿", count: comment.likeCount, active: comment.liked)
-            ReactionCount(icon: Image(decorative: "dislike", bundle: .module), label: "反对", count: comment.dislikeCount, active: comment.disliked)
+            ReactionButton(icon: Image(icon: .upvote), label: "点赞", count: comment.upvoteCount, active: comment.upvoted, onTap: tap(.upvote))
+            ReactionButton(icon: Image(icon: .chicken), label: "投喂鸡腿", count: comment.likeCount, active: comment.liked, onTap: tap(.like))
+            ReactionButton(
+                icon: Image(decorative: "dislike", bundle: .module),
+                label: "反对",
+                count: comment.dislikeCount,
+                active: comment.disliked,
+                onTap: tap(.dislike)
+            )
         }
         .padding(.top, 2)
         .padding(.bottom, 4)
+    }
+
+    private func tap(_ reaction: Reaction) -> (() -> Void)? {
+        actions.map { actions in { actions.react(comment, reaction) } }
     }
 
     private var repliesButton: some View {
@@ -409,23 +429,49 @@ struct FloorFoot: View {
     }
 }
 
-/// 表态的数：没操作过时是灰色，操作过时图标和数字变红，和网页一样
-private struct ReactionCount: View {
+/// 表态按钮：没表过时是灰色，表过时图标和数字变红，和网页一样，变红的那一下图标弹一下；onTap 为 nil 时只显示数
+private struct ReactionButton: View {
     let icon: Image
     let label: String
     let count: Int
     let active: Bool
+    let onTap: (() -> Void)?
+    /// 弹过几次，每多一次图标弹一下
+    @State private var pops = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Group {
+            if let onTap {
+                Button(action: onTap) { face }
+                    .buttonStyle(.plainFade)
+            } else {
+                face.accessibilityElement(children: .ignore)
+            }
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(String(count))
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .onChange(of: active) { was, now in
+            if now, !was, !reduceMotion { pops += 1 }
+        }
+    }
+
+    private var face: some View {
         HStack(spacing: reactionGap) {
             icon.resizable().scaledToFit().frame(width: actionIconSize, height: actionIconSize)
+                .keyframeAnimator(initialValue: CGFloat(1), trigger: pops) { content, scale in
+                    content.scaleEffect(scale)
+                } keyframes: { _ in
+                    MoveKeyframe(popScale)
+                    SpringKeyframe(1, spring: popSpring)
+                }
             Text(compactCount(count)).textStyle(.labelSmall).lineLimit(1)
         }
         .foregroundStyle(active ? Theme.reacted : Theme.fadedText)
         .padding(.horizontal, actionPaddingH)
         .padding(.vertical, actionPaddingV)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) \(count)")
+        .contentShape(Rectangle())
     }
 }
 
