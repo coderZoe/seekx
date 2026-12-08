@@ -61,6 +61,7 @@ import com.coderzoe.seekx.ui.TextBone
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.accentTile
 import com.coderzoe.seekx.ui.amberAccent
+import com.coderzoe.seekx.ui.amount
 import com.coderzoe.seekx.ui.clockTime
 import com.coderzoe.seekx.ui.dayTitle
 import com.coderzoe.seekx.ui.gained
@@ -220,10 +221,10 @@ private fun <T> todayChange(list: PagedList<T, *>, days: List<Day<T>>, changeOf:
 @Composable
 private fun Summary(amount: Int?, unit: String, today: Int?) {
     val scheme = MaterialTheme.colorScheme
-    GroupCard() {
+    GroupCard {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.Bottom) {
             Row(Modifier.weight(1f)) {
-                Text(amount?.toString().orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+                Text(amount?.toString().orEmpty(), style = MaterialTheme.typography.amount, modifier = Modifier.alignByBaseline())
                 Spacer(Modifier.width(4.dp))
                 Text(unit, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
             }

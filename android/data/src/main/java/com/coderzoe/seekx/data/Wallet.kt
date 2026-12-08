@@ -37,17 +37,21 @@ class Wallet internal constructor(private val site: SiteClient, private val sess
         adjust(owner) { it.copy(stardust = it.stardust - amount) }
     }
 
-    /** 鸡腿流水的一页，page 是上一页给的 next，第一页不传 */
+    /** 鸡腿流水的一页，page 是上一页给的 next，第一页不传。取第一页时重新读一次余额：记录页最上面的数和列表是同一刻的 */
     suspend fun coins(page: Int? = null): Page<CoinRecord, Int> {
         sessionStore.requireUser("登录后才能看鸡腿记录")
         val number = page ?: NodeSeek.FIRST_PAGE
-        return site.read(NodeSeek.coinRecordsUrl(number)) { NodeSeek.parseCoinRecords(it, number) }
+        val records = site.read(NodeSeek.coinRecordsUrl(number)) { NodeSeek.parseCoinRecords(it, number) }
+        if (page == null) refresh()
+        return records
     }
 
-    /** 星辰流水的一页，before 是上一页给的 next，第一页不传 */
+    /** 星辰流水的一页，before 是上一页给的 next，第一页不传。取第一页时重新读一次余额，和鸡腿流水一样 */
     suspend fun stardust(before: Long? = null): Page<StardustRecord, Long> {
         val uid = sessionStore.requireUser("登录后才能看星辰记录").uid
-        return site.read(NodeSeek.stardustRecordsUrl(uid, before), parse = NodeSeek::parseStardustRecords)
+        val records = site.read(NodeSeek.stardustRecordsUrl(uid, before), parse = NodeSeek::parseStardustRecords)
+        if (before == null) refresh()
+        return records
     }
 
     /** 站点给了 owner 这个身份完整的余额 */

@@ -435,7 +435,7 @@ val Typography.seal: TextStyle get() = titleSmall.copy(fontSize = 15.sp, lineHei
 /** app 的名字 SeekX，登录页标志下面 */
 val Typography.brandName: TextStyle get() = headlineSmall.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
 
-/** 输入金额的大数字 */
+/** 金额的大数字：输入金额、收款码上的数额、鸡腿和星辰记录最上面的数 */
 val Typography.amount: TextStyle get() = headlineSmall.copy(fontSize = 28.sp, lineHeight = 34.sp)
 
 /** app 的主题：跟随系统的浅色和深色模式，颜色是固定的品牌色；选中文字时弹出 app 自己的按钮条，按下效果用 [Highlight]、[ButtonPress]、[PlainPress]，滚到头时照苹果回弹（[BounceOverscrollFactory]） */
