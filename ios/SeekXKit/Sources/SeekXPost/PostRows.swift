@@ -9,9 +9,11 @@ enum PostRow: Identifiable, Equatable {
     case title(PostTitleInfo)
     /// 热门回复的小标题
     case hotTitle
-    /// 楼层列表上面的小标题"全部回复"和回复数
-    case allTitle(count: Int?)
+    /// 楼层列表上面的小标题：平常是"全部回复"和回复数，只看楼主时是"楼主的回复"，不写数
+    case allTitle(String, count: Int?)
     case floor(FloorRow)
+    /// 打开或关掉只看楼主时，主楼下面代替楼层的占位（`OnlyOp.switching`）
+    case switching
     case end
 
     var id: String {
@@ -21,6 +23,7 @@ enum PostRow: Identifiable, Equatable {
         case .hotTitle: "hot-title"
         case .allTitle: "all-title"
         case .floor(let row): row.key
+        case .switching: "switching"
         case .end: "end"
         }
     }
@@ -102,9 +105,10 @@ struct FloorVisibility {
 }
 
 /// 把已加载的内容拍平成列表的行：标题（不从第 1 页开始时是往前取页的那一行）、主楼、热门回复、其余楼层，屏蔽的人的楼层照 visibility 不显示或折着；
-/// signatures 为 false 时不要签名那几行
-func buildRows(_ content: PostContent, visibility: FloorVisibility, signatures: Bool) -> [PostRow] {
+/// onlyOp 为 true 时只看楼主（`OnlyOp`），switching 为 true 时主楼下面只有一块占位；signatures 为 false 时不要签名那几行
+func buildRows(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool, switching: Bool, signatures: Bool) -> [PostRow] {
     var rows: [PostRow] = []
+    let shown = { (comment: Comment) in visibility.listed(comment) && (!onlyOp || comment.author.isOp) }
     let atStart = content.firstPage == 1
     let first = content.comments.first.flatMap { $0.floor == 0 ? $0 : nil }
     if atStart {
@@ -118,28 +122,44 @@ func buildRows(_ content: PostContent, visibility: FloorVisibility, signatures: 
             comments: content.floorCount,
             collections: content.collectionCount
         )))
-    } else {
+    } else if !switching {
         rows.append(.previousPages)
     }
-    let hot = content.hot.filter(visibility.listed)
-    let showHot = atStart && !hot.isEmpty
-    let others = content.comments.dropFirst(first == nil ? 0 : 1).filter(visibility.listed)
     let builder = FloorRowBuilder(content: content, visibility: visibility, signatures: signatures)
-    if let first, visibility.listed(first) {
-        rows += builder.rows(of: first, hot: false, separated: showHot || !others.isEmpty)
+    if switching {
+        if let first, shown(first) { rows += builder.rows(of: first, hot: false, separated: true) }
+        rows.append(.switching)
+        return rows
+    }
+    let hot = onlyOp ? [] : content.hot.filter(visibility.listed)
+    let showHot = atStart && !hot.isEmpty
+    let others = content.comments.dropFirst(first == nil ? 0 : 1).filter(shown)
+    let opTitled = onlyOp && atStart
+    if let first, shown(first) {
+        rows += builder.rows(of: first, hot: false, separated: showHot || (!opTitled && !others.isEmpty))
     }
     if showHot {
         rows.append(.hotTitle)
         for (index, comment) in hot.enumerated() {
             rows += builder.rows(of: comment, hot: true, separated: index < hot.count - 1)
         }
-        rows.append(.allTitle(count: content.floorCount))
+        rows.append(.allTitle("全部回复", count: content.floorCount))
     }
+    if opTitled { rows.append(.allTitle("楼主的回复", count: nil)) }
     for (index, comment) in others.enumerated() {
         rows += builder.rows(of: comment, hot: false, separated: index < others.count - 1)
     }
     rows.append(.end)
     return rows
+}
+
+/// 每一行算在哪一层：楼层的行是它自己的楼层号，别的行（小标题、热门回复）跟着它上面最近的一层，上面还没有楼层时是 0
+func floorPositions(_ rows: [PostRow]) -> [Int] {
+    var current = 0
+    return rows.map { row in
+        if case .floor(let floorRow) = row, !floorRow.id.hot { current = floorRow.id.floor }
+        return current
+    }
 }
 
 /// 一层楼的行：屏蔽的人的楼层先是折着的那一行，没点开就只有这一行；楼层下面的回复照 visibility 不显示或折着

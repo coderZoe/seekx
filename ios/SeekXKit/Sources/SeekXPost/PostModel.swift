@@ -3,10 +3,11 @@ import SeekXCore
 import SeekXData
 import SeekXUI
 
-/// 帖子页：楼层数据、表态和收藏、页面自己的提示、正文图片的尺寸和块的展开选中；第一次取到内容时记进浏览历史
+/// 帖子页：楼层数据、只看楼主、表态和收藏、页面自己的提示、正文图片的尺寸和块的展开选中；第一次取到内容时记进浏览历史
 @Observable
 final class PostModel {
     let feed: PostFeed
+    let onlyOp: OnlyOp
     let reactions: PostReactions
     let toasts: ToastState
     let imageSizes = ImageSizes()
@@ -24,6 +25,7 @@ final class PostModel {
         self.toasts = toasts
         let feed = PostFeed(posts: forum.posts, postId: postId, title: title, listedCount: commentCount) { toasts.show($0) }
         self.feed = feed
+        onlyOp = OnlyOp(feed: feed)
         let actions = Work { toasts.show(.failed($0.userMessage)) }
         reactions = PostReactions(reactions: forum.reactions, collections: forum.collections, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
     }
@@ -33,6 +35,15 @@ final class PostModel {
         guard !opened else { return }
         opened = true
         feed.open(floor: floor)
+    }
+
+    /// 用户要跳到本帖的某一层；只看楼主时不能跳，提示一句
+    func jumpTo(_ floor: Int) {
+        if onlyOp.on {
+            toasts.show(.hint("只看楼主时不能跳楼层"))
+        } else {
+            feed.jumpTo(floor)
+        }
     }
 
     /// 第一次取到内容时记进浏览历史

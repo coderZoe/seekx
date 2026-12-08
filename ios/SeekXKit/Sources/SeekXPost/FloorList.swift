@@ -22,11 +22,13 @@ private let floorBones: [[CGFloat]] = [
     [1, 0.86],
 ]
 
-/// 楼层列表滚到了哪：scrolled 是往上滚过了，顶栏画分界线；titleHidden 是标题区不在屏幕上，顶栏显示标题
+/// 楼层列表滚到了哪：scrolled 是往上滚过了，顶栏画分界线；titleHidden 是标题区不在屏幕上，顶栏显示标题；
+/// topFloor 是屏幕最上面那一行算在哪一层（打开只看楼主时记下，关掉时回到这里），只在用的时候读，不跟着刷新界面
 @Observable
 final class FloorListState {
     fileprivate(set) var scrolled = false
     fileprivate(set) var titleHidden = false
+    @ObservationIgnored fileprivate(set) var topFloor = 0
 }
 
 /// 跳到一层楼后让它闪一下：floor 是正在闪的那一层，startedAt 是开始的时候；亮度只看过了多久（`level(at:)`），
@@ -58,6 +60,7 @@ private final class FloorFlash {
 /// 列表移到某一层或回到最上面都在这里做（`PostFeed.jump`）；能下拉刷新
 struct FloorList: View {
     let feed: PostFeed
+    let onlyOp: OnlyOp
     let rows: [PostRow]
     let context: ContentContext
     let actions: FloorActions?
@@ -66,7 +69,7 @@ struct FloorList: View {
 
     var body: some View {
         let pages = LoadedPages(first: feed.content.firstPage, last: feed.content.lastPage)
-        FloorCollection(feed: feed, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
+        FloorCollection(feed: feed, onlyOp: onlyOp, rows: rows, pages: pages, jump: feed.jump, context: context, actions: actions, state: state, pull: pull)
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay(alignment: .top) { RefreshIndicator(pull) }
     }
@@ -83,6 +86,7 @@ private struct LoadedPages: Equatable {
 /// 更新时只用传进来的这些，不读随滚动变的可观察数据：更新时读过的会被 SwiftUI 记成依赖，滚动时就会反复更新
 private struct FloorCollection: UIViewRepresentable {
     let feed: PostFeed
+    let onlyOp: OnlyOp
     let rows: [PostRow]
     let pages: LoadedPages
     /// 要移到哪一层，从这里传进来，变了时列表才会更新
@@ -93,7 +97,7 @@ private struct FloorCollection: UIViewRepresentable {
     let pull: PullRefresh
 
     func makeUIView(context: Context) -> FloorListView {
-        FloorListView(feed: feed, state: state, pull: pull)
+        FloorListView(feed: feed, onlyOp: onlyOp, state: state, pull: pull)
     }
 
     func updateUIView(_ view: FloorListView, context: Context) {
@@ -103,6 +107,7 @@ private struct FloorCollection: UIViewRepresentable {
 
 private final class FloorListView: UIView, UICollectionViewDelegate {
     private let feed: PostFeed
+    private let onlyOp: OnlyOp
     private let state: FloorListState
     private let pull: PullRefresh
     private let flash = FloorFlash()
@@ -111,6 +116,8 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var rows: [String: PostRow] = [:]
     /// 列表里现在的行，按先后
     private var shownIDs: [String] = []
+    /// 列表里每一行算在哪一层，和 shownIDs 一一对应
+    private var positions: [Int] = []
     private var content: ContentContext?
     private var actions: FloorActions?
     private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
@@ -120,8 +127,9 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var pendingJump: (jump: Jump, animated: Bool)?
     private var handledJump: Jump?
 
-    init(feed: PostFeed, state: FloorListState, pull: PullRefresh) {
+    init(feed: PostFeed, onlyOp: OnlyOp, state: FloorListState, pull: PullRefresh) {
         self.feed = feed
+        self.onlyOp = onlyOp
         self.state = state
         self.pull = pull
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimatedRowHeight))
@@ -188,6 +196,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
             snapshot.appendItems(ids)
             dataSource.apply(snapshot, animatingDifferences: false)
             shownIDs = ids
+            positions = floorPositions(ids.compactMap { rows[$0] })
             if let anchor {
                 collection.layoutIfNeeded()
                 keep(anchor)
@@ -215,11 +224,12 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private func configure(_ cell: UICollectionViewCell, _ id: String) {
         guard let row = rows[id], let content else { return }
         let feed = feed
+        let onlyOp = onlyOp
         let actions = actions
         let flash = flash
         let siteImage = siteImage
         cell.contentConfiguration = UIHostingConfiguration {
-            FloorListRow(row: row, feed: feed, context: content, actions: actions, flash: flash)
+            FloorListRow(row: row, feed: feed, onlyOp: onlyOp, context: content, actions: actions, flash: flash)
                 .environment(\.siteImage, siteImage)
                 // 格子拿去显示别的行时，SwiftUI 里的状态不跟过去
                 .id(id)
@@ -264,7 +274,8 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         report()
     }
 
-    /// 按现在滚到的位置：下拉了多远、顶栏要不要画分界线和标题；离两端不到 `floorLoadThreshold` 行时取相邻的页
+    /// 按现在滚到的位置：下拉了多远、顶栏要不要画分界线和标题、最上面是哪一层；离两端不到 `floorLoadThreshold` 行时取相邻的页，
+    /// 只看楼主停下了或者正在切换时不取
     private func report() {
         let top = collection.contentOffset.y + collection.safeAreaInsets.top
         let feed = feed
@@ -275,6 +286,8 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         if state.titleHidden != titleHidden { state.titleHidden = titleHidden }
         let shown = collection.indexPathsForVisibleItems.map(\.item)
         guard let first = shown.min(), let last = shown.max() else { return }
+        if positions.indices.contains(first) { state.topFloor = positions[first] }
+        guard !onlyOp.paused, !onlyOp.switching else { return }
         if first < floorLoadThreshold { feed.loadPrevious() }
         if last >= collection.numberOfItems(inSection: 0) - floorLoadThreshold { feed.loadNext() }
     }
@@ -297,6 +310,7 @@ extension PostRow {
 private struct FloorListRow: View {
     let row: PostRow
     let feed: PostFeed
+    let onlyOp: OnlyOp
     let context: ContentContext
     let actions: FloorActions?
     let flash: FloorFlash
@@ -309,8 +323,8 @@ private struct FloorListRow: View {
             PostTitleView(info: info)
         case .hotTitle:
             HotTitle()
-        case .allTitle(let count):
-            AllTitle(text: "全部回复", count: count)
+        case .allTitle(let text, let count):
+            AllTitle(text: text, count: count)
         case .floor(let floorRow):
             let flashing = !floorRow.id.hot && floorRow.id.floor == flash.floor
             FloorRowView(row: floorRow, feed: feed, context: context, actions: actions)
@@ -321,8 +335,10 @@ private struct FloorListRow: View {
                         }
                     }
                 }
+        case .switching:
+            Skeleton { FloorBones() }
         case .end:
-            EndStatus(feed: feed)
+            EndStatus(feed: feed, onlyOp: onlyOp)
         }
     }
 }
@@ -364,17 +380,24 @@ private struct FloorRowView: View {
     }
 }
 
-/// 列表末尾：加载中、失败，或者到底了。点"已经到底了"重新取最后一页，看有没有新回复
+/// 列表末尾：加载中、失败，或者到底了。点"已经到底了"重新取最后一页，看有没有新回复。
+/// 只看楼主时往后找写正在找第几页，停下了写后面还有几页没找和"继续找"
 private struct EndStatus: View {
     let feed: PostFeed
+    let onlyOp: OnlyOp
 
     var body: some View {
+        let content = feed.content
         Group {
             if let error = feed.error {
                 ListNote(error.message, action: error.gone ? nil : "重试", perform: feed.retry)
+            } else if feed.loading, onlyOp.on {
+                ProgressNote("正在往后找楼主的回复（第 \(content.lastPage + 1) / \(content.pageCount) 页）")
             } else if feed.loading {
                 ListLoading()
-            } else if !feed.content.hasMoreAfter {
+            } else if onlyOp.paused {
+                ListNote("后面 \(content.pageCount - content.lastPage) 页还没找", action: "继续找", perform: onlyOp.searchOn)
+            } else if !content.hasMoreAfter {
                 ListEnd("已经到底了", action: feed.reloadEnd)
             }
         }
@@ -401,14 +424,24 @@ struct PageStatus: View {
             Skeleton {
                 VStack(spacing: 0) {
                     if opensAtStart { PostTitleBone(title: title) }
-                    ForEach(Array(floorBones.enumerated()), id: \.offset) { _, lines in
-                        FloorBone(lines: lines)
-                    }
+                    FloorBones()
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .clipped()
                 .accessibilityHidden(true)
             }
         }
+    }
+}
+
+/// 几层楼的占位，每层几行正文、每行多长照 `floorBones`
+private struct FloorBones: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(floorBones.enumerated()), id: \.offset) { _, lines in
+                FloorBone(lines: lines)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

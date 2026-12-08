@@ -14,6 +14,7 @@ public struct PostScreen: View {
     private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
     @State private var model: PostModel
     @State private var list = FloorListState()
+    @State private var sharing: SharedLink?
     @Environment(\.openURL) private var openURL
 
     public init(
@@ -38,6 +39,8 @@ public struct PostScreen: View {
     public var body: some View {
         let feed = model.feed
         let content = feed.content
+        let onlyOp = model.onlyOp
+        let banner = onlyOp.on || onlyOp.switching
         VStack(spacing: 0) {
             TopBar(centered: false, lined: list.scrolled) {
                 Text(content.title ?? "")
@@ -49,19 +52,31 @@ public struct PostScreen: View {
             } navigation: {
                 BackButton(action: onBack)
             } actions: {
-                if !content.comments.isEmpty, loggedIn {
-                    CollectButton(collected: content.collected) { model.reactions.toggleCollected() }
+                if !content.comments.isEmpty {
+                    if loggedIn {
+                        CollectButton(collected: content.collected) { model.reactions.toggleCollected() }
+                    }
+                    PostMenu(onlyOp: onlyOp.on, onToggleOnlyOp: toggleOnlyOp, onOpenInBrowser: openInBrowser) {
+                        sharing = postAddress.map { SharedLink(url: $0, title: content.title) }
+                    }
+                    .shareSheet($sharing)
                 }
+            }
+            .zIndex(1)
+            if banner {
+                OnlyOpBanner(loading: onlyOp.switching, onExit: onlyOp.close)
+                    .transition(.move(edge: .top))
             }
             Group {
                 if content.comments.isEmpty {
                     PageStatus(feed: feed, title: content.title, opensAtStart: opensAtStart, onBack: onBack)
                 } else {
-                    FloorList(feed: feed, rows: rows, context: contentContext, actions: floorActions, state: list)
+                    FloorList(feed: feed, onlyOp: onlyOp, rows: rows, context: contentContext, actions: floorActions, state: list)
                 }
             }
             .frame(maxHeight: .infinity)
         }
+        .animation(bannerMotion, value: banner)
         .background(Theme.surface)
         .overlay { ToastHost(model.toasts) }
         .modal(item: pendingReaction) { pending in
@@ -69,6 +84,26 @@ public struct PostScreen: View {
         }
         .task { model.open(floor: floor) }
         .onChange(of: content.loaded, initial: true) { model.recordVisit() }
+    }
+
+    /// 帖子的网页地址，分享和在浏览器打开用
+    private var postAddress: URL? {
+        URL(string: NodeSeek.postShareUrl(postId))
+    }
+
+    private func toggleOnlyOp() {
+        let onlyOp = model.onlyOp
+        if onlyOp.on { onlyOp.close() } else { onlyOp.open(from: list.topFloor) }
+    }
+
+    private func openInBrowser() {
+        guard let address = postAddress else {
+            model.toasts.show(.failed(noAppForLink))
+            return
+        }
+        openURL(address) { accepted in
+            if !accepted { model.toasts.show(.failed(noAppForLink)) }
+        }
     }
 
     /// 登录着：表态、收藏这些要登录的操作才显示
@@ -103,16 +138,17 @@ public struct PostScreen: View {
     private var rows: [PostRow] {
         let settings = forum.settings
         let visibility = FloorVisibility(blocks: forum.blocks.list, folding: settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
-        return buildRows(model.feed.content, visibility: visibility, signatures: settings.showSignatures)
+        let onlyOp = model.onlyOp
+        return buildRows(model.feed.content, visibility: visibility, onlyOp: onlyOp.on, switching: onlyOp.switching, signatures: settings.showSignatures)
     }
 
     private var contentContext: ContentContext {
-        let feed = model.feed
-        let uids = feed.uids
+        let model = model
+        let uids = model.feed.uids
         return ContentContext(
-            openFloor: { feed.jumpTo($0) },
+            openFloor: { model.jumpTo($0) },
             openPost: { [postId, onOpenPost] id, floor in
-                if id == postId { feed.jumpTo(floor ?? 0) } else { onOpenPost(id, floor) }
+                if id == postId { model.jumpTo(floor ?? 0) } else { onOpenPost(id, floor) }
             },
             openUser: { [onOpenUser] uid, name in onOpenUser(uid ?? name.flatMap { uids[$0] }, name) },
             openOutside: { [openURL, toasts = model.toasts] address in
@@ -135,6 +171,27 @@ public struct PostScreen: View {
 
 /// 系统里没有能打开这个链接的 app 时的提示
 private let noAppForLink = "没有应用能打开这个链接"
+
+/// 只看楼主的提示条展开、收起：0.2 秒，先快后慢
+private let bannerMotion = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.2)
+
+/// 顶栏右边的更多：只看楼主（打开时打勾）、在浏览器打开、分享
+private struct PostMenu: View {
+    let onlyOp: Bool
+    let onToggleOnlyOp: () -> Void
+    let onOpenInBrowser: () -> Void
+    let onShare: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        PlainIconButton("更多", action: { open = true }) { Image(icon: .moreHoriz) }
+            .popupMenu(isPresented: $open) {
+                PopupMenuItem("只看楼主", icon: Image(icon: .person), checked: onlyOp, action: onToggleOnlyOp)
+                PopupMenuItem("在浏览器打开", icon: Image(icon: .openInNew), action: onOpenInBrowser)
+                PopupMenuItem("分享", icon: Image(icon: .share), action: onShare)
+            }
+    }
+}
 
 /// 顶栏的收藏：收藏了是红色的星
 private struct CollectButton: View {
