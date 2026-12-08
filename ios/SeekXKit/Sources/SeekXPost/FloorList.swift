@@ -366,23 +366,30 @@ private struct FloorRowView: View {
         }
     }
 
+    /// 这一层里的正文：点的图算在这一层
+    private var floorContext: ContentContext {
+        var context = context
+        context.floor = row.id.floor
+        return context
+    }
+
     @ViewBuilder
     private var part: some View {
         switch row.part {
         case .head(let comment):
-            FloorHead(comment: comment, context: context, hot: row.id.hot && comment.hot)
+            FloorHead(comment: comment, context: floorContext, hot: row.id.hot && comment.hot)
         case .folded(let open):
             FoldedFloor(floor: row.id.floor, open: open) { feed.toggleFolded(row.id.floor) }
         case .content(let block, let targets, let first, let last):
-            ContentBlock(block, key: row.key, context: context, trimTop: first, trimBottom: last, targets: targets)
+            ContentBlock(block, key: row.key, context: floorContext, trimTop: first, trimBottom: last, targets: targets)
         case .marks(let targets, let first):
-            ReplyMarks(targets: targets, context: context, trimTop: first)
+            ReplyMarks(targets: targets, context: floorContext, trimTop: first)
         case .signature(let inlines):
-            Signature(inlines, context: context)
+            Signature(inlines, context: floorContext)
         case .foot(let comment, let replyCount, let expanded):
             FloorFoot(comment: comment, replyCount: replyCount, expanded: expanded, actions: actions) { feed.toggleReplies(row.id) }
         case .replies(let entries, let folded, let hasMoreAfter):
-            ReplyList(entries: entries, folded: folded, hasMoreAfter: hasMoreAfter, context: context, onFindMore: feed.loadNext) {
+            ReplyList(entries: entries, folded: folded, hasMoreAfter: hasMoreAfter, context: floorContext, onFindMore: feed.loadNext) {
                 feed.toggleReplies(row.id)
             }
         }

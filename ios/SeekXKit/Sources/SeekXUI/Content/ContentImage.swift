@@ -16,7 +16,7 @@ struct ContentImage: View {
     @State private var failed = false
 
     var body: some View {
-        Button { context.openImage(url) } label: { picture }
+        Button { context.openImage(url, context.floor) } label: { picture }
             .buttonStyle(.highlight)
             .clipShape(RoundedRectangle(cornerRadius: boxRadius))
             .accessibilityLabel(alt.isEmpty ? "图片" : alt)

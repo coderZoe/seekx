@@ -15,6 +15,7 @@ public struct PostScreen: View {
     @State private var model: PostModel
     @State private var list = FloorListState()
     @State private var sharing: SharedLink?
+    @State private var viewing: ImageAt?
     @Environment(\.openURL) private var openURL
 
     public init(
@@ -41,6 +42,7 @@ public struct PostScreen: View {
         let content = feed.content
         let onlyOp = model.onlyOp
         let banner = onlyOp.on || onlyOp.switching
+        let visibility = floorVisibility
         VStack(spacing: 0) {
             TopBar(centered: false, lined: list.scrolled) {
                 Text(content.title ?? "")
@@ -79,6 +81,9 @@ public struct PostScreen: View {
         .animation(bannerMotion, value: banner)
         .background(Theme.surface)
         .overlay { ToastHost(model.toasts) }
+        .modal(item: $viewing) { [onlyOn = onlyOp.on] at in
+            PostGallery(feed: feed, visibility: visibility, onlyOp: onlyOn, at: at)
+        }
         .modal(item: pendingReaction) { pending in
             AlertDialog(title: pending.message, actions: [DialogAction("取消"), DialogAction("确定") { model.reactions.confirm(pending) }])
         }
@@ -135,11 +140,14 @@ public struct PostScreen: View {
         return feed.content.firstPage > 1 || list.titleHidden
     }
 
+    /// 屏蔽的人的楼层怎么显示
+    private var floorVisibility: FloorVisibility {
+        FloorVisibility(blocks: forum.blocks.list, folding: forum.settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
+    }
+
     private var rows: [PostRow] {
-        let settings = forum.settings
-        let visibility = FloorVisibility(blocks: forum.blocks.list, folding: settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
         let onlyOp = model.onlyOp
-        return buildRows(model.feed.content, visibility: visibility, onlyOp: onlyOp.on, switching: onlyOp.switching, signatures: settings.showSignatures)
+        return buildRows(model.feed.content, visibility: floorVisibility, onlyOp: onlyOp.on, switching: onlyOp.switching, signatures: forum.settings.showSignatures)
     }
 
     private var contentContext: ContentContext {
@@ -160,7 +168,7 @@ public struct PostScreen: View {
                     if !accepted { toasts.show(.failed(noAppForLink)) }
                 }
             },
-            openImage: { _ in },
+            openImage: { [$viewing] url, floor in $viewing.wrappedValue = ImageAt(floor: floor, url: url) },
             toasts: model.toasts,
             uids: uids,
             imageSizes: model.imageSizes,

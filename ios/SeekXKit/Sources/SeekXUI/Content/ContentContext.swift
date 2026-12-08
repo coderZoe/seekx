@@ -3,13 +3,16 @@ import SeekXCore
 import SwiftUI
 
 /// 正文内容能做的事：打开链接、楼层、图片和用户，复制后提示；openUser 为 nil 时 @名字和头像不能点。
-/// uids 是看过的楼层里名字对应的 uid，引用卡片的头像用它；imageSizes 记着图片和表情的原始尺寸，blockStates 记着块的展开和选中
+/// openImage 的第二个参数是图在第几层（`floor`）；uids 是看过的楼层里名字对应的 uid，引用卡片的头像用它；
+/// imageSizes 记着图片和表情的原始尺寸，blockStates 记着块的展开和选中
 public struct ContentContext {
     public var openFloor: (Int) -> Void
     public var openPost: (_ postId: Int, _ floor: Int?) -> Void
     public var openUser: ((_ uid: Int?, _ name: String?) -> Void)?
     public var openOutside: (String) -> Void
-    public var openImage: (String) -> Void
+    public var openImage: (_ url: String, _ floor: Int?) -> Void
+    /// 这段正文在第几层，不在楼层里时为 nil
+    public var floor: Int?
     public var toasts: ToastState
     public var uids: [String: Int]
     public var imageSizes: ImageSizes
@@ -20,7 +23,7 @@ public struct ContentContext {
         openPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
         openUser: ((_ uid: Int?, _ name: String?) -> Void)?,
         openOutside: @escaping (String) -> Void,
-        openImage: @escaping (String) -> Void,
+        openImage: @escaping (_ url: String, _ floor: Int?) -> Void,
         toasts: ToastState,
         uids: [String: Int],
         imageSizes: ImageSizes,

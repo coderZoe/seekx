@@ -40,6 +40,24 @@ public final class SiteImages {
     public func image(_ address: String, maxPixelWidth: Int? = nil) async -> Picture? {
         let key = maxPixelWidth.map { "\(address)#\($0)" } ?? address
         if let shown = decoded.object(forKey: key as NSString) { return shown.picture }
+        guard let file = await fetch(address) else { return nil }
+        let svg = file.mimeType == "image/svg+xml"
+        let video = file.mimeType?.hasPrefix("video/") == true
+        let result = video ? await Self.decodeVideo(file.data) : await Self.decode(file.data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth)
+        guard let picture = result else { return nil }
+        let still = picture.still
+        let cost = Int(still.size.width * still.size.height * still.scale * still.scale * 4) + (picture.animation?.count ?? 0)
+        decoded.setObject(Decoded(picture), forKey: key as NSString, cost: cost)
+        return picture
+    }
+
+    /// 这个地址的图原来的文件（存进相册用），和显示时取的是同一份，存过的不再下载；取不到时为 nil
+    public func original(_ address: String) async -> Data? {
+        await fetch(address)?.data
+    }
+
+    /// 取图的文件和它的格式：存下过的直接用
+    private func fetch(_ address: String) async -> (data: Data, mimeType: String?)? {
         guard let url = Self.secure(address) else { return nil }
         let avatar = NodeSeek.isAvatarUrl(url.absoluteString)
         var request = URLRequest(url: url, cachePolicy: avatar ? .useProtocolCachePolicy : .returnCacheDataElseLoad)
@@ -52,14 +70,7 @@ public final class SiteImages {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
             await cookies.save(from: http, for: http.url ?? url)
-            let svg = http.mimeType == "image/svg+xml"
-            let video = http.mimeType?.hasPrefix("video/") == true
-            let result = video ? await Self.decodeVideo(data) : await Self.decode(data, svg: svg, scale: UITraitCollection.current.displayScale, maxPixelWidth: maxPixelWidth)
-            guard let picture = result else { return nil }
-            let still = picture.still
-            let cost = Int(still.size.width * still.size.height * still.scale * still.scale * 4) + (picture.animation?.count ?? 0)
-            decoded.setObject(Decoded(picture), forKey: key as NSString, cost: cost)
-            return picture
+            return (data, http.mimeType)
         } catch {
             if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
                 Diagnostics.networkFailed(Diagnostics.place(of: url), "图片没取到：\(error.localizedDescription)")

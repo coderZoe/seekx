@@ -153,6 +153,19 @@ func buildRows(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool
     return rows
 }
 
+/// 帖子里的一张图：在第 floor 层
+struct FloorImage: Equatable {
+    let floor: Int
+    let url: String
+}
+
+/// 列表里显示着的楼层里的图片，不含表情，按楼层从上到下；只看楼主时只有楼主的。热门回复在下面的楼层里也有，按楼层只算一次
+func galleryImages(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool) -> [FloorImage] {
+    content.comments
+        .filter { visibility.open($0) && (!onlyOp || $0.author.isOp) }
+        .flatMap { comment in comment.body.images.map { FloorImage(floor: comment.floor, url: $0.url) } }
+}
+
 /// 每一行算在哪一层：楼层的行是它自己的楼层号，别的行（小标题、热门回复）跟着它上面最近的一层，上面还没有楼层时是 0
 func floorPositions(_ rows: [PostRow]) -> [Int] {
     var current = 0
