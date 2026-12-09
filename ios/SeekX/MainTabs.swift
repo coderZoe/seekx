@@ -2,6 +2,7 @@ import SeekXAccount
 import SeekXData
 import SeekXHome
 import SeekXMessages
+import SeekXNewPost
 import SeekXUI
 import SwiftUI
 
@@ -26,6 +27,10 @@ struct MainTabs: View {
     @State private var settingsQuery = ""
     /// 设置搜索要"我"页上闪一下的那一行
     @State private var meFocus: SettingFocusRequest?
+    /// 首页正在看的分区，"全部"时为 nil；在首页点发帖时先选好它
+    @State private var homeCategory: String?
+    /// 开着的发帖页
+    @State private var composing: Composing?
     @Environment(\.column) private var column
 
     var body: some View {
@@ -79,6 +84,11 @@ struct MainTabs: View {
                 .transition(.opacity)
             }
         }
+        .risingPage(item: $composing) { request in
+            NewPostScreen(forum: forum, category: request.category) { postId, title in
+                nav.open(.post(id: postId, title: title, floor: nil, commentCount: 0), from: column)
+            }
+        }
     }
 
     private func closeSettingsSearch() {
@@ -99,7 +109,7 @@ struct MainTabs: View {
     private func page(_ tab: Tab) -> some View {
         switch tab {
         case .home:
-            HomeScreen(forum: forum, toasts: toasts, reselected: reselects[.home, default: 0]) {
+            HomeScreen(forum: forum, toasts: toasts, reselected: reselects[.home, default: 0], onCategory: { homeCategory = $0 }) {
                 withAnimation(HomeSearch.fade) { searching = true }
             } onOpenPost: { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
@@ -129,11 +139,17 @@ struct MainTabs: View {
     /// 点了发帖：登录着就打开发帖页，登录已失效或没登录时提示
     private func compose() {
         switch forum.login.session {
-        case .loggedIn: toasts.show(.hint("发帖页之后做"))
+        case .loggedIn: composing = Composing(category: nav.tab == .home ? homeCategory : nil)
         case .expired: toasts.show(.hint(SessionState.expiredMessage))
         case .loggedOut: toasts.show(.hint("登录后才能发帖"))
         }
     }
+}
+
+/// 一次发帖：category 是先选好的板块
+private struct Composing: Identifiable {
+    let id = UUID()
+    let category: String?
 }
 
 /// 底部栏，second 是首页右边那一格，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变

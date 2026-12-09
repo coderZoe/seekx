@@ -66,10 +66,11 @@ final class HomeModel {
 }
 
 /// 首页：顶栏是分区抽屉的入口、当前分区和排序，登录着时右边是搜索（onSearch 由外壳盖上 `HomeSearch`），下面是帖子列表；
-/// reselected 在又点了底部栏这一格时变，列表回到顶部并刷新
+/// reselected 在又点了底部栏这一格时变，列表回到顶部并刷新；正在看的分区（"全部"时为 nil）每换一次交给 onCategory，发帖时先选好它
 public struct HomeScreen: View {
     private let forum: Forum
     private let toasts: ToastState
+    private let onCategory: (String?) -> Void
     private let onSearch: () -> Void
     private let onOpenPost: (PostSummary) -> Void
     private let reselected: Int
@@ -77,9 +78,17 @@ public struct HomeScreen: View {
     @State private var drawerOpen = false
     @State private var scrolled = false
 
-    public init(forum: Forum, toasts: ToastState, reselected: Int, onSearch: @escaping () -> Void, onOpenPost: @escaping (PostSummary) -> Void) {
+    public init(
+        forum: Forum,
+        toasts: ToastState,
+        reselected: Int,
+        onCategory: @escaping (String?) -> Void,
+        onSearch: @escaping () -> Void,
+        onOpenPost: @escaping (PostSummary) -> Void
+    ) {
         self.forum = forum
         self.toasts = toasts
+        self.onCategory = onCategory
         self.onSearch = onSearch
         self.reselected = reselected
         self.onOpenPost = onOpenPost
@@ -114,6 +123,7 @@ public struct HomeScreen: View {
             CategoryDrawer(categories: forum.categories.all, selected: model.view.category, onSelect: model.selectCategory)
         }
         .retriesBlockList(forum.blocks)
+        .onChange(of: model.view.category?.key, initial: true) { _, key in onCategory(key) }
     }
 }
 

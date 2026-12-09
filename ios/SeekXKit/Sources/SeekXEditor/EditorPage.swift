@@ -15,13 +15,14 @@ public enum StartFocus: Sendable {
 
 /// 盖满整屏的编辑页，放在 `risingPage` 里：从底下升起，和编辑面板一样但没有半屏、不能拖；点关闭时落下去，由盖层把 item 改回 nil 告诉外面。
 /// title 不为 nil 时正文上面是标题框，标题和正文一起上下滚动；accessory 是工具栏上方的选项（阅读限制这类）；startFocus 是打开时光标先放在哪；
-/// sent 变成 true（发出去了）时自己落下去。iPad 上内容不超过页面的宽度、居中
+/// sent 变成 true（发出去了）时自己落下去，这一层撤下以后做 afterSent（发帖后打开新帖）。iPad 上内容不超过页面的宽度、居中
 public struct EditorPage<Accessory: View>: View {
     private let session: EditorSession
     private let titleText: EditorBuffer?
     private let choices: EditorChoices
     private let submitting: Bool
     private let sent: Bool
+    private let afterSent: (() -> Void)?
     private let onSubmit: () -> Void
     private let toasts: ToastState
     private let startFocus: StartFocus
@@ -38,6 +39,7 @@ public struct EditorPage<Accessory: View>: View {
         choices: EditorChoices,
         submitting: Bool,
         sent: Bool,
+        afterSent: (() -> Void)? = nil,
         onSubmit: @escaping () -> Void,
         toasts: ToastState,
         startFocus: StartFocus,
@@ -48,6 +50,7 @@ public struct EditorPage<Accessory: View>: View {
         self.choices = choices
         self.submitting = submitting
         self.sent = sent
+        self.afterSent = afterSent
         self.onSubmit = onSubmit
         self.toasts = toasts
         self.startFocus = startFocus
@@ -61,7 +64,7 @@ public struct EditorPage<Accessory: View>: View {
             }
         }
         .onChange(of: sent) { _, now in
-            if now { modal.dismiss() }
+            if now { modal.dismiss(then: afterSent) }
         }
     }
 
