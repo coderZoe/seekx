@@ -155,7 +155,7 @@ private fun LazyListScope.users(list: BlockList, buttons: BlockButtons, onRetry:
     when (list) {
         is BlockList.Failed -> item(key = "users-error") { ListNote(list.reason, width, action = "重试", onAction = onRetry) }
         BlockList.Loading, BlockList.LoggedOut -> item(key = "users-bones") {
-            Skeleton { GroupCard() { repeat(BONE_ROWS) { UserBone() } } }
+            Skeleton { GroupCard { repeat(BONE_ROWS) { UserBone() } } }
         }
         is BlockList.Loaded -> members(list.members, buttons, onOpenProfile, width)
     }

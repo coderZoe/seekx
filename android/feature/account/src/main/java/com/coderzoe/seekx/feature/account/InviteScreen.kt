@@ -213,14 +213,14 @@ private fun LazyListScope.purchase(
     item(key = "buy-title") { GroupTitle("买一个邀请码") }
     item(key = "buy") {
         when {
-            prices != null && balance != null -> GroupCard() {
+            prices != null && balance != null -> GroupCard {
                 prices.entries.forEachIndexed { index, (payment, cost) ->
                     if (index > 0) SettingDivider()
                     BuyRow(payment, cost, balance[payment], buying, onBuy)
                 }
             }
             error != null -> ListNote(error, width.padding(vertical = 12.dp), action = "重试", onAction = onRetry)
-            else -> Skeleton { GroupCard() { Rows(BONE_ROWS) { BuyBone() } } }
+            else -> Skeleton { GroupCard { Rows(BONE_ROWS) { BuyBone() } } }
         }
     }
 }
@@ -232,14 +232,14 @@ private fun LazyListScope.codeList(codes: PagedList<InviteCode, Int>, onCopy: (I
     when {
         codes.waitingFirst -> item(key = "codes-bones") {
             LoadMoreWhenShown(codes)
-            Skeleton { GroupCard() { Rows(BONE_ROWS) { CodeBone() } } }
+            Skeleton { GroupCard { Rows(BONE_ROWS) { CodeBone() } } }
         }
         codes.items.isEmpty() -> item(key = "codes-empty") {
             val error = codes.error
             if (error != null) {
                 ListNote(error, width.padding(vertical = 12.dp), action = "重试", onAction = codes::loadMore)
             } else {
-                GroupCard() {
+                GroupCard {
                     Text(
                         text = "还没有邀请码",
                         style = MaterialTheme.typography.bodyMedium,

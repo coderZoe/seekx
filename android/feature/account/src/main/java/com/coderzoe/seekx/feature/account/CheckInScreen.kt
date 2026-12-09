@@ -226,7 +226,7 @@ private fun LazyListScope.ranks(list: PagedList<CheckInEntry, Int>, width: Modif
     when {
         list.waitingFirst -> item(key = "bones") {
             LoadMoreWhenShown(list)
-            Skeleton { GroupCard() { repeat(BONE_ROWS) { RankBone(placeWidth) } } }
+            Skeleton { GroupCard { repeat(BONE_ROWS) { RankBone(placeWidth) } } }
         }
         list.items.isEmpty() -> item(key = "empty") {
             Box(width.padding(top = 24.dp), contentAlignment = Alignment.Center) {

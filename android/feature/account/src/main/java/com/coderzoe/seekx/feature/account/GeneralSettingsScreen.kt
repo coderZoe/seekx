@@ -105,7 +105,7 @@ fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
                     HomeSectionsCard(chosen, vm::toggle, vm::retry)
                 }
                 GroupTitle("显示")
-                GroupCard() {
+                GroupCard {
                     SwitchRow("标出看过的帖子", markVisited, settings::setMarkVisited, subtitle = "帖子列表里看过的标题换一种颜色")
                     SettingDivider()
                     SwitchRow("楼层作者的等级", showLevels, settings::setShowLevels)
@@ -117,7 +117,7 @@ fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
                     }
                 }
                 GroupTitle("过滤")
-                GroupCard() {
+                GroupCard {
                     SwitchRow("隐藏高权限帖", hideHighLevelPosts, settings::setHideHighLevelPosts, subtitle = "阅读等级比我高的帖子不在列表里显示")
                     SettingDivider()
                     SwitchRow("不显示置顶帖", hidePinnedPosts, settings::setHidePinnedPosts, subtitle = "连同首页轮播的置顶一起不显示")
