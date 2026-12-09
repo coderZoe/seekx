@@ -25,7 +25,8 @@ private let defaultCountryCode = "86"
 private let credentialsMissing = "用户名及密码不能为空"
 
 /// 登录页的状态，随页面关闭一起结束：一次登录（`SignIn`），按站点的回复在账号密码、两步验证、邮箱验证码、短信动态验证之间换，
-/// 人机验证由 app 统一的验证卡片露出来。账号密码只放在内存里，登录成功且勾选记住时才加密保存；uid 是要重新登录的账号，填好它记住的账号密码
+/// 人机验证由 app 统一的验证卡片露出来。账号密码只放在内存里，登录成功且勾选记住时才加密保存；uid 是要重新登录的账号，填好它记住的账号密码。
+/// 建它不做事：SwiftUI 重新生成页面时会再建一个、马上扔掉，登录由页面出现时的 `open` 开始
 @Observable
 final class LoginModel {
     var username = ""
@@ -55,25 +56,34 @@ final class LoginModel {
 
     @ObservationIgnored private let forum: Forum
     @ObservationIgnored private let uid: Int?
-    @ObservationIgnored private var signIn: SignIn!
+    /// 这次登录，页面出现以前为 nil
+    @ObservationIgnored private var signIn: SignIn?
     @ObservationIgnored private var talking: Task<Void, Never>?
 
     init(forum: Forum, uid: Int?) {
         self.forum = forum
         self.uid = uid
-        let signIn = forum.login.openSignIn(uid: uid) { [weak self] in self?.finished = true }
-        self.signIn = signIn
-        emailCode = EmailCode { address in try await signIn.sendEmailCode(address) }
-        if let uid, let saved = forum.login.savedCredentials(uid) {
-            username = saved.username
-            password = saved.password
-            hasSaved = true
+        emailCode = EmailCode { [weak self] address in
+            guard let signIn = self?.signIn else { throw CancellationError() }
+            try await signIn.sendEmailCode(address)
         }
     }
 
     isolated deinit {
         talking?.cancel()
-        signIn.destroy()
+        signIn?.destroy()
+    }
+
+    /// 页面出现时开始这次登录：开一次登录（一套新的网页数据、提前在后台跑的人机验证），填好要重新登录的账号记住的账号密码；
+    /// 页面再出现（从后面的页面回来）时已经开过，不再开
+    func open() {
+        guard signIn == nil else { return }
+        signIn = forum.login.openSignIn(uid: uid) { [weak self] in self?.finished = true }
+        if let uid, let saved = forum.login.savedCredentials(uid) {
+            username = saved.username
+            password = saved.password
+            hasSaved = true
+        }
     }
 
     func submitPassword() {
@@ -82,20 +92,21 @@ final class LoginModel {
             error = credentialsMissing
             return
         }
+        guard let signIn else { return }
         let (name, secret, remember) = (username, password, rememberPassword)
-        talk { [weak self, signIn] in
-            let reply = try await signIn!.password(username: name, password: secret, remember: remember)
+        talk { [weak self] in
+            let reply = try await signIn.password(username: name, password: secret, remember: remember)
             self?.reach(reply)
         }
     }
 
     /// 交两步验证码；站点说这次登录过期了时回到账号密码，给了改用邮箱的入口时记下
     func submitOtp() {
-        guard !busy, otp.count == otpLength else { return }
+        guard !busy, otp.count == otpLength, let signIn else { return }
         let code = otp
-        talk { [weak self, signIn] in
+        talk { [weak self] in
             do {
-                let reply = try await signIn!.otp(code)
+                let reply = try await signIn.otp(code)
                 self?.reach(reply)
             } catch let refusal as OtpRefusal {
                 self?.refused(refusal)
@@ -125,6 +136,7 @@ final class LoginModel {
 
     /// 换到短信动态验证：换一条要发的短信
     func openSms() {
+        guard let signIn else { return }
         arrive(.sms(signIn.newSmsChallenge()))
     }
 
@@ -144,19 +156,19 @@ final class LoginModel {
     }
 
     func submitEmailCode() {
-        guard !busy else { return }
+        guard !busy, let signIn else { return }
         let (address, code) = (emailAddress, emailCode.code.trimmingCharacters(in: .whitespaces))
-        talk { [signIn] in try await signIn!.email(address, code: code) }
+        talk { try await signIn.email(address, code: code) }
     }
 
     /// 用户发完短信了，问站点收到没有
     func checkSms() {
-        guard !busy else { return }
+        guard !busy, let signIn else { return }
         let code = countryCode.filter(\.isNumber)
         let number = phone.filter(\.isNumber)
         error = NodeSeek.smsPhoneProblem(countryCode: code, number: number)
         guard error == nil else { return }
-        talk { [signIn] in try await signIn!.checkSms(countryCode: code, number: number) }
+        talk { try await signIn.checkSms(countryCode: code, number: number) }
     }
 
     func forgetSaved() {

@@ -81,7 +81,10 @@ public struct LoginScreen: View {
             .animation(stepFade, value: stepKey)
         }
         .background(Theme.surface)
-        .onAppear { appeared = true }
+        .onAppear {
+            model.open()
+            appeared = true
+        }
         .onChange(of: model.finished) { _, done in if done { onClose() } }
         .modal(item: $web) { way in
             LoginWebPage(forum: forum, way: way) { onClose() }
