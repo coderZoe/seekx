@@ -140,6 +140,21 @@ final class PostFeed {
         load([last], .append)
     }
 
+    /// 主楼：第一页已经取到时直接用，从后面的页打开时先取第一页
+    func mainFloor() async throws -> Comment {
+        if let main = content.comments.first(where: { $0.floor == 0 }) { return main }
+        guard let main = try await pages.page(1).comments.first(where: { $0.floor == 0 }) else { throw DataError.gone("第一页里没有主楼") }
+        return main
+    }
+
+    /// 重新取楼层所在的页并跳过去，发布和编辑之后用。那一页和列表相连时并入，否则换成那一页
+    func reloadFloor(_ floor: Int) {
+        let page = NodeSeek.pageOfFloor(floor)
+        pages.forget(page)
+        let connected = page >= content.firstPage && page <= content.lastPage + 1
+        loadForJump([page], connected ? .append : .replace, floor: floor)
+    }
+
     /// 改一层楼（表态后的状态和数），取过的页里的那一层一起改
     func updateComment(_ id: Int, _ change: (inout Comment) -> Void) {
         pages.updateComment(id, change)

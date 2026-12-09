@@ -26,6 +26,8 @@ private let actionPaddingH: CGFloat = 9
 private let actionPaddingV: CGFloat = 11
 /// 占位里表态按钮的个数，按钮上的数字按两个字宽占位
 private let reactionBones = 3
+/// 登录着时楼层底部的图标按钮（引用、回复或编辑）的个数，占位里一样多
+private let actionBones = 2
 private let countBoneChars: CGFloat = 2
 /// 表态成功的那一下：图标先放大到 1.6 倍，再带一点回弹缩回原大小
 private let popScale: CGFloat = 1.6
@@ -232,9 +234,11 @@ struct FloorHead: View {
     }
 }
 
-/// 一层楼的占位：头部、几行正文、底部按钮，和真的楼层用同样的排版，下面是分隔线。lines 是每行正文的长度占一行的几成
+/// 一层楼的占位：头部、几行正文、底部按钮，和真的楼层用同样的排版，下面是分隔线。lines 是每行正文的长度占一行的几成，
+/// withActions 是登录着、楼层底部还有引用和回复两个按钮
 struct FloorBone: View {
     let lines: [CGFloat]
+    let withActions: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -259,7 +263,7 @@ struct FloorBone: View {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, share in
                 PartialWidth(share: share) { TextBone(.bodyMedium) }
             }
-            FloorFootBone()
+            FloorFootBone(withActions: withActions)
         }
     }
 }
@@ -412,9 +416,16 @@ struct FoldedFloor: View {
 struct FloorActions {
     /// 点赞、投喂鸡腿、反对
     let react: (Comment, Reaction) -> Void
+    /// 能不能回复、引用、编辑：照网页，只读帖子里只有管理员能，普通用户的这几个按钮不显示
+    let writable: Bool
+    /// 这一层是不是现在登录的账号发的，是的话能编辑，不能回复
+    let isMine: (Comment) -> Bool
+    let quote: (Comment) -> Void
+    let reply: (Comment) -> Void
+    let edit: (Comment) -> Void
 }
 
-/// 楼层底部：左边是回复数，点了展开或收起回复列表；右边是点赞、投喂鸡腿、反对，没登录时只显示数
+/// 楼层底部：左边是回复数，点了展开或收起回复列表；右边是点赞、投喂鸡腿、反对，能写时再加引用和回复（自己的楼层是编辑），没登录时只显示数
 struct FloorFoot: View {
     let comment: Comment
     let replyCount: Int
@@ -435,6 +446,14 @@ struct FloorFoot: View {
                 active: comment.disliked,
                 onTap: tap(.dislike)
             )
+            if let actions, actions.writable {
+                ActionButton(icon: Image(decorative: "quote", bundle: .module), label: "引用") { actions.quote(comment) }
+                if actions.isMine(comment) {
+                    ActionButton(icon: Image(icon: .edit), label: "编辑") { actions.edit(comment) }
+                } else {
+                    ActionButton(icon: Image(icon: .reply), label: "回复") { actions.reply(comment) }
+                }
+            }
         }
         .padding(.top, 2)
         .padding(.bottom, 4)
@@ -460,6 +479,25 @@ struct FloorFoot: View {
         .buttonStyle(.plainFade)
         .accessibilityLabel("\(replyCount) 条回复")
         .accessibilityHint(expanded ? "收起回复" : "展开回复")
+    }
+}
+
+/// 楼层底部的图标按钮：引用、回复、编辑，和表态按钮一样大
+private struct ActionButton: View {
+    let icon: Image
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            icon.resizable().scaledToFit().frame(width: actionIconSize, height: actionIconSize)
+                .foregroundStyle(Theme.fadedText)
+                .padding(.horizontal, actionPaddingH)
+                .padding(.vertical, actionPaddingV)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plainFade)
+        .accessibilityLabel(label)
     }
 }
 
@@ -511,6 +549,7 @@ private struct ReactionButton: View {
 
 /// 楼层底部的占位：右边三个带数字的表态按钮，和真的按钮一样大；数字的宽度跟着系统文字大小放大
 private struct FloorFootBone: View {
+    let withActions: Bool
     @ScaledMetric(relativeTo: .body) private var countWidth = TextStyle.labelSmall.size * countBoneChars
 
     var body: some View {
@@ -521,6 +560,14 @@ private struct FloorFootBone: View {
                     .frame(width: actionIconSize + reactionGap + countWidth, height: actionIconSize)
                     .padding(.horizontal, actionPaddingH)
                     .padding(.vertical, actionPaddingV)
+            }
+            if withActions {
+                ForEach(0..<actionBones, id: \.self) { _ in
+                    Bone()
+                        .frame(width: actionIconSize, height: actionIconSize)
+                        .padding(.horizontal, actionPaddingH)
+                        .padding(.vertical, actionPaddingV)
+                }
             }
         }
         .padding(.top, 2)

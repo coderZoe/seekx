@@ -143,8 +143,8 @@ private struct MenuGrowth: Transition {
 }
 
 /// 菜单里的一项：icon 不为 nil 时前面一个图标（iconTint 给了颜色就用它）；checked 为 true 时后面打一个主题色的勾，为 false 时留着勾的位置不画，为 nil 时没有勾；
-/// opensLevel 为 true 时最后一个向右的箭头，表示点了换成下一级，这时菜单不收起；destructive 用红色；不能点（`.disabled`）时变淡、点了没反应，
-/// unavailable 为 true 时变淡但还能点，由 action 说明为什么不能用
+/// opensLevel 为 true 时最后一个向右的箭头，表示点了换成下一级，这时菜单不收起；closes 为 false 时点了也不收起（换勾的选项）；destructive 用红色；
+/// 不能点（`.disabled`）时变淡、点了没反应，unavailable 为 true 时变淡但还能点，由 action 说明为什么不能用
 public struct PopupMenuItem: View {
     private let text: String
     private let icon: Image?
@@ -153,6 +153,7 @@ public struct PopupMenuItem: View {
     private let destructive: Bool
     private let unavailable: Bool
     private let opensLevel: Bool
+    private let closes: Bool
     private let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
     @Environment(ModalPresentation.self) private var modal
@@ -165,6 +166,7 @@ public struct PopupMenuItem: View {
         destructive: Bool = false,
         unavailable: Bool = false,
         opensLevel: Bool = false,
+        closes: Bool = true,
         action: @escaping () -> Void
     ) {
         self.text = text
@@ -174,12 +176,13 @@ public struct PopupMenuItem: View {
         self.destructive = destructive
         self.unavailable = unavailable
         self.opensLevel = opensLevel
+        self.closes = closes
         self.action = action
     }
 
     public var body: some View {
         Button {
-            if opensLevel {
+            if opensLevel || !closes {
                 action()
             } else {
                 modal.dismiss(then: action)

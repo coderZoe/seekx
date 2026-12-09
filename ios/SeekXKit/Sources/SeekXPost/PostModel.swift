@@ -1,9 +1,10 @@
 import Observation
 import SeekXCore
 import SeekXData
+import SeekXEditor
 import SeekXUI
 
-/// 帖子页：楼层数据、只看楼主、表态和收藏、投票、收款码和付款、交易风险提醒、页面自己的提示、正文图片的尺寸和块的展开选中；
+/// 帖子页：楼层数据、只看楼主、表态和收藏、投票、收款码和付款、回复和编辑、交易风险提醒、页面自己的提示、正文图片的尺寸和块的展开选中；
 /// 第一次取到内容时记进浏览历史、查要不要风险提醒
 @Observable
 final class PostModel {
@@ -13,11 +14,15 @@ final class PostModel {
     let votes: PostVotes
     let payments: PostPayments
     let riskAlert: PostRiskAlert
+    let composer: ReplyComposer
+    let postEditor: PostEditor
+    let privacy: PostPrivacy
     let toasts: ToastState
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
     @ObservationIgnored private let forum: Forum
+    @ObservationIgnored private let actions: Work
     @ObservationIgnored private let postId: Int
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var recorded = false
@@ -31,10 +36,64 @@ final class PostModel {
         self.feed = feed
         onlyOp = OnlyOp(feed: feed)
         let actions = Work { toasts.show(.failed($0.userMessage)) }
+        self.actions = actions
         reactions = PostReactions(reactions: forum.reactions, collections: forum.collections, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
         votes = PostVotes(votes: forum.votes, actions: actions)
         payments = PostPayments(payments: forum.payments)
         riskAlert = PostRiskAlert(levels: forum.levels)
+        composer = ReplyComposer(replies: forum.replies, drafts: forum.drafts, postId: postId, feed: feed, actions: actions)
+        postEditor = PostEditor(replies: forum.replies, drafts: forum.drafts, newPosts: forum.newPosts, postId: postId, feed: feed)
+        privacy = PostPrivacy(replies: forum.replies, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
+    }
+
+    /// 写回复、编辑楼层时的格式按钮、表情这些选择
+    var editorChoices: EditorChoices { forum.editorChoices }
+
+    /// 能不能回复、引用、编辑：照网页，锁了的帖子只有管理员能
+    var writable: Bool {
+        !feed.content.locked || forum.login.session.user?.admin == true
+    }
+
+    /// 帖子是我发的，并且还能编辑
+    var ownPost: Bool {
+        writable && forum.login.session.isMe(feed.content.op?.uid)
+    }
+
+    /// 这一层是不是现在登录的账号发的，是的话能编辑，不能回复
+    func isMine(_ comment: Comment) -> Bool {
+        forum.login.session.isMe(comment.author.user.uid)
+    }
+
+    func quote(_ comment: Comment) {
+        named(comment, "引用") { _ in composer.quote(comment) }
+    }
+
+    func reply(_ comment: Comment) {
+        named(comment, "回复") { composer.reply(floor: comment.floor, name: $0) }
+    }
+
+    /// 主楼是整页编辑，别的楼层是编辑面板
+    func edit(_ comment: Comment) {
+        if comment.floor == 0 { postEditor.open(comment) } else { composer.edit(comment) }
+    }
+
+    /// 右上角菜单里的编辑帖子：主楼还没取到时先取
+    func editPost() {
+        actions.launch { [weak self, feed] in
+            let main = try await feed.mainFloor()
+            self?.postEditor.open(main)
+        }
+    }
+
+    /// 页面要走了：没发出去的马上存
+    func flushDrafts() {
+        composer.flush()
+        postEditor.flush()
+    }
+
+    /// 回复和引用要在草稿里写上这一层作者的名字，不知道名字时提示一句
+    private func named(_ comment: Comment, _ action: String, then: (String) -> Void) {
+        if let name = comment.author.user.name { then(name) } else { toasts.show(.hint("不知道这一层作者的名字，不能\(action)")) }
     }
 
     /// 打开帖子，只在第一次显示时取：从后面打开的页面返回时不重新取

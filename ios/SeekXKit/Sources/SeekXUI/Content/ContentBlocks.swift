@@ -351,7 +351,7 @@ private struct ContentAlert: View {
 
 extension AlertKind {
     /// 提示块类型的图标，和网页的一样（GitHub Octicons）
-    var icon: Icon {
+    public var icon: Icon {
         switch self {
         case .note: .alertNote
         case .tip: .alertTip

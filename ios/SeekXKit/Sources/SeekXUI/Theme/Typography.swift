@@ -83,14 +83,14 @@ public struct TextStyle: Equatable, Sendable {
     }
 
     /// 按文字大小设置放大 scale 倍后，给 UIKit 用的字体
-    func uiFont(scale: CGFloat) -> UIFont {
+    public func uiFont(scale: CGFloat) -> UIFont {
         monospaced
             ? .monospacedSystemFont(ofSize: size * scale, weight: weight.uiFontWeight)
             : .systemFont(ofSize: size * scale, weight: weight.uiFontWeight)
     }
 
     /// 放大 scale 倍后行与行之间要补的空隙：中文一行的高度由系统换上的中文字体决定，补到行高为止
-    func lineSpacing(scale: CGFloat) -> CGFloat {
+    public func lineSpacing(scale: CGFloat) -> CGFloat {
         max(0, lineHeight * scale - TextMetrics.chineseLineHeight(of: uiFont(scale: scale)))
     }
 }

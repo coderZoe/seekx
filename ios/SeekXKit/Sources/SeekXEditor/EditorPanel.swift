@@ -1,0 +1,231 @@
+import SeekXCore
+import SeekXData
+import SeekXUI
+import SwiftUI
+
+/// 面板标题栏的高度，比页面的顶栏矮
+let panelBarHeight: CGFloat = 44
+private let sendButtonSize: CGFloat = 36
+
+/// 发送圆钮前面空出的距离
+private let sendButtonGap: CGFloat = 10
+
+/// 顶栏上格式图标的大小
+private let barIconSize: CGFloat = 20
+
+/// 顶上的短横多大，和它占的那一行多高
+private let gripWidth: CGFloat = 32
+private let gripThickness: CGFloat = 4
+private let gripRow: CGFloat = 12
+
+/// 编辑面板的内容：顶栏、正文（输入或预览）、工具栏和表情面板。stickerArea 是表情面板占的高度（键盘收起时），grip 为 true 时顶上有短横、
+/// 顶上这一块按住能拖（onDrag、onDragEnd）；header 不为 nil 时在正文上面、和正文一起上下滚动，accessory 在工具栏上方；canSubmit 为 false 时发送按钮不能点
+struct EditorPanel<Header: View, Accessory: View>: View {
+    let session: EditorSession
+    let choices: EditorChoices
+    let keyboard: KeyboardArea
+    @Binding var focused: Bool
+    @Binding var previewing: Bool
+    let stickerArea: CGFloat
+    let grip: Bool
+    let canSubmit: Bool
+    let submitting: Bool
+    let onSubmit: () -> Void
+    let onClose: () -> Void
+    let toasts: ToastState
+    let header: Header?
+    let accessory: Accessory?
+    var onDrag: ((DragGesture.Value) -> Void)?
+    var onDragEnd: ((DragGesture.Value) -> Void)?
+    @State private var headerHeight: CGFloat = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            top
+            text
+            if let accessory { accessory }
+            if !previewing {
+                toolbar
+                if keyboard.stickers {
+                    stickers
+                }
+            }
+        }
+        .onChange(of: focused) { _, now in
+            // 键盘弹出来了，表情面板让位
+            if now { keyboard.stickers = false }
+        }
+    }
+
+    /// 输入或预览，提示排在它下沿上面；有 header 时一起上下滚动，正文最矮占满 header 下面剩下的地方
+    private var text: some View {
+        GeometryReader { proxy in
+            if let header {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        header.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { headerHeight = $0 }
+                        writing(scrolls: false)
+                            .frame(minHeight: max(proxy.size.height - headerHeight, 0), alignment: .top)
+                    }
+                }
+            } else {
+                writing(scrolls: true)
+            }
+        }
+        .overlay { ToastHost(toasts) }
+    }
+
+    @ViewBuilder
+    private func writing(scrolls: Bool) -> some View {
+        if previewing {
+            EditorPreview(session: session, scrolls: scrolls)
+        } else {
+            EditorInput(buffer: session.text, placeholder: session.kind.placeholder, focused: $focused, scrolls: scrolls)
+        }
+    }
+
+    private var toolbar: some View {
+        let onStickers: (() -> Void)? = session.kind.stickers ? { toggleStickers() } : nil
+        return MarkdownToolbar(
+            buffer: session.text,
+            formatting: choices.formattingShown,
+            postSyntax: session.kind.postSyntax,
+            stickersOpen: keyboard.stickers,
+            onStickers: onStickers,
+            expanded: choices.toolbarExpanded,
+            onToggleExpanded: choices.toggleToolbar
+        )
+    }
+
+    private var stickers: some View {
+        let buffer = session.text
+        return StickerPanel(group: choices.stickerGroup, onGroup: choices.chooseStickerGroup) { sticker in
+            buffer.insert(NodeSeek.stickerSnippet(sticker))
+        }
+        .frame(height: stickerArea)
+    }
+
+    @ViewBuilder
+    private var top: some View {
+        let bar = VStack(spacing: 0) {
+            if grip {
+                Capsule().fill(Theme.outlineVariant).frame(width: gripWidth, height: gripThickness).frame(maxWidth: .infinity).frame(height: gripRow)
+            }
+            PanelBar(
+                session: session,
+                previewing: previewing,
+                formattingShown: choices.formattingShown,
+                canSubmit: canSubmit,
+                submitting: submitting,
+                onClose: onClose,
+                onPreview: showPreview,
+                onToggleFormatting: choices.toggleFormatting,
+                onSubmit: onSubmit
+            )
+        }
+        .contentShape(Rectangle())
+        if let onDrag, let onDragEnd {
+            bar.gesture(DragGesture(coordinateSpace: .global).onChanged(onDrag).onEnded(onDragEnd))
+        } else {
+            bar
+        }
+    }
+
+    /// 表情：开着时换回键盘；关着时收起键盘、表情面板占它的位置
+    private func toggleStickers() {
+        if keyboard.stickers {
+            focused = true
+        } else {
+            keyboard.stickers = true
+            focused = false
+        }
+    }
+
+    private func showPreview(_ show: Bool) {
+        previewing = show
+        if show {
+            keyboard.stickers = false
+            focused = false
+        } else {
+            focused = true
+        }
+    }
+}
+
+/// 面板的顶栏：左边关闭和标题；右边内容和预览、格式、发送。格式显示或隐藏工具栏里的格式按钮
+private struct PanelBar: View {
+    let session: EditorSession
+    let previewing: Bool
+    let formattingShown: Bool
+    let canSubmit: Bool
+    let submitting: Bool
+    let onClose: () -> Void
+    let onPreview: (Bool) -> Void
+    let onToggleFormatting: () -> Void
+    let onSubmit: () -> Void
+
+    var body: some View {
+        TopBar(centered: false, lined: true, color: Theme.sheetSurface, height: panelBarHeight) {
+            Text(session.title).textStyle(.titleMedium).padding(.leading, 4)
+        } navigation: {
+            PlainIconButton("关闭", action: onClose) { Image(icon: .close) }
+        } actions: {
+            TextTab("内容", selected: !previewing) { onPreview(false) }
+            TextTab("预览", selected: previewing) { onPreview(true) }
+            PlainIconButton(formattingShown ? "隐藏格式按钮" : "显示格式按钮", action: onToggleFormatting) {
+                Image(editor: .formatSize).sized(barIconSize)
+            }
+            .foregroundStyle(formattingShown ? Theme.primary : Theme.onSurfaceVariant)
+            .disabled(previewing)
+            CircleIconButton(session.kind.submitIcon, label: session.kind.submitLabel, size: sendButtonSize, busy: submitting, action: onSubmit)
+                .disabled(!canSubmit)
+                .padding(.leading, sendButtonGap)
+        }
+    }
+}
+
+/// 预览这次编辑写的内容：按站点的 Markdown 规则显示，帖子和主页说明各按各的规则，引用本帖楼层的和帖子里一样是卡片，发出去以站点显示为准
+private struct EditorPreview: View {
+    let session: EditorSession
+    /// 自己上下滚动；为 false 时放在外面的滚动里
+    let scrolls: Bool
+    @State private var imageSizes = ImageSizes()
+    @State private var blockStates = BlockStates()
+    @State private var toasts = ToastState()
+
+    var body: some View {
+        if scrolls {
+            ScrollView { content }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
+        let blocks = session.kind.preview(session.text.text, postId: session.postId)
+        return VStack(alignment: .leading, spacing: 0) {
+            if blocks.isEmpty {
+                MetaText("还没有内容")
+            }
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                ContentBlock(block, key: "preview-\(index)", context: context, trimTop: index == 0, trimBottom: index == blocks.count - 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+    }
+
+    private var context: ContentContext {
+        ContentContext(
+            openFloor: { _ in },
+            openPost: { _, _ in },
+            openUser: nil,
+            openOutside: { _ in },
+            openImage: { _, _ in },
+            toasts: toasts,
+            uids: session.people,
+            imageSizes: imageSizes,
+            blockStates: blockStates
+        )
+    }
+}

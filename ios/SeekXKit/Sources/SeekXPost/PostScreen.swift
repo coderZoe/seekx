@@ -1,5 +1,6 @@
 import SeekXCore
 import SeekXData
+import SeekXEditor
 import SeekXUI
 import SwiftUI
 
@@ -43,10 +44,49 @@ public struct PostScreen: View {
     public var body: some View {
         let feed = model.feed
         let content = feed.content
+        let composer = model.composer
+        let visibility = floorVisibility
+        EditorScaffold(
+            session: composer.target?.session,
+            choices: model.editorChoices,
+            submitting: composer.submitting,
+            onSubmit: composer.submit,
+            onClose: composer.close,
+            toasts: model.toasts,
+            floating: list.controlsHeight
+        ) { covered in
+            page(covered: covered)
+        }
+        .modal(item: $viewing) { [onlyOn = model.onlyOp.on] at in
+            PostGallery(feed: feed, visibility: visibility, onlyOp: onlyOn, at: at)
+        }
+        .modal(item: pendingReaction) { pending in
+            AlertDialog(title: pending.message, actions: [DialogAction("取消"), DialogAction("确定") { model.reactions.confirm(pending) }])
+        }
+        .modal(item: payment) { [payments = model.payments] payment in
+            PaymentPanel(payment: payment, onConfirm: payments.confirm, onClose: payments.close)
+        }
+        .modal(item: confirmingVote) { [votes = model.votes] id in
+            AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
+        }
+        .risingPage(item: postEditing) { [model] editing in
+            PostEditPage(editor: model.postEditor, editing: editing, choices: model.editorChoices)
+        }
+        .feeAlert(model.privacy.fee)
+        .task { model.open(floor: floor) }
+        .onChange(of: content.loaded, initial: true) { model.contentLoaded() }
+        .onDisappear { model.flushDrafts() }
+    }
+
+    /// 页面本身：顶栏、只看楼主的提示条、楼层列表；covered 是回复面板和键盘盖住页面底部多高
+    private func page(covered: CGFloat) -> some View {
+        let feed = model.feed
+        let content = feed.content
         let onlyOp = model.onlyOp
         let banner = onlyOp.on || onlyOp.switching
-        let visibility = floorVisibility
-        VStack(spacing: 0) {
+        let ownPost = model.ownPost
+        let privacy = model.privacy
+        return VStack(spacing: 0) {
             TopBar(centered: false, lined: list.scrolled) {
                 Text(content.title ?? "")
                     .textStyle(.titleLarge)
@@ -61,7 +101,13 @@ public struct PostScreen: View {
                     if loggedIn {
                         CollectButton(collected: content.collected) { model.reactions.toggleCollected() }
                     }
-                    PostMenu(onlyOp: onlyOp.on, onToggleOnlyOp: toggleOnlyOp, onOpenInBrowser: openInBrowser) {
+                    PostMenu(
+                        onEditPost: ownPost ? { [model] in model.editPost() } : nil,
+                        onMakePrivate: ownPost && privacy.available ? { privacy.makePrivate() } : nil,
+                        onlyOp: onlyOp.on,
+                        onToggleOnlyOp: toggleOnlyOp,
+                        onOpenInBrowser: openInBrowser
+                    ) {
                         sharing = postAddress.map { SharedLink(url: $0, title: content.title) }
                     }
                     .shareSheet($sharing)
@@ -74,7 +120,7 @@ public struct PostScreen: View {
             }
             Group {
                 if content.comments.isEmpty {
-                    PageStatus(feed: feed, title: content.title, opensAtStart: opensAtStart, onBack: onBack)
+                    PageStatus(feed: feed, title: content.title, opensAtStart: opensAtStart, withActions: loggedIn, onBack: onBack)
                 } else {
                     FloorList(
                         feed: feed,
@@ -85,6 +131,8 @@ public struct PostScreen: View {
                         actions: floorActions,
                         levels: forum.settings.showLevels ? forum.levels : nil,
                         state: list,
+                        onCompose: loggedIn && model.writable ? { [composer = model.composer] in composer.compose() } : nil,
+                        bottomSpace: covered,
                         onFloorsSeen: model.floorsSeen
                     )
                 }
@@ -93,21 +141,12 @@ public struct PostScreen: View {
         }
         .animation(bannerMotion, value: banner)
         .background(Theme.surface)
-        .overlay { ToastHost(model.toasts) }
-        .modal(item: $viewing) { [onlyOn = onlyOp.on] at in
-            PostGallery(feed: feed, visibility: visibility, onlyOp: onlyOn, at: at)
-        }
-        .modal(item: pendingReaction) { pending in
-            AlertDialog(title: pending.message, actions: [DialogAction("取消"), DialogAction("确定") { model.reactions.confirm(pending) }])
-        }
-        .modal(item: payment) { [payments = model.payments] payment in
-            PaymentPanel(payment: payment, onConfirm: payments.confirm, onClose: payments.close)
-        }
-        .modal(item: confirmingVote) { [votes = model.votes] id in
-            AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
-        }
-        .task { model.open(floor: floor) }
-        .onChange(of: content.loaded, initial: true) { model.contentLoaded() }
+    }
+
+    /// 打开着的编辑主楼；编辑页收起时没发出去的存成草稿
+    private var postEditing: Binding<PostEditing?> {
+        let editor = model.postEditor
+        return Binding { editor.editing } set: { if $0 == nil { editor.close() } }
     }
 
     /// 帖子的网页地址，分享和在浏览器打开用
@@ -131,8 +170,15 @@ public struct PostScreen: View {
 
     private var floorActions: FloorActions? {
         guard loggedIn else { return nil }
-        let reactions = model.reactions
-        return FloorActions(react: { reactions.react($0, $1) })
+        let model = model
+        return FloorActions(
+            react: { model.reactions.react($0, $1) },
+            writable: model.writable,
+            isMine: { model.isMine($0) },
+            quote: { model.quote($0) },
+            reply: { model.reply($0) },
+            edit: { model.edit($0) }
+        )
     }
 
     /// 打开着的付款面板；面板收起时这次付款结束
@@ -209,8 +255,10 @@ public struct PostScreen: View {
 /// 只看楼主的提示条展开、收起：0.2 秒，先快后慢
 private let bannerMotion = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.2)
 
-/// 顶栏右边的更多：只看楼主（打开时打勾）、在浏览器打开、分享
+/// 顶栏右边的更多：自己的帖子最上面是编辑帖子、设为私有（为 nil 时不显示），接着是只看楼主（打开时打勾）、在浏览器打开、分享
 private struct PostMenu: View {
+    let onEditPost: (() -> Void)?
+    let onMakePrivate: (() -> Void)?
     let onlyOp: Bool
     let onToggleOnlyOp: () -> Void
     let onOpenInBrowser: () -> Void
@@ -220,6 +268,12 @@ private struct PostMenu: View {
     var body: some View {
         PlainIconButton("更多", action: { open = true }) { Image(icon: .moreHoriz) }
             .popupMenu(isPresented: $open) {
+                if let onEditPost {
+                    PopupMenuItem("编辑帖子", icon: Image(icon: .edit), action: onEditPost)
+                }
+                if let onMakePrivate {
+                    PopupMenuItem("设为私有", icon: Image(icon: .lock), action: onMakePrivate)
+                }
                 PopupMenuItem("只看楼主", icon: Image(icon: .person), checked: onlyOp, action: onToggleOnlyOp)
                 PopupMenuItem("在浏览器打开", icon: Image(icon: .openInNew), action: onOpenInBrowser)
                 PopupMenuItem("分享", icon: Image(icon: .share), action: onShare)

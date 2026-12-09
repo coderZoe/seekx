@@ -10,8 +10,15 @@ private let flashHold: Double = 0.4
 private let flashFade: Double = 1
 /// 列表末尾的状态下面留的空，最后一层不贴着屏幕底边，也不被底部的楼层胶囊挡住
 private let listEndSpace: CGFloat = 96
-/// 底部的楼层胶囊离屏幕底边（避开系统的横条）多远
+/// 底部的楼层胶囊和回复按钮离屏幕底边（避开系统的横条）多远，回复按钮离右边也是这么远
 private let controlMargin: CGFloat = 16
+/// 右下角回复按钮的大小、圆角、阴影和图标大小
+private let replyButtonSize: CGFloat = 46
+private let replyButtonCorner: CGFloat = 16
+private let replyButtonElevation: CGFloat = 6
+private let replyIconSize: CGFloat = 20
+/// 楼层胶囊和两边的回复按钮（另一边空出一样宽，胶囊留在正中）之间至少空多少
+private let controlGap: CGFloat = 8
 /// 还没排出来的行先按这个高度估，排出来后换成真的高度
 private let estimatedRowHeight: CGFloat = 120
 
@@ -27,12 +34,14 @@ private let floorBones: [[CGFloat]] = [
 
 /// 楼层列表滚到了哪：scrolled 是往上滚过了，顶栏画分界线；titleHidden 是标题区不在屏幕上，顶栏显示标题；
 /// shownFloor 是看到了哪一层，以屏幕最下面那一行为准，只有底部的楼层胶囊读它；
-/// topFloor 是屏幕最上面那一行算在哪一层（打开只看楼主时记下，关掉时回到这里），只在用的时候读，不跟着刷新界面
+/// topFloor 是屏幕最上面那一行算在哪一层（打开只看楼主时记下，关掉时回到这里），只在用的时候读，不跟着刷新界面；
+/// controlsHeight 是底部浮着的楼层胶囊和回复按钮连同离底边的距离一共多高，页面的提示排在它上面
 @Observable
 final class FloorListState {
     fileprivate(set) var scrolled = false
     fileprivate(set) var titleHidden = false
     fileprivate(set) var shownFloor = 0
+    fileprivate(set) var controlsHeight: CGFloat = 0
     @ObservationIgnored fileprivate(set) var topFloor = 0
 }
 
@@ -62,7 +71,8 @@ private final class FloorFlash {
 }
 
 /// 楼层列表：连续滑动，接近两端时取相邻的页，往上接了前面的页时屏幕上的楼层停在原地；
-/// 列表移到某一层或回到最上面都在这里做（`PostFeed.jump`）；能下拉刷新。屏幕上出现的楼层每变一次交给 onFloorsSeen 一次
+/// 列表移到某一层或回到最上面都在这里做（`PostFeed.jump`）；能下拉刷新。屏幕上出现的楼层每变一次交给 onFloorsSeen 一次。
+/// onCompose 不为 nil 时右下角有回复按钮；bottomSpace 是页面底部被盖住多高（回复面板和键盘），列表能往上滚出这么多
 struct FloorList: View {
     let feed: PostFeed
     let onlyOp: OnlyOp
@@ -73,6 +83,8 @@ struct FloorList: View {
     /// 不为 nil 时楼层作者的名字后面写等级
     let levels: MemberLevels?
     let state: FloorListState
+    let onCompose: (() -> Void)?
+    let bottomSpace: CGFloat
     let onFloorsSeen: ([Comment]) -> Void
     @State private var pull = PullRefresh()
 
@@ -90,14 +102,49 @@ struct FloorList: View {
             levels: levels,
             state: state,
             pull: pull,
+            bottomSpace: bottomSpace,
             onFloorsSeen: onFloorsSeen
         )
             .ignoresSafeArea(.container, edges: .bottom)
             .overlay(alignment: .top) { RefreshIndicator(pull) }
-            .overlay(alignment: .bottom) {
-                FloorControls(feed: feed, onlyOp: onlyOp, state: state)
-                    .padding(.bottom, controlMargin)
+            .overlay(alignment: .bottom) { controls }
+    }
+
+    /// 底部正中是楼层胶囊，能回复时右下角是回复按钮，左边空出一样宽，胶囊留在正中
+    private var controls: some View {
+        HStack(alignment: .bottom, spacing: controlGap) {
+            if onCompose != nil {
+                Color.clear.frame(width: replyButtonSize, height: 0)
             }
+            FloorControls(feed: feed, onlyOp: onlyOp, state: state)
+                .frame(maxWidth: .infinity)
+            if let onCompose {
+                ReplyButton(action: onCompose)
+            }
+        }
+        .padding(.horizontal, onCompose == nil ? 0 : controlMargin)
+        .padding(.bottom, controlMargin)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { state.controlsHeight = $0 }
+        .onDisappear { state.controlsHeight = 0 }
+    }
+}
+
+/// 右下角的回复按钮：圆角方块，浅底带阴影，按下时变淡
+private struct ReplyButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(icon: .reply)
+                .sized(replyIconSize)
+                .foregroundStyle(Theme.primary)
+                .frame(width: replyButtonSize, height: replyButtonSize)
+                .background(Theme.primaryContainer, in: RoundedRectangle(cornerRadius: replyButtonCorner))
+                .elevation(replyButtonElevation)
+                .contentShape(RoundedRectangle(cornerRadius: replyButtonCorner))
+        }
+        .buttonStyle(.fade)
+        .accessibilityLabel("回复帖子")
     }
 }
 
@@ -123,6 +170,7 @@ private struct FloorCollection: UIViewRepresentable {
     let levels: MemberLevels?
     let state: FloorListState
     let pull: PullRefresh
+    let bottomSpace: CGFloat
     let onFloorsSeen: ([Comment]) -> Void
 
     func makeUIView(context: Context) -> FloorListView {
@@ -131,6 +179,7 @@ private struct FloorCollection: UIViewRepresentable {
 
     func updateUIView(_ view: FloorListView, context: Context) {
         view.show(rows, pages: pages, jump: jump, content: self.context, actions: actions, levels: levels, siteImage: context.environment.siteImage)
+        view.bottomSpace = bottomSpace
     }
 }
 
@@ -208,6 +257,13 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         levelRanges?.finish()
         levelsTask?.cancel()
         pendingRange?.cancel()
+    }
+
+    /// 页面底部被盖住多高（回复面板和键盘）：列表的末尾能往上滚出这么多，屏幕上的楼层不动
+    var bottomSpace: CGFloat = 0 {
+        didSet {
+            if bottomSpace != oldValue { collection.contentInset.bottom = bottomSpace }
+        }
     }
 
     override func layoutSubviews() {
@@ -451,7 +507,7 @@ private struct FloorListRow: View {
                     }
                 }
         case .switching:
-            Skeleton { FloorBones() }
+            Skeleton { FloorBones(withActions: actions != nil) }
         case .end:
             EndStatus(feed: feed, onlyOp: onlyOp)
         }
@@ -611,6 +667,8 @@ struct PageStatus: View {
     let feed: PostFeed
     let title: String?
     let opensAtStart: Bool
+    /// 登录着：占位的楼层底部画上引用和回复两个按钮
+    let withActions: Bool
     let onBack: () -> Void
 
     var body: some View {
@@ -622,7 +680,7 @@ struct PageStatus: View {
             Skeleton {
                 VStack(spacing: 0) {
                     if opensAtStart { PostTitleBone(title: title) }
-                    FloorBones()
+                    FloorBones(withActions: withActions)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .clipped()
@@ -634,10 +692,12 @@ struct PageStatus: View {
 
 /// 几层楼的占位，每层几行正文、每行多长照 `floorBones`
 private struct FloorBones: View {
+    let withActions: Bool
+
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(floorBones.enumerated()), id: \.offset) { _, lines in
-                FloorBone(lines: lines)
+                FloorBone(lines: lines, withActions: withActions)
             }
         }
         .accessibilityHidden(true)
