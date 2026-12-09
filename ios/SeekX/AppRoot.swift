@@ -170,6 +170,8 @@ private struct AccountPage: View {
             ChangePasswordScreen(forum: forum) { nav.close() }
         case .twoFactor:
             TwoFactorScreen(forum: forum) { nav.close() }
+        case .email:
+            EmailScreen(forum: forum) { nav.close() }
         case .signInHistory:
             SignInHistoryScreen(forum: forum) { nav.close() }
         case .quickTools:
