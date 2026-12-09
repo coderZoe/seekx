@@ -14,6 +14,12 @@ public struct ChatSummary: Hashable, Sendable {
     }
 }
 
+/// 一个有没看过的私信的对话：对方，和对方发来没看的那几条，对话内容没取到时为 nil
+struct UnreadChat {
+    let peer: SiteUser
+    let messages: [ChatMessage]?
+}
+
 /// 我发出去、还没在取回的对话里出现的一条私信；key 在这次运行中不重复
 public struct OutgoingMessage: Hashable, Sendable {
     public let key: Int
@@ -95,6 +101,15 @@ public final class Chats {
     /// 对话列表还没取过时取一次
     public func ensureLoaded() async throws {
         if conversations == nil { try await refresh() }
+    }
+
+    /// 有没看过的私信的对话，按对话列表的顺序：对方和没看的那几条，对话内容没取到时 messages 为 nil；对话列表还没取过时为 nil
+    func unreadChats() -> [UnreadChat]? {
+        conversations?.filter { $0.unread != 0 }.map { summary in
+            let peer = summary.conversation.peer
+            let chat = peer.uid.flatMap { uid in summary.unread == nil ? nil : kept[uid].map { (uid, $0) } }
+            return UnreadChat(peer: peer, messages: chat.map { unreadMessages(in: $1, from: $0) })
+        }
     }
 
     /// 和某人的私信，同时留在内存里（`chat`）。没登录时抛出 `loginRequired`

@@ -8,7 +8,7 @@ public final class Unread {
     private let sessionStore: SessionStore
 
     /// 当前账号记着的未读数，换了账号或退出时归零
-    private var counts = UnreadCounts()
+    private(set) var counts = UnreadCounts()
 
     /// 私信那一项、回复和 @我那两项变了以后要做的事
     private let messageFollowers = Followers()
@@ -35,6 +35,14 @@ public final class Unread {
                 }
             }
         }
+    }
+
+    /// 向站点查一次，等跟着变了的那几项重取的列表都取完；没登录、登录已失效或者查不到时返回 false
+    func sync() async -> Bool {
+        guard await check() else { return false }
+        await messageFollowers.settled()
+        await commentFollowers.settled()
+        return true
     }
 
     /// 站点页面带的当前账号的未读数
@@ -76,20 +84,23 @@ public final class Unread {
         if reported.reply != before.reply || reported.atMe != before.atMe { commentFollowers.changed() }
     }
 
-    /// 向站点查一次，没登录或登录已失效时不查；查不到时等下次
-    private func check() async {
+    /// 向站点查一次，没登录或登录已失效时不查；查到时返回 true，查不到时等下次
+    @discardableResult
+    private func check() async -> Bool {
         learnedAt = .now
-        guard sessionStore.user != nil else { return }
+        guard sessionStore.user != nil else { return false }
         let owner = sessionStore.identity
         do {
             take(owner, try await site.read(NodeSeek.unreadUrl) { try NodeSeek.parseUnread($0) })
+            return true
         } catch {
             if !(error is CancellationError) { Diagnostics.failed("查未读数", error) }
+            return false
         }
     }
 }
 
-/// 一样东西变了以后要做的几件事：按登记的先后一件件做，正在做时又变了，做完再从头做一遍。每件事自己处理出错
+/// 一样东西变了以后要做的几件事：按登记的先后一件件做，正在做时又变了，做完再从头做一遍；能等到已经发生的变化都做完。每件事自己处理出错
 private final class Followers {
     private var actions: [() async -> Void] = []
 
@@ -97,6 +108,9 @@ private final class Followers {
     private var changes = 0
     private var done = 0
     private var running = false
+
+    /// 在等的：等到做完第几次变化
+    private var waiters: [(upTo: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     func add(_ action: @escaping () async -> Void) {
         actions.append(action)
@@ -109,11 +123,21 @@ private final class Followers {
         Task { await run() }
     }
 
+    /// 等到现在为止的变化都做完
+    func settled() async {
+        let upTo = changes
+        guard done < upTo else { return }
+        await withCheckedContinuation { waiters.append((upTo, $0)) }
+    }
+
     private func run() async {
         while done < changes {
             let upTo = changes
             for action in actions { await action() }
             done = upTo
+            let finished = waiters.filter { $0.upTo <= upTo }
+            waiters.removeAll { $0.upTo <= upTo }
+            finished.forEach { $0.continuation.resume() }
         }
         running = false
     }

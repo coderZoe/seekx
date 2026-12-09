@@ -9,7 +9,7 @@ enum SettingPlace: Hashable {
 
 /// 一项设置归在"我"页的哪一行下面，结果前面的图标块照那一行；account 是头部和账号这几项（签到、切换账号这些）
 enum SettingGroup {
-    case collections, history, blocks, tools, general, security, appearance, cache, about, account
+    case collections, history, blocks, tools, general, notifications, security, appearance, cache, about, account
 
     /// "我"页那一行前面的图标块，设置搜索的结果照它所在那一组用同一个
     @ViewBuilder
@@ -20,6 +20,7 @@ enum SettingGroup {
         case .blocks: TileIcon(Image(icon: .block), accent: Theme.redAccent)
         case .tools: TileIcon(Image(decorative: "rowWidgets", bundle: .module), accent: Theme.blueAccent)
         case .general: TileIcon(Image(decorative: "rowTune", bundle: .module), accent: Theme.indigoAccent)
+        case .notifications: TileIcon(Image(decorative: "rowNotifications", bundle: .module), accent: Theme.redAccent)
         case .security: TileIcon(Image(decorative: "rowShield", bundle: .module), accent: Theme.tealAccent)
         case .appearance: TileIcon(Image(decorative: "rowContrast", bundle: .module), accent: Theme.indigoAccent)
         case .cache: TileIcon(Image(decorative: "rowClean", bundle: .module), accent: Theme.greyAccent)
@@ -82,6 +83,14 @@ let settingItems: [SettingItem] = [
     .page("不显示置顶帖", "通用设置 › 过滤", .general, .generalSettings(focus: "不显示置顶帖"), "置顶"),
     .page("屏蔽的人的回复", "通用设置 › 过滤", .general, .generalSettings(focus: "屏蔽的人的回复"), "屏蔽", "回复", needsLogin: true),
     .page("草稿", "通用设置 › 编辑", .general, .generalSettings(focus: "草稿"), "草稿箱", "自动保存"),
+    .page("消息通知", "我", .notifications, .notifications(focus: nil), "通知", "提醒", "推送", needsLogin: true),
+    .page("评论和@", "消息通知", .notifications, .notifications(focus: "评论和@"), "评论", "回复", "提到", needsLogin: true),
+    .page("私信", "消息通知", .notifications, .notifications(focus: "私信"), "聊天", needsLogin: true),
+    .page("赞和鸡腿", "消息通知", .notifications, .notifications(focus: "赞和鸡腿"), "点赞", "投喂", needsLogin: true),
+    .page("关注的人", "消息通知", .notifications, .notifications(focus: "关注的人"), "关注", needsLogin: true),
+    .page("系统通知", "消息通知", .notifications, .notifications(focus: "系统通知"), needsLogin: true),
+    .page("铃声、横幅和锁屏", "消息通知", .notifications, .notifications(focus: "铃声、横幅和锁屏"), "铃声", "声音", "横幅", "锁屏", "震动", needsLogin: true),
+    .page("Telegram 提醒", "消息通知", .notifications, .notifications(focus: "Telegram 提醒"), "TG", "电报", needsLogin: true),
     .page("账号与安全", "我", .security, .security, "安全", needsLogin: true),
     .page("修改密码", "账号与安全", .security, .changePassword, "密码", "改密码", needsLogin: true),
     .page("两步验证", "账号与安全", .security, .twoFactor, "2FA", "验证器", "二次验证", needsLogin: true),

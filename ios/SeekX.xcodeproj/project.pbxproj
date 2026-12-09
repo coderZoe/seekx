@@ -229,6 +229,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "SeekX-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SeekX;
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "保存图片时把它存进相册";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -258,6 +259,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "SeekX-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SeekX;
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "保存图片时把它存进相册";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

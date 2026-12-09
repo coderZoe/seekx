@@ -110,6 +110,9 @@ public final class Forum {
     /// 通知和通知里的楼层内容
     public let notices: Notices
 
+    /// 手机的系统通知要提醒什么：后台查新消息，前台时看到的记成见过
+    public let inboxAlerts: InboxAlerts
+
     /// 编辑器记住的选择，按账号记
     public let editorChoices: EditorChoices
 
@@ -181,7 +184,9 @@ public final class Forum {
         let chats = Chats(site: site, sessionStore: sessionStore, unread: unread)
         self.chats = chats
         let floors = FloorSnippets(sessionStore: sessionStore) { try await posts.page(postId: $0, page: $1) }
-        notices = Notices(site: site, sessionStore: sessionStore, floors: floors, unread: unread) { chats.systemConversation }
+        let notices = Notices(site: site, sessionStore: sessionStore, floors: floors, unread: unread) { chats.systemConversation }
+        self.notices = notices
+        inboxAlerts = InboxAlerts(unread: unread, notices: notices, chats: chats, sessionStore: sessionStore)
         editorChoices = EditorChoices(sessionStore: sessionStore)
         let drafts = Drafts(sessionStore: sessionStore, settings: settings)
         self.drafts = drafts

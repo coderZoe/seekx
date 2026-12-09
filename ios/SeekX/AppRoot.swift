@@ -15,7 +15,8 @@ private let listWidthRange: ClosedRange<CGFloat> = 320...400
 /// app 的最外层：iPhone 和变窄的 iPad 是一栏，主页面上压着打开的页面；iPad 宽的时候分两栏，左栏是主页面，打开的页面都在右栏。
 /// 正在跑的人机验证页挂在最底下，要用户点时盖在上面
 struct AppRoot: View {
-    @State private var forum = Forum()
+    let forum: Forum
+    let notifications: MessageNotifications
     @State private var nav = Navigator()
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -55,6 +56,19 @@ struct AppRoot: View {
         // app 在前台时定时查未读数，退到后台就停
         .task(id: scenePhase == .active) {
             if scenePhase == .active { await forum.unread.watch() }
+        }
+        .messageNotifications(notifications, forum: forum)
+        // 点开了系统通知：回到主页面的消息页，打开那一种通知列表或那个人的私信
+        .onChange(of: notifications.opened, initial: true) { _, target in
+            guard let target else { return }
+            nav.closeAll()
+            nav.tab = .messages
+            switch target {
+            case .notices(let tab): nav.open(.notices(tab), from: .list)
+            case .chat(let uid, let name): nav.open(.chat(uid: uid, name: name), from: .list)
+            case .messages: break
+            }
+            notifications.handled()
         }
     }
 
@@ -313,6 +327,12 @@ private struct AccountPage: View {
                 nav.open(.profile(uid: uid, name: name), from: column)
             } onOpenPost: { postId, floor in
                 nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
+            }
+        case .notifications(let focus):
+            NotificationSettingsScreen(forum: forum, focus: focus) {
+                nav.close()
+            } onOpenTelegram: {
+                nav.open(.account(.telegram), from: column)
             }
         case .editProfile:
             EditProfileScreen(forum: forum) { nav.close() }

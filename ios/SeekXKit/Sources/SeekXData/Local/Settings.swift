@@ -9,6 +9,8 @@ private let showSignaturesKey = "settings.showSignatures"
 private let blockedRepliesKey = "settings.blockedReplies"
 private let appearanceKey = "settings.appearance"
 private let offerDraftsKey = "settings.offerDrafts"
+private let mutedKindsKey = "settings.mutedKinds"
+private let notificationTipClosedKey = "settings.notificationTipClosed"
 
 /// app 的外观：跟着系统，或者一直浅色、一直深色
 public enum Appearance: String, CaseIterable, Sendable {
@@ -65,6 +67,25 @@ public final class Settings {
         didSet { defaults.set(offerDrafts, forKey: offerDraftsKey) }
     }
 
+    /// 设置里关掉的几种消息，这几种不发系统通知
+    public private(set) var mutedKinds: Set<InboxKind> {
+        didSet { defaults.set(mutedKinds.map(\.rawValue).sorted(), forKey: mutedKindsKey) }
+    }
+
+    /// 消息页顶上"打开消息通知"的提示点了叉，不再出现
+    public private(set) var notificationTipClosed: Bool {
+        didSet { defaults.set(notificationTipClosed, forKey: notificationTipClosedKey) }
+    }
+
+    /// 发不发这一种消息的系统通知
+    public func setNotified(_ kind: InboxKind, _ notified: Bool) {
+        if notified { mutedKinds.remove(kind) } else { mutedKinds.insert(kind) }
+    }
+
+    public func closeNotificationTip() {
+        notificationTipClosed = true
+    }
+
     init() {
         markVisited = defaults.object(forKey: markVisitedKey) as? Bool ?? true
         hideHighLevelPosts = defaults.object(forKey: hideHighLevelPostsKey) as? Bool ?? true
@@ -74,5 +95,7 @@ public final class Settings {
         blockedReplies = (defaults.string(forKey: blockedRepliesKey)).flatMap(BlockedReplies.init(rawValue:)) ?? .hidden
         appearance = defaults.string(forKey: appearanceKey).flatMap(Appearance.init(rawValue:)) ?? .system
         offerDrafts = defaults.object(forKey: offerDraftsKey) as? Bool ?? true
+        mutedKinds = Set((defaults.stringArray(forKey: mutedKindsKey) ?? []).compactMap(InboxKind.init(rawValue:)))
+        notificationTipClosed = defaults.bool(forKey: notificationTipClosedKey)
     }
 }

@@ -276,7 +276,7 @@ public struct AccountScreen: View {
         ValueRow("屏蔽", value: nil, action: { onOpen(.blocks) }) { SettingGroup.blocks.tile }
     }
 
-    /// 功能和账号那张卡：快捷功能（里面有能用的项时才有）、通用设置、账号与安全（登录后才有）；app 本身那张卡：外观、关于
+    /// 功能和账号那张卡：快捷功能（里面有能用的项时才有）、通用设置、消息通知和账号与安全（登录后才有）；app 本身那张卡：外观、关于
     private func settings(loggedIn: Bool) -> some View {
         VStack(spacing: groupCardGap) {
             GroupCard {
@@ -286,6 +286,8 @@ public struct AccountScreen: View {
                 }
                 ValueRow("通用设置", value: nil, action: { onOpen(.generalSettings(focus: nil)) }) { SettingGroup.general.tile }
                 if loggedIn {
+                    SettingDivider(indented: true)
+                    ValueRow("消息通知", value: nil, action: { onOpen(.notifications(focus: nil)) }) { SettingGroup.notifications.tile }
                     SettingDivider(indented: true)
                     ValueRow("账号与安全", value: nil, action: { onOpen(.security) }) { SettingGroup.security.tile }
                 }

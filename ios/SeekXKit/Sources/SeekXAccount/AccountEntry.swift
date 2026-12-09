@@ -16,6 +16,8 @@ public enum AccountEntry: Hashable, Sendable {
     /// 快捷功能里的一项
     case tool(QuickTool)
     case generalSettings(focus: String?)
+    /// 消息通知的设置，focus 是设置搜索点进来时要闪的那一行
+    case notifications(focus: String?)
     case security
     case changePassword
     case twoFactor

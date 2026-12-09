@@ -2,10 +2,10 @@ import Foundation
 import os
 
 /// 后台做的事没做成、又不用告诉用户时记一条日志：只记做什么、错误的种类和给用户看的那句说明，不记 Cookie、账号和内容
-nonisolated enum Diagnostics {
+nonisolated public enum Diagnostics {
     private static let log = Logger(subsystem: "com.coderzoe.seekx", category: "data")
 
-    static func failed(_ what: String, _ error: Error) {
+    public static func failed(_ what: String, _ error: Error) {
         log.warning("\(what, privacy: .public)没做成：\(String(describing: type(of: error)), privacy: .public)，\(error.userMessage, privacy: .public)")
     }
 

@@ -93,7 +93,7 @@ private enum InboxRow: Identifiable {
     }
 }
 
-/// 消息页：三个通知入口，下面是私信和系统通知，按时间排列；没登录时只有去登录。
+/// 消息页：三个通知入口，下面是私信和系统通知，按时间排列；没登录时只有去登录。手机不让发通知、也没点叉时最上面提示打开消息通知。
 /// active 是底部栏正停在这一格；页面重新出现（切到这一格、从后面的页面回来）和换了账号时，还没取过的对话和通知取一次
 public struct MessagesScreen: View {
     private let forum: Forum
@@ -105,6 +105,8 @@ public struct MessagesScreen: View {
     @State private var model: MessagesModel
     @State private var scrolled = false
     @State private var visible = false
+    @State private var notificationsAllowed = true
+    @Environment(\.openURL) private var openURL
 
     public init(
         forum: Forum,
@@ -136,6 +138,14 @@ public struct MessagesScreen: View {
             }
             if loggedIn {
                 RefreshScroll(scrolled: $scrolled, refresh: model.pull) { _ in
+                    if !notificationsAllowed, !forum.settings.notificationTipClosed {
+                        NotificationTip(text: "打开消息通知", detail: "有人回复你、给你发私信时提醒你") {
+                            Task { await NotificationAccess.enable(openURL: openURL) }
+                        } onClose: {
+                            forum.settings.closeNotificationTip()
+                        }
+                        .padding(.top, 8)
+                    }
                     InboxList(
                         conversations: forum.chats.conversations,
                         notices: forum.notices.lists,
@@ -149,6 +159,7 @@ public struct MessagesScreen: View {
             }
         }
         .background(Theme.surface)
+        .modifier(NotificationsAllowed(allowed: $notificationsAllowed))
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .task(id: OpenKey(shown: active && visible, uid: session.user?.uid)) {
