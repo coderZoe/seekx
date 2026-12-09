@@ -21,7 +21,8 @@ private let bannerSpinner: CGFloat = 14
 /// 外观的三个选项，按这个顺序排
 private let appearances: [Appearance] = [.system, .light, .dark]
 
-/// "我"页的数据：每次页面出现时悄悄重新取自己的资料和今天的进度，下拉时等取完；出错原因提示在底部标签共用的 toasts 里
+/// "我"页的数据：每次页面出现时悄悄重新取自己的资料和今天的进度，下拉时等取完；出错原因提示在底部标签共用的 toasts 里。
+/// 登录着时顺带在后台取一遍首页显示的版块，通用设置页打开就有
 @Observable
 final class AccountModel {
     /// 正在取今天的进度
@@ -52,6 +53,9 @@ final class AccountModel {
             }
         }
         guard forum.login.session.user != nil else { return }
+        Task { [homeSections = forum.homeSections] in
+            await SiteWork.run(.prefetch("首页版块")) { await homeSections.refresh() }
+        }
         todayLoading = true
         today = Task { [weak self, attendance = forum.attendance] in
             do {

@@ -18,6 +18,7 @@ final class HomeModel {
     @ObservationIgnored private(set) var posts: PagedList<PostSummary, Int>!
     @ObservationIgnored private let forum: Forum
     @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var watchingSections: Task<Void, Never>?
 
     init(forum: Forum) {
         self.forum = forum
@@ -33,10 +34,17 @@ final class HomeModel {
                 self?.posts.reload()
             }
         }
+        // 首页显示的版块改了，正在看"全部"时重新取
+        watchingSections = Task { [weak self] in
+            for await _ in forum.homeSections.changes() {
+                if self?.view.category == nil { self?.posts.reload() }
+            }
+        }
     }
 
     isolated deinit {
         watching?.cancel()
+        watchingSections?.cancel()
     }
 
     func selectCategory(_ category: SeekXCore.Category?) {

@@ -158,6 +158,8 @@ private struct AccountPage: View {
             } onOpenUser: { uid, name in
                 if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
             }
+        case .generalSettings(let focus):
+            GeneralSettingsScreen(forum: forum, focus: focus) { nav.close() }
         case .quickTools:
             QuickToolsScreen(forum: forum) {
                 nav.close()

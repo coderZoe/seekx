@@ -79,6 +79,9 @@ public final class Forum {
     /// 用户的等级
     public let levels: MemberLevels
 
+    /// 首页"全部"里显示哪些分区，存在站点上
+    public let homeSections: HomeSections
+
     /// 站点的管理记录
     public let rulings: Rulings
 
@@ -145,6 +148,7 @@ public final class Forum {
         reactions = Reactions(site: site, sessionStore: sessionStore, wallet: wallet, attendance: attendance)
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
+        homeSections = HomeSections(site: site, categories: categories, sessionStore: sessionStore)
         rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)
         invites = Invites(site: site, sessionStore: sessionStore, wallet: wallet)
         partners = Partners(site: site)
