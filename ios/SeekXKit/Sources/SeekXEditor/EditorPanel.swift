@@ -99,7 +99,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
         if previewing {
             EditorPreview(session: session, scrolls: scrolls)
         } else {
-            EditorInput(buffer: session.text, placeholder: session.kind.placeholder, focused: $focused, scrolls: scrolls)
+            EditorInput(buffer: session.text, placeholder: session.kind.placeholder, postId: session.postId, people: session.people, focused: $focused, scrolls: scrolls)
         }
     }
 

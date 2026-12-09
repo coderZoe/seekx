@@ -66,7 +66,7 @@ public struct ContentBlock: View {
         case .heading(let level, let inlines): RichText(inlines, style: .heading(level), context: context)
         case .bullets(let ordered, let items): BulletList(ordered: ordered, items: items, key: key, context: context)
         case .quote(let blocks): PlainQuote(blocks: blocks, key: key, context: context)
-        case .floorQuote(let quote): FloorQuoteCard(quote: quote, context: context)
+        case .floorQuote(let quote): FloorQuoteCard(quote: quote, context: context, onOpen: { context.openFloor(quote.floor) })
         case .code(let code): CodeBlockView(code: code, toasts: context.toasts)
         case .image(let url, let alt): ContentImage(url: url, alt: alt, context: context)
         case .table(let rows): ContentTable(rows: rows, key: key, context: context)
@@ -181,14 +181,28 @@ private struct PlainQuote: View {
     }
 }
 
-/// 楼层引用的卡片：头像、名字、#楼层、时间和几行原文，点了跳到那一层；头部排不进一行时，时间换到下一行靠右
-private struct FloorQuoteCard: View {
-    let quote: FloorQuote
-    let context: ContentContext
+/// 楼层引用的卡片：头像、名字、#楼层、时间和几行原文，头部排不进一行时，时间换到下一行靠右；onOpen 不为 nil 时点了跳到那一层，
+/// trailing 放在时间后面（编辑框里是去掉这段引用的叉）
+public struct FloorQuoteCard<Trailing: View>: View {
+    private let quote: FloorQuote
+    private let context: ContentContext
+    private let onOpen: (() -> Void)?
+    private let trailing: Trailing
 
-    var body: some View {
-        Button { context.openFloor(quote.floor) } label: { card }
-            .buttonStyle(.highlight)
+    public init(quote: FloorQuote, context: ContentContext, onOpen: (() -> Void)?, @ViewBuilder trailing: () -> Trailing) {
+        self.quote = quote
+        self.context = context
+        self.onOpen = onOpen
+        self.trailing = trailing()
+    }
+
+    public var body: some View {
+        if let onOpen {
+            Button(action: onOpen) { card }
+                .buttonStyle(.highlight)
+        } else {
+            card
+        }
     }
 
     private var card: some View {
@@ -208,7 +222,10 @@ private struct FloorQuoteCard: View {
                         .fixedSize()
                         .padding(.leading, 6)
                 }
-                MetaText(quote.time).fixedSize()
+                HStack(spacing: 0) {
+                    MetaText(quote.time).fixedSize()
+                    trailing
+                }
             }
             if !quote.preview.isEmpty {
                 RichText(quote.preview, style: .bodyMedium, context: context, maxLines: quotePreviewLines, selectable: false)
@@ -219,6 +236,12 @@ private struct FloorQuoteCard: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .quoteBox()
+    }
+}
+
+extension FloorQuoteCard where Trailing == EmptyView {
+    public init(quote: FloorQuote, context: ContentContext, onOpen: (() -> Void)?) {
+        self.init(quote: quote, context: context, onOpen: onOpen) { EmptyView() }
     }
 }
 
