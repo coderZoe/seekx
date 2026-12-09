@@ -245,12 +245,13 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         if ids != shownIDs {
             let prepended = shownPages.map { pages.first < $0.first && pages.last == $0.last } ?? false
             let anchor = prepended ? firstFloorOnScreen() : nil
+            // 先换上新的行号再交给集合视图：它换行的途中就按新的行报滚动（`report`），这里的行号要和它的对得上
+            shownIDs = ids
+            positions = floorPositions(ids.compactMap { rows[$0] })
             var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
             snapshot.appendSections([0])
             snapshot.appendItems(ids)
             dataSource.apply(snapshot, animatingDifferences: false)
-            shownIDs = ids
-            positions = floorPositions(ids.compactMap { rows[$0] })
             if let anchor {
                 collection.layoutIfNeeded()
                 keep(anchor)
@@ -377,7 +378,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private func reportLevels(_ shown: [Int]) {
         guard let levelRanges, let first = shown.min(), let last = shown.max() else { return }
         let onScreen = distinct((first...last).compactMap(author))
-        let below = (last + 1..<shownIDs.count).lazy.compactMap { self.author($0) }.prefix(levelLookaheadFloors)
+        let below = shownIDs.indices.dropFirst(last + 1).lazy.compactMap { self.author($0) }.prefix(levelLookaheadFloors)
         let range = LevelRange(onScreen: onScreen, ahead: distinct(Array(below)).filter { !onScreen.contains($0) })
         guard range != levelRange else { return }
         levelRange = range
