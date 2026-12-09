@@ -260,6 +260,32 @@ public struct FloatingDialog<Content: View>: View {
     }
 }
 
+/// 从底部升起、占窗口 heightFraction 那么高的面板，里面放网页这类自己会上下滚的内容：上下拖交给里面，不像 `BottomPanel` 那样往下拖收起；
+/// 点遮罩收起，里面要关时调 `ModalPresentation.dismiss`。最上面要放不带底色的一行（标题、关闭），面板的圆角露在它后面。放在 `.modal` 里
+public struct PagePanel<Content: View>: View {
+    private let heightFraction: CGFloat
+    private let content: Content
+
+    public init(heightFraction: CGFloat, @ViewBuilder content: () -> Content) {
+        self.heightFraction = heightFraction
+        self.content = content()
+    }
+
+    public var body: some View {
+        ModalLayer(dismissible: true, alignment: .bottom, transition: ModalMotion.sheet) {
+            VStack(spacing: 0) { content }
+                .containerRelativeFrame(.vertical) { length, _ in length * heightFraction }
+                .pageWidth()
+                .background {
+                    // 底色铺到屏幕底边，底部横条那一截也是面板；不再裁形状，裁了会连铺出去的这截一起裁掉
+                    UnevenRoundedRectangle(topLeadingRadius: panelRadius, topTrailingRadius: panelRadius)
+                        .fill(Theme.dialogSurface)
+                        .ignoresSafeArea(edges: .bottom)
+                }
+        }
+    }
+}
+
 /// 对话框和操作面板共用的一层：app 自己的遮罩，内容摆在安全区以内；点遮罩时 dismissible 为 true 才收起
 struct ModalLayer<Content: View>: View {
     let dismissible: Bool

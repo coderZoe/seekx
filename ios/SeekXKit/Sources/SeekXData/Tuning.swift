@@ -101,3 +101,7 @@ let maxLevelsKept = 500
 
 /// 查到的等级多久以后再看到时要重查，照 NodeSeek X 的默认值。等级跟着鸡腿升降，几分钟内很少变；过期先显示旧的、后台重查
 let levelFreshTime: Duration = .seconds(5 * 60)
+
+/// 绑 Telegram 时，后台打开站点设置页、加载 Telegram 的登录组件，到授权页交给用户最多等多久。和过验证的隐藏网页一样给 45 秒：
+/// 要开一个站点网页、再从 telegram.org 取脚本，网络慢时更久；连不上 telegram.org 时组件既不报错也不回应，不设上限会一直等。授权页出来以后由用户操作，不再计时
+let telegramPageTimeout: Duration = .seconds(45)

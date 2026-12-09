@@ -152,7 +152,7 @@ public final class Forum {
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
         homeSections = HomeSections(site: site, categories: categories, sessionStore: sessionStore)
-        accountSecurity = AccountSecurity(site: site, sessionStore: sessionStore)
+        accountSecurity = AccountSecurity(site: site, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)
         invites = Invites(site: site, sessionStore: sessionStore, wallet: wallet)
         partners = Partners(site: site)

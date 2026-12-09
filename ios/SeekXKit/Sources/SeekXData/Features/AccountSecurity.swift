@@ -1,5 +1,6 @@
 @_spi(SiteAccess) import SeekXCore
 import Observation
+import WebKit
 
 private let loginMessage = "登录后才能管理账号与安全"
 
@@ -47,14 +48,20 @@ public final class AccountSecurity {
     /// 绑没绑 Telegram 和绑定的账号
     public private(set) var telegram: BoundTelegram = .unknown
 
+    /// 绑定 Telegram 时要给用户看的 Telegram 授权页，没在绑定时为 nil
+    public private(set) var telegramAuthPage: WKWebView?
+
     @ObservationIgnored private let site: SiteClient
     @ObservationIgnored private let sessionStore: SessionStore
+    @ObservationIgnored private let telegramAuth: TelegramAuthorization
     @ObservationIgnored private let twoFactorLoading = AsyncLock()
     @ObservationIgnored private let contactLoading = AsyncLock()
 
-    init(site: SiteClient, sessionStore: SessionStore) {
+    init(site: SiteClient, sessionStore: SessionStore, webViews: WebViews, pacer: RequestPacer) {
         self.site = site
         self.sessionStore = sessionStore
+        telegramAuth = TelegramAuthorization(webViews: webViews, pacer: pacer)
+        telegramAuth.onPage = { [weak self] page in self?.telegramAuthPage = page }
         sessionStore.followIdentity { [weak self] _ in
             self?.twoFactor = .unknown
             self?.email = .unknown
@@ -93,6 +100,33 @@ public final class AccountSecurity {
             default: false
             }
         }
+    }
+
+    /// 照网页绑定 Telegram：取机器人编号，在隐藏网页里弹出 Telegram 的授权页（`telegramAuthPage`），
+    /// 用户同意后把授权数据交给站点；绑上了返回 true，用户关掉授权页返回 false
+    public func bindTelegram() async throws -> Bool {
+        _ = try sessionStore.requireUser(loginMessage)
+        let owner = sessionStore.identity
+        let botId = try await site.read(NodeSeek.telegramBotUrl) { try NodeSeek.parseTelegramBot($0) }
+        guard case .granted(let data) = try await telegramAuth.run(botId) else { return false }
+        try NodeSeek.checkTelegramBound(try await site.post(NodeSeek.telegramBindRequest(data)))
+        guard owner == sessionStore.identity else { return true }
+        telegram = .bound(nil)
+        await loadTelegramName(owner)
+        return true
+    }
+
+    /// 用户关掉了 Telegram 的授权页
+    public func closeTelegramAuth() {
+        telegramAuth.close()
+    }
+
+    /// 解除绑定的 Telegram
+    public func unbindTelegram() async throws {
+        _ = try sessionStore.requireUser(loginMessage)
+        let owner = sessionStore.identity
+        try NodeSeek.checkTelegramUnbound(try await site.post(NodeSeek.telegramUnbindRequest()))
+        if owner == sessionStore.identity { telegram = .unbound }
     }
 
     /// 用账户密码启用两步验证，返回站点这一次给的密钥和放进验证器的链接

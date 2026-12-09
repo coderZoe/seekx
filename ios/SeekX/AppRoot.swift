@@ -172,6 +172,8 @@ private struct AccountPage: View {
             TwoFactorScreen(forum: forum) { nav.close() }
         case .email:
             EmailScreen(forum: forum) { nav.close() }
+        case .telegram:
+            TelegramScreen(forum: forum) { nav.close() }
         case .signInHistory:
             SignInHistoryScreen(forum: forum) { nav.close() }
         case .quickTools:
