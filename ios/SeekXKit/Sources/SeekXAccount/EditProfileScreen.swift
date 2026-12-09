@@ -57,10 +57,8 @@ public struct EditProfileScreen: View {
                 VStack(spacing: 0) {
                     AvatarPicker(uid: user?.uid, newAvatar: model.avatar.newAvatar, busy: model.avatar.reading) { picking = true }
                     IntroductionCard(introduction: introduction.loaded, failure: introduction.failure, onOpen: introduction.open, onRetry: introduction.load)
-                        .pageWidth()
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
         }
