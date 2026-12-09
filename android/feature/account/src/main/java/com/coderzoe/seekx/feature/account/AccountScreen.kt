@@ -299,7 +299,7 @@ fun AccountScreen(forum: Forum, onOpen: (AccountEntry) -> Unit, toasts: ToastSta
 }
 
 /** 清空缓存前写清删哪些 */
-private const val CLEAR_CACHE_SCOPE = "清空图片和网页的缓存、通知里存的楼层摘录、浏览历史和草稿"
+private const val CLEAR_CACHE_SCOPE = "清空图片和网页的缓存、通知里存的楼层摘录、浏览历史、搜索历史和草稿"
 
 @Composable
 private fun LoggedIn(
