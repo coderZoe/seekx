@@ -31,18 +31,28 @@ public struct MemberList: View {
     }
 }
 
-/// 找人的结果：正在找时画占位卡片，出错时写原因、能重试，没找到时说没有，找到了一人一张卡片；members 为 nil 是还没找过，什么都不画
+/// 找人的结果，铺满给它的地方：正在找时画占位卡片，出错时写原因、能重试，没找到时说没有，找到了一人一张卡片；members 为 nil 是还没找过，空着。
+/// scrolled 是结果往上滚过了，顶栏靠它画分界线
 public struct MemberResults: View {
     private let members: [MemberSummary]?
     private let loading: Bool
     private let error: String?
+    @Binding private var scrolled: Bool
     private let onRetry: () -> Void
     private let onOpenProfile: (MemberSummary) -> Void
 
-    public init(members: [MemberSummary]?, loading: Bool, error: String?, onRetry: @escaping () -> Void, onOpenProfile: @escaping (MemberSummary) -> Void) {
+    public init(
+        members: [MemberSummary]?,
+        loading: Bool,
+        error: String?,
+        scrolled: Binding<Bool> = .constant(false),
+        onRetry: @escaping () -> Void,
+        onOpenProfile: @escaping (MemberSummary) -> Void
+    ) {
         self.members = members
         self.loading = loading
         self.error = error
+        _scrolled = scrolled
         self.onRetry = onRetry
         self.onOpenProfile = onOpenProfile
     }
@@ -56,8 +66,10 @@ public struct MemberResults: View {
             if members.isEmpty {
                 StatusView(icon: Image(icon: .person), title: "没有找到用户")
             } else {
-                ScrollView { MemberList(members, onOpenProfile: onOpenProfile) }
+                RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in MemberList(members, onOpenProfile: onOpenProfile) }
             }
+        } else {
+            Color.clear
         }
     }
 }

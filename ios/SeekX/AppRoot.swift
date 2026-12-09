@@ -144,7 +144,11 @@ private struct RoutePage: View {
                     nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
                 }
             case .memberSearch:
-                Placeholder(text: "找人之后做")
+                MemberSearchScreen(forum: forum) {
+                    nav.close()
+                } onOpenProfile: { uid, name in
+                    nav.open(.profile(uid: uid, name: name), from: column)
+                }
             case .account(let entry):
                 AccountPage(entry: entry, forum: forum, nav: nav)
             }
