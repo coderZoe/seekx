@@ -14,6 +14,7 @@ public struct PostScreen: View {
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
     private let onOpenUser: OpenUser
     private let onOpenChat: (_ uid: Int) -> Void
+    private let onOpenLottery: (LotteryDraw) -> Void
     @State private var model: PostModel
     @State private var list = FloorListState()
     @State private var sharing: SharedLink?
@@ -29,7 +30,8 @@ public struct PostScreen: View {
         onBack: @escaping () -> Void,
         onOpenPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
         onOpenUser: @escaping OpenUser,
-        onOpenChat: @escaping (_ uid: Int) -> Void
+        onOpenChat: @escaping (_ uid: Int) -> Void,
+        onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
         self.postId = postId
@@ -38,6 +40,7 @@ public struct PostScreen: View {
         self.onOpenPost = onOpenPost
         self.onOpenUser = onOpenUser
         self.onOpenChat = onOpenChat
+        self.onOpenLottery = onOpenLottery
         _model = State(initialValue: PostModel(forum: forum, postId: postId, title: title, commentCount: commentCount))
     }
 
@@ -248,6 +251,7 @@ public struct PostScreen: View {
         context.vote = { [votes = model.votes] id in AnyView(VoteCard(id: id, votes: votes, canVote: canAct)) }
         context.receive = { [payments = model.payments] code in AnyView(PostReceiveCard(code: code, payments: payments, loggedIn: canAct)) }
         context.openChat = onOpenChat
+        context.openLottery = onOpenLottery
         return context
     }
 }

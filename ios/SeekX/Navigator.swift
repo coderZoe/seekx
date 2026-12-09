@@ -1,5 +1,6 @@
 import Observation
 import SeekXAccount
+import SeekXCore
 import SeekXData
 import SeekXProfile
 import SeekXUI
@@ -23,6 +24,8 @@ enum Route: Hashable {
     case memberSearch
     /// "我"页上的入口和设置搜索打开的页（登录和主页除外）
     case account(AccountEntry)
+    /// 开奖页：正文里的开奖链接
+    case lottery(LotteryDraw)
 }
 
 /// 底部栏的一格和它的名字

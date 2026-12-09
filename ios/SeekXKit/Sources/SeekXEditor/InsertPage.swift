@@ -354,7 +354,7 @@ public struct LotteryFields: View {
         SectionLabel("开奖时间")
         FieldBox(action: { form.picking = true }) {
             Text(NodeSeek.lotteryTimeText(form.revealTime)).textStyle(.bodyLarge).frame(maxWidth: .infinity, alignment: .leading)
-            Image(editor: .dateRange).sized(24).foregroundStyle(Theme.onSurfaceVariant)
+            Image(icon: .dateRange).sized(24).foregroundStyle(Theme.onSurfaceVariant)
         }
         .accessibilityHint("选择开奖时间")
         .modal(isPresented: $form.picking) {

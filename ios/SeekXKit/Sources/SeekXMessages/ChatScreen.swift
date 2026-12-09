@@ -115,6 +115,7 @@ public struct ChatScreen: View {
     private let onOpenChat: (_ uid: Int) -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onLogin: () -> Void
+    private let onOpenLottery: (LotteryDraw) -> Void
     @State private var model: ChatModel
     @State private var list = ChatListState()
     @State private var viewing: ViewedImage?
@@ -133,7 +134,8 @@ public struct ChatScreen: View {
         onOpenPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
         onOpenChat: @escaping (_ uid: Int) -> Void,
         onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void,
-        onLogin: @escaping () -> Void
+        onLogin: @escaping () -> Void,
+        onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
         self.name = name
@@ -142,6 +144,7 @@ public struct ChatScreen: View {
         self.onOpenChat = onOpenChat
         self.onOpenProfile = onOpenProfile
         self.onLogin = onLogin
+        self.onOpenLottery = onOpenLottery
         _model = State(initialValue: ChatModel(forum: forum, uid: uid))
     }
 
@@ -246,6 +249,7 @@ public struct ChatScreen: View {
         )
         context.openChat = onOpenChat
         context.openProfile = { [onOpenProfile] in onOpenProfile($0, nil) }
+        context.openLottery = onOpenLottery
         return context
     }
 }

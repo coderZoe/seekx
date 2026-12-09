@@ -80,6 +80,9 @@ public final class Forum {
     /// 我的资料：Bio、签名、Readme 和头像
     public let myProfile: MyProfile
 
+    /// 抽奖开奖
+    public let lotteries: Lotteries
+
     /// 用户的等级
     public let levels: MemberLevels
 
@@ -169,6 +172,7 @@ public final class Forum {
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
         imageHost = ImageHost(site: site, sessionStore: sessionStore)
         myProfile = MyProfile(site: site, sessionStore: sessionStore, images: images)
+        lotteries = Lotteries(site: site, sessionStore: sessionStore)
         homeSections = HomeSections(site: site, categories: categories, sessionStore: sessionStore)
         accountSecurity = AccountSecurity(site: site, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)

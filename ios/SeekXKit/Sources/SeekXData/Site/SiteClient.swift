@@ -242,25 +242,25 @@ final class SiteClient {
         return form.multipart()
     }
 
-    /// 发往站点以外（NodeImage 图床）的请求：带上现在这套网页数据的 Cookie 和网页的浏览器标识，收下回复里的 Cookie；
-    /// 不领站点的名额，也不过站点的人机验证。返回状态码和回复的文字
-    func outside(_ request: URLRequest) async throws -> (code: Int, text: String) {
+    /// 发往站点以外（NodeImage 图床、开奖用的 drand）的请求，带网页的浏览器标识；sendsCookies 为 true 时（图床）带上现在这套网页数据的 Cookie、
+    /// 收下回复里的 Cookie，为 false 时（drand）一概不带不收。不领站点的名额，也不过站点的人机验证。返回状态码和回复的文字
+    func outside(_ request: URLRequest, sendsCookies: Bool) async throws -> (code: Int, text: String) {
         let on = session
         var request = request
         let url = request.url!
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
-        if let cookie = await on.cookies.header(for: url) { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        if sendsCookies, let cookie = await on.cookies.header(for: url) { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await urlSession.data(for: request, delegate: Redirects(cookies: on.cookies, follows: true))
+            (data, response) = try await urlSession.data(for: request, delegate: sendsCookies ? Redirects(cookies: on.cookies, follows: true) : nil)
         } catch let error as URLError {
             if error.code == .cancelled, Task.isCancelled { throw CancellationError() }
             Diagnostics.networkFailed(Diagnostics.place(of: url), "\(error.code.rawValue)：\(error.localizedDescription)")
             throw error
         }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        await on.cookies.save(from: http, for: http.url ?? url)
+        if sendsCookies { await on.cookies.save(from: http, for: http.url ?? url) }
         return (http.statusCode, String(decoding: data, as: UTF8.self))
     }
 

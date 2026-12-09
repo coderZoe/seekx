@@ -7,7 +7,7 @@ public enum Icon: String, CaseIterable, Sendable {
     /// 返回：细线的向左折角，照苹果和微信的返回
     case back
     case block, chicken, comments, copy, diamond, disclosure, edit, error, image, lock, moreHoriz, openInNew, post, reply, star, stardust, textFields, upvote, views, visibility, visibilityOff
-    case add, check, checkCircle, close, delete, dropDown, menu, search, arrowLeft, arrowRight, arrowUp, arrowDown, person, personFilled, share, warning, warningFilled
+    case add, check, checkCircle, close, dateRange, delete, dropDown, menu, search, arrowLeft, arrowRight, arrowUp, arrowDown, person, personFilled, share, warning, warningFilled
     case email, notifications, send
     /// 自己主页顶栏上的编辑资料、分享：Material Symbols Rounded，线条粗细 350
     case barEdit, barShare

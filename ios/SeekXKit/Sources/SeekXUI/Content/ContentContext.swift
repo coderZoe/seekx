@@ -21,6 +21,8 @@ public struct ContentContext {
     public var openChat: ((Int) -> Void)?
     /// openUser 为 nil 时用户主页的链接怎么打开：打开这个 uid 的主页，也为 nil 时交给 openOutside
     public var openProfile: ((Int) -> Void)?
+    /// 打开开奖链接的开奖页，为 nil 时交给 openOutside
+    public var openLottery: ((LotteryDraw) -> Void)?
     public var toasts: ToastState
     public var uids: [String: Int]
     public var imageSizes: ImageSizes
@@ -62,7 +64,9 @@ public struct ContentContext {
             }
         case .chat(let uid):
             if let openChat { openChat(uid) } else { openOutside(url) }
-        case .lottery, .outside: openOutside(url)
+        case .lottery(let draw):
+            if let openLottery { openLottery(draw) } else { openOutside(url) }
+        case .outside: openOutside(url)
         }
     }
 }

@@ -88,7 +88,7 @@ public final class ImageHost {
         request.httpBody = Data(NodeSeek.imageVerifyBody(grant).utf8)
         request.setValue(NodeSeek.jsonType, forHTTPHeaderField: "Content-Type")
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
-        let reply = try await site.outside(request)
+        let reply = try await site.outside(request, sendsCookies: true)
         if let problem = NodeSeek.imageVerifyProblem(status: reply.code, text: reply.text) { throw DataError.image(problem) }
     }
 
@@ -96,7 +96,7 @@ public final class ImageHost {
     private func fetchKey() async throws -> String? {
         var request = URLRequest(url: URL(string: NodeSeek.imageKeyUrl)!)
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
-        return NodeSeek.parseImageKey(try await site.outside(request).text)
+        return NodeSeek.parseImageKey(try await site.outside(request, sendsCookies: true).text)
     }
 
     /// 带上当前账号的密钥发给图床，读回答：做成了返回结果；没有能用的密钥或被图床说登录失效时记成没授权，被拒时把图床的原因交给用户
@@ -105,7 +105,7 @@ public final class ImageHost {
         var request = request
         request.setValue(key, forHTTPHeaderField: NodeSeek.imageKeyHeader)
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
-        let reply = try await site.outside(request)
+        let reply = try await site.outside(request, sendsCookies: true)
         switch try parse(reply.code, reply.text) {
         case .done(let value): return value
         case .loginExpired: throw unauthorized()

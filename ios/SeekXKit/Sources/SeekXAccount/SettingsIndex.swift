@@ -68,6 +68,7 @@ let settingItems: [SettingItem] = [
     .page("快捷功能", "我", .tools, .quickTools, "工具"),
     .tool(.award, "精品", "精华"),
     .tool(.rulings, "处罚", "管理"),
+    .tool(.lottery, "抽奖", "开奖"),
     .tool(.invite, "邀请码", "邀请"),
     .tool(.providers, "商家", "服务商"),
     .tool(.friends, "友站", "友链"),

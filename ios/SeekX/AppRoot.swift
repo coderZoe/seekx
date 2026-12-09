@@ -1,5 +1,6 @@
 import SeekXAccount
 import SeekXData
+import SeekXLottery
 import SeekXMessages
 import SeekXPost
 import SeekXProfile
@@ -108,6 +109,8 @@ private struct RoutePage: View {
                     nav.openUser(uid, name, anchor: anchor, from: column)
                 } onOpenChat: { uid in
                     nav.open(.chat(uid: uid, name: nil), from: column)
+                } onOpenLottery: { draw in
+                    nav.open(.lottery(draw), from: column)
                 }
             case .profile(let uid, let name):
                 ProfileScreen(forum: forum, uid: uid, name: name) {
@@ -126,6 +129,8 @@ private struct RoutePage: View {
                     nav.open(.account(.stardustRecords), from: column)
                 } onEditProfile: {
                     nav.open(.account(.editProfile), from: column)
+                } onOpenLottery: { draw in
+                    nav.open(.lottery(draw), from: column)
                 }
             case .follows(let tab):
                 FollowListScreen(forum: forum, tab: tab) {
@@ -142,6 +147,8 @@ private struct RoutePage: View {
                     nav.openUser(uid, name, anchor: anchor, from: column)
                 } onOpenChat: { uid in
                     nav.open(.chat(uid: uid, name: nil), from: column)
+                } onOpenLottery: { draw in
+                    nav.open(.lottery(draw), from: column)
                 }
             case .chat(let uid, let name):
                 ChatScreen(forum: forum, uid: uid, name: name) {
@@ -154,6 +161,14 @@ private struct RoutePage: View {
                     nav.open(.profile(uid: uid, name: name), from: column)
                 } onLogin: {
                     nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
+                } onOpenLottery: { draw in
+                    nav.open(.lottery(draw), from: column)
+                }
+            case .lottery(let draw):
+                LotteryScreen(forum: forum, draw: draw) {
+                    nav.close()
+                } onOpenPost: { postId, floor in
+                    nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
                 }
             case .memberSearch:
                 MemberSearchScreen(forum: forum) {
@@ -276,6 +291,8 @@ private struct AccountPage: View {
             } onOpenPost: { postId, floor in
                 nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
             }
+        case .tool(.lottery):
+            LotteryMakerScreen { nav.close() }
         case .tool(.invite):
             InviteScreen(forum: forum) { nav.close() }
         case .tool(.providers):

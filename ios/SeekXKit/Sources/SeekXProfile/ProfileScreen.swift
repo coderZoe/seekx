@@ -159,6 +159,7 @@ public struct ProfileScreen: View {
     private let onMessage: (_ uid: Int, _ name: String?) -> Void
     private let own: OwnPages
     private let onEditProfile: () -> Void
+    private let onOpenLottery: (LotteryDraw) -> Void
     @State private var model: ProfileModel
     @State private var scroll = ProfileScroll()
     @State private var tab = ProfileTab.readme
@@ -181,7 +182,8 @@ public struct ProfileScreen: View {
         onOpenFollows: @escaping (FollowTab) -> Void,
         onOpenCoins: @escaping () -> Void,
         onOpenStardust: @escaping () -> Void,
-        onEditProfile: @escaping () -> Void
+        onEditProfile: @escaping () -> Void,
+        onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
         self.uid = uid
@@ -192,6 +194,7 @@ public struct ProfileScreen: View {
         self.onMessage = onMessage
         own = OwnPages(onOpenFollows: onOpenFollows, onOpenCoins: onOpenCoins, onOpenStardust: onOpenStardust)
         self.onEditProfile = onEditProfile
+        self.onOpenLottery = onOpenLottery
         _model = State(initialValue: ProfileModel(members: forum.members, blocks: forum.blocks, wallet: forum.wallet, uid: uid, name: name))
     }
 
@@ -327,6 +330,7 @@ public struct ProfileScreen: View {
         )
         context.openProfile = { [onOpenProfile] in onOpenProfile($0, nil) }
         context.openChat = { [onMessage] in onMessage($0, nil) }
+        context.openLottery = onOpenLottery
         return context
     }
 }

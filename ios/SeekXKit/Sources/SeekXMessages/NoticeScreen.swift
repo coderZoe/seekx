@@ -173,6 +173,7 @@ public struct NoticeScreen: View {
     private let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
     private let onOpenUser: OpenUser
     private let onOpenChat: (_ uid: Int) -> Void
+    private let onOpenLottery: (LotteryDraw) -> Void
     @State private var model: NoticeModel
     @State private var scrolled = false
     @State private var viewing: ViewedImage?
@@ -184,13 +185,15 @@ public struct NoticeScreen: View {
         onBack: @escaping () -> Void,
         onOpenPost: @escaping (_ postId: Int, _ title: String?, _ floor: Int?) -> Void,
         onOpenUser: @escaping OpenUser,
-        onOpenChat: @escaping (_ uid: Int) -> Void
+        onOpenChat: @escaping (_ uid: Int) -> Void,
+        onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
         self.onBack = onBack
         self.onOpenPost = onOpenPost
         self.onOpenUser = onOpenUser
         self.onOpenChat = onOpenChat
+        self.onOpenLottery = onOpenLottery
         _model = State(initialValue: NoticeModel(forum: forum, tab: tab))
     }
 
@@ -276,6 +279,7 @@ public struct NoticeScreen: View {
             blockStates: model.blockStates
         )
         context.openChat = onOpenChat
+        context.openLottery = onOpenLottery
         return context
     }
 }
