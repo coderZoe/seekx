@@ -166,6 +166,8 @@ private struct AccountPage: View {
             } onOpen: { entry in
                 nav.open(.account(entry), from: column)
             }
+        case .changePassword:
+            ChangePasswordScreen(forum: forum) { nav.close() }
         case .signInHistory:
             SignInHistoryScreen(forum: forum) { nav.close() }
         case .quickTools:
