@@ -236,26 +236,32 @@ final class SiteClient {
         return request
     }
 
-    /// 写请求的内容和类型：JSON 照网页不带字符集；表单照网页的 FormData，字段按顺序，最后是文件
+    /// 写请求的内容和类型：JSON 照网页不带字符集；表单照网页的 FormData
     private func payload(_ request: SiteRequest) -> (Data, String) {
         guard let form = request.form else { return (Data((request.body ?? "").utf8), NodeSeek.jsonType) }
-        let boundary = "----SeekXFormBoundary" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
-        var body = Data()
-        func line(_ text: String) { body.append(Data((text + "\r\n").utf8)) }
-        for field in form.fields {
-            line("--\(boundary)")
-            line("Content-Disposition: form-data; name=\"\(field.name)\"")
-            line("")
-            line(field.value)
+        return form.multipart()
+    }
+
+    /// 发往站点以外（NodeImage 图床）的请求：带上现在这套网页数据的 Cookie 和网页的浏览器标识，收下回复里的 Cookie；
+    /// 不领站点的名额，也不过站点的人机验证。返回状态码和回复的文字
+    func outside(_ request: URLRequest) async throws -> (code: Int, text: String) {
+        let on = session
+        var request = request
+        let url = request.url!
+        request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
+        if let cookie = await on.cookies.header(for: url) { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await urlSession.data(for: request, delegate: Redirects(cookies: on.cookies, follows: true))
+        } catch let error as URLError {
+            if error.code == .cancelled, Task.isCancelled { throw CancellationError() }
+            Diagnostics.networkFailed(Diagnostics.place(of: url), "\(error.code.rawValue)：\(error.localizedDescription)")
+            throw error
         }
-        line("--\(boundary)")
-        line("Content-Disposition: form-data; name=\"\(form.file.field)\"; filename=\"\(form.file.name)\"")
-        line("Content-Type: \(form.file.type)")
-        line("")
-        body.append(form.file.bytes)
-        line("")
-        line("--\(boundary)--")
-        return (body, "multipart/form-data; boundary=\(boundary)")
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        await on.cookies.save(from: http, for: http.url ?? url)
+        return (http.statusCode, String(decoding: data, as: UTF8.self))
     }
 
     /// 在后台解析，不占着界面

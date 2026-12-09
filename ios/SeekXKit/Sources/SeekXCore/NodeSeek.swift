@@ -812,6 +812,9 @@ public enum NodeSeek {
     /// 按开头的字节识别图片格式，认不出时为 nil
     @_spi(SiteAccess) public static func imageType(_ head: Data) -> ImageType? { NodeImage.imageType(head) }
 
+    /// 上传一张 type 格式的图片的表单
+    @_spi(SiteAccess) public static func imageUploadForm(_ bytes: Data, type: ImageType) -> SiteForm { NodeImage.uploadForm(bytes, type) }
+
     /// 上传的图片插入正文的写法
     public static func imageSnippet(_ markdown: String) -> String { NodeImage.imageSnippet(markdown) }
 

@@ -48,7 +48,7 @@ public struct PostScreen: View {
         let visibility = floorVisibility
         EditorScaffold(
             session: composer.target?.session,
-            choices: model.editorChoices,
+            tools: model.editorTools,
             submitting: composer.submitting,
             onSubmit: composer.submit,
             onClose: composer.close,
@@ -70,7 +70,7 @@ public struct PostScreen: View {
             AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
         }
         .risingPage(item: postEditing) { [model] editing in
-            PostEditPage(editor: model.postEditor, editing: editing, choices: model.editorChoices)
+            PostEditPage(editor: model.postEditor, editing: editing, tools: model.editorTools)
         }
         .feeAlert(model.privacy.fee)
         .task { model.open(floor: floor) }

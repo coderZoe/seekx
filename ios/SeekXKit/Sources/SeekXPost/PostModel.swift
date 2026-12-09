@@ -18,6 +18,7 @@ final class PostModel {
     let postEditor: PostEditor
     let privacy: PostPrivacy
     let toasts: ToastState
+    let editorTools: EditorTools
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
@@ -44,10 +45,9 @@ final class PostModel {
         composer = ReplyComposer(replies: forum.replies, drafts: forum.drafts, postId: postId, feed: feed, actions: actions)
         postEditor = PostEditor(replies: forum.replies, drafts: forum.drafts, newPosts: forum.newPosts, postId: postId, feed: feed)
         privacy = PostPrivacy(replies: forum.replies, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
+        editorTools = EditorTools(forum: forum)
     }
 
-    /// 写回复、编辑楼层时的格式按钮、表情这些选择
-    var editorChoices: EditorChoices { forum.editorChoices }
 
     /// 能不能回复、引用、编辑：照网页，锁了的帖子只有管理员能
     var writable: Bool {

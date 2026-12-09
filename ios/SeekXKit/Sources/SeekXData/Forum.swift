@@ -75,6 +75,7 @@ public final class Forum {
 
     /// 收款码和付款
     public let payments: Payments
+    public let imageHost: ImageHost
 
     /// 用户的等级
     public let levels: MemberLevels
@@ -163,6 +164,7 @@ public final class Forum {
         reactions = Reactions(site: site, sessionStore: sessionStore, wallet: wallet, attendance: attendance)
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
+        imageHost = ImageHost(site: site, sessionStore: sessionStore)
         homeSections = HomeSections(site: site, categories: categories, sessionStore: sessionStore)
         accountSecurity = AccountSecurity(site: site, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)

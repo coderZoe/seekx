@@ -19,10 +19,11 @@ private let gripThickness: CGFloat = 4
 private let gripRow: CGFloat = 12
 
 /// 编辑面板的内容：顶栏、正文（输入或预览）、工具栏和表情面板。stickerArea 是表情面板占的高度（键盘收起时），grip 为 true 时顶上有短横、
-/// 顶上这一块按住能拖（onDrag、onDragEnd）；header 不为 nil 时在正文上面、和正文一起上下滚动，accessory 在工具栏上方；canSubmit 为 false 时发送按钮不能点
+/// 顶上这一块按住能拖（onDrag、onDragEnd）；header 不为 nil 时在正文上面、和正文一起上下滚动，accessory 在工具栏上方；canSubmit 为 false 时发送按钮不能点。
+/// 帖子的正文能插入投票、收款码和抽奖：顶栏的插入菜单打开盖满整屏的生成页，生成好了回到正文
 struct EditorPanel<Header: View, Accessory: View>: View {
     let session: EditorSession
-    let choices: EditorChoices
+    let tools: EditorTools
     let keyboard: KeyboardArea
     @Binding var focused: Bool
     @Binding var previewing: Bool
@@ -38,6 +39,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     var onDrag: ((DragGesture.Value) -> Void)?
     var onDragEnd: ((DragGesture.Value) -> Void)?
     @State private var headerHeight: CGFloat = 0
+    @State private var inserting: InsertTool?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,6 +57,19 @@ struct EditorPanel<Header: View, Accessory: View>: View {
             // 键盘弹出来了，表情面板让位
             if now { keyboard.stickers = false }
         }
+        .risingPage(item: $inserting) { tool in
+            tool.page(session, tools: tools) { focused = true }
+        }
+    }
+
+    /// 打开插入工具的生成页；这次编辑里不能用时说明原因
+    private func insert(_ tool: InsertTool) {
+        if let reason = tool.unavailableReason(session) {
+            toasts.show(.hint(reason))
+            return
+        }
+        keyboard.stickers = false
+        inserting = tool
     }
 
     /// 输入或预览，提示排在它下沿上面；有 header 时一起上下滚动，正文最矮占满 header 下面剩下的地方
@@ -86,8 +101,10 @@ struct EditorPanel<Header: View, Accessory: View>: View {
 
     private var toolbar: some View {
         let onStickers: (() -> Void)? = session.kind.stickers ? { toggleStickers() } : nil
+        let choices = tools.choices
         return MarkdownToolbar(
             buffer: session.text,
+            uploads: tools.uploads,
             formatting: choices.formattingShown,
             postSyntax: session.kind.postSyntax,
             stickersOpen: keyboard.stickers,
@@ -99,6 +116,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
 
     private var stickers: some View {
         let buffer = session.text
+        let choices = tools.choices
         return StickerPanel(group: choices.stickerGroup, onGroup: choices.chooseStickerGroup) { sticker in
             buffer.insert(NodeSeek.stickerSnippet(sticker))
         }
@@ -114,12 +132,13 @@ struct EditorPanel<Header: View, Accessory: View>: View {
             PanelBar(
                 session: session,
                 previewing: previewing,
-                formattingShown: choices.formattingShown,
+                formattingShown: tools.choices.formattingShown,
                 canSubmit: canSubmit,
                 submitting: submitting,
                 onClose: onClose,
                 onPreview: showPreview,
-                onToggleFormatting: choices.toggleFormatting,
+                onToggleFormatting: tools.choices.toggleFormatting,
+                onInsert: session.kind.postSyntax ? { insert($0) } : nil,
                 onSubmit: onSubmit
             )
         }
@@ -152,7 +171,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     }
 }
 
-/// 面板的顶栏：左边关闭和标题；右边内容和预览、格式、发送。格式显示或隐藏工具栏里的格式按钮
+/// 面板的顶栏：左边关闭和标题；右边内容和预览、格式、插入（onInsert 不为 nil 时）、发送。格式显示或隐藏工具栏里的格式按钮
 private struct PanelBar: View {
     let session: EditorSession
     let previewing: Bool
@@ -162,6 +181,7 @@ private struct PanelBar: View {
     let onClose: () -> Void
     let onPreview: (Bool) -> Void
     let onToggleFormatting: () -> Void
+    let onInsert: ((InsertTool) -> Void)?
     let onSubmit: () -> Void
 
     var body: some View {
@@ -177,9 +197,31 @@ private struct PanelBar: View {
             }
             .foregroundStyle(formattingShown ? Theme.primary : Theme.onSurfaceVariant)
             .disabled(previewing)
+            if let onInsert {
+                InsertMenu(session: session, onInsert: onInsert).disabled(previewing)
+            }
             CircleIconButton(session.kind.submitIcon, label: session.kind.submitLabel, size: sendButtonSize, busy: submitting, action: onSubmit)
                 .disabled(!canSubmit)
                 .padding(.leading, sendButtonGap)
+        }
+    }
+}
+
+/// 插入工具的菜单：点一项先关菜单再调 onInsert；这次编辑里不能用的工具变淡，点了也调 onInsert，由它说明原因
+private struct InsertMenu: View {
+    let session: EditorSession
+    let onInsert: (InsertTool) -> Void
+    @State private var open = false
+
+    var body: some View {
+        PlainIconButton("插入", action: { open = true }) {
+            Image(editor: .toolbar).sized(barIconSize)
+        }
+        .foregroundStyle(open ? Theme.primary : Theme.onSurfaceVariant)
+        .popupMenu(isPresented: $open) {
+            ForEach(InsertTool.allCases) { tool in
+                PopupMenuItem(tool.label, icon: tool.icon, unavailable: tool.unavailableReason(session) != nil) { onInsert(tool) }
+            }
         }
     }
 }

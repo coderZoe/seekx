@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /* 数据层的可调参数 */
@@ -108,3 +109,6 @@ let levelFreshTime: Duration = .seconds(5 * 60)
 /// 绑 Telegram 时，后台打开站点设置页、加载 Telegram 的登录组件，到授权页交给用户最多等多久。和过验证的隐藏网页一样给 45 秒：
 /// 要开一个站点网页、再从 telegram.org 取脚本，网络慢时更久；连不上 telegram.org 时组件既不报错也不回应，不设上限会一直等。授权页出来以后由用户操作，不再计时
 let telegramPageTimeout: Duration = .seconds(45)
+
+/// 图片超过图床上限、或者格式图床不收要重新编码时 JPEG 的画质。0.85 是画质和体积常用的平衡点，看不出糊，体积小很多
+nonisolated let imageCompressQuality: CGFloat = 0.85

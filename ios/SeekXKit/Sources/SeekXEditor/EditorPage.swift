@@ -19,7 +19,7 @@ public enum StartFocus: Sendable {
 public struct EditorPage<Accessory: View>: View {
     private let session: EditorSession
     private let titleText: EditorBuffer?
-    private let choices: EditorChoices
+    private let tools: EditorTools
     private let submitting: Bool
     private let sent: Bool
     private let afterSent: (() -> Void)?
@@ -36,7 +36,7 @@ public struct EditorPage<Accessory: View>: View {
     public init(
         session: EditorSession,
         title: EditorBuffer?,
-        choices: EditorChoices,
+        tools: EditorTools,
         submitting: Bool,
         sent: Bool,
         afterSent: (() -> Void)? = nil,
@@ -47,7 +47,7 @@ public struct EditorPage<Accessory: View>: View {
     ) {
         self.session = session
         titleText = title
-        self.choices = choices
+        self.tools = tools
         self.submitting = submitting
         self.sent = sent
         self.afterSent = afterSent
@@ -73,7 +73,7 @@ public struct EditorPage<Accessory: View>: View {
             let stickerArea = keyboard.stickers && !previewing ? max(keyboard.panelHeight - proxy.safeAreaInsets.bottom, 0) : 0
             EditorPanel(
                 session: session,
-                choices: choices,
+                tools: tools,
                 keyboard: keyboard,
                 focused: $focused,
                 previewing: $previewing,

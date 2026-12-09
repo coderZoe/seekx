@@ -23,7 +23,7 @@ private enum SheetStop {
 /// 页面的提示由这里显示：面板收起时排在页面底部浮着的控件（离底边 floating 高）上面，开着时在面板的工具栏上面
 public struct EditorScaffold<Page: View>: View {
     private let session: EditorSession?
-    private let choices: EditorChoices
+    private let tools: EditorTools
     private let submitting: Bool
     private let onSubmit: () -> Void
     private let onClose: () -> Void
@@ -41,7 +41,7 @@ public struct EditorScaffold<Page: View>: View {
 
     public init(
         session: EditorSession?,
-        choices: EditorChoices,
+        tools: EditorTools,
         submitting: Bool,
         onSubmit: @escaping () -> Void,
         onClose: @escaping () -> Void,
@@ -50,7 +50,7 @@ public struct EditorScaffold<Page: View>: View {
         @ViewBuilder page: @escaping (_ covered: CGFloat) -> Page
     ) {
         self.session = session
-        self.choices = choices
+        self.tools = tools
         self.submitting = submitting
         self.onSubmit = onSubmit
         self.onClose = onClose
@@ -99,7 +99,7 @@ public struct EditorScaffold<Page: View>: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: full ? 0 : sheetCorner, topTrailingRadius: full ? 0 : sheetCorner)
         return EditorPanel(
             session: session,
-            choices: choices,
+            tools: tools,
             keyboard: keyboard,
             focused: $focused,
             previewing: $previewing,

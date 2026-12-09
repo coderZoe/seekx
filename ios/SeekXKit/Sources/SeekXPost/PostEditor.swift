@@ -102,13 +102,13 @@ final class PostEditor {
 struct PostEditPage: View {
     let editor: PostEditor
     let editing: PostEditing
-    let choices: EditorChoices
+    let tools: EditorTools
 
     var body: some View {
         EditorPage(
             session: editing.session,
             title: editing.title,
-            choices: choices,
+            tools: tools,
             submitting: editor.submitting,
             sent: editing.sent,
             onSubmit: editor.submit,

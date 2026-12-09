@@ -19,6 +19,8 @@ final class NoticeModel {
     private(set) var replyTo: CommentNotice?
     private(set) var editor: EditorSession?
     private(set) var sending = false
+    /// 回复时上传图片、插入投票和收款码
+    let editorTools: EditorTools
 
     /// 这一页开着时见到的还没看过的通知
     private var fresh: Set<Int> = []
@@ -45,6 +47,7 @@ final class NoticeModel {
         reactions = forum.reactions
         replies = forum.replies
         drafts = forum.drafts
+        editorTools = EditorTools(forum: forum)
         let toasts = ToastState()
         self.toasts = toasts
         actions = Work { toasts.show(.failed($0.userMessage)) }
@@ -194,7 +197,7 @@ public struct NoticeScreen: View {
     public var body: some View {
         EditorScaffold(
             session: model.editor,
-            choices: forum.editorChoices,
+            tools: model.editorTools,
             submitting: model.sending,
             onSubmit: model.sendReply,
             onClose: model.closeReply,

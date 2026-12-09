@@ -140,6 +140,11 @@ enum NodeImage {
 
     /// 上传的图片插入正文的写法：单独占一行，和插件一致
     static func imageSnippet(_ markdown: String) -> String { "\n\(markdown)\n" }
+
+    /// 上传一张图片的表单：只有图片这一个文件，文件名照扩展名起
+    static func uploadForm(_ bytes: Data, _ type: ImageType) -> SiteForm {
+        SiteForm(fields: [], file: SiteFile(field: fileField, name: "image.\(type.fileExtension)", type: type.mime, bytes: bytes))
+    }
 }
 
 /// 读出 JSON 对象最外层每个键对应的值的原文，原样转交时用（键的顺序、数字的写法都不变）

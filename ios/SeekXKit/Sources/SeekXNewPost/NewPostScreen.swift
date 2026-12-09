@@ -23,6 +23,8 @@ final class NewPostModel {
     /// 发内版前的扣费确认
     let fee = FeeConfirm()
     let toasts: ToastState
+    /// 上传图片、插入投票和收款码
+    let editorTools: EditorTools
     /// 发出去以后不为 nil，页面收起并打开新帖子
     private(set) var published: PublishedPost?
     private(set) var submitting = false
@@ -40,6 +42,7 @@ final class NewPostModel {
         self.title = title
         session = EditorSession(title: "", text: content, postId: nil)
         self.categoryKey = categoryKey
+        editorTools = EditorTools(forum: forum)
         keeper = DraftKeeper(drafts: forum.drafts, target: .newPost, title: title, text: content, original: nil)
         let toasts = ToastState()
         self.toasts = toasts
@@ -110,7 +113,7 @@ public struct NewPostScreen: View {
         EditorPage(
             session: model.session,
             title: model.title,
-            choices: forum.editorChoices,
+            tools: model.editorTools,
             submitting: model.submitting,
             sent: model.published != nil,
             afterSent: { [onPublished] in

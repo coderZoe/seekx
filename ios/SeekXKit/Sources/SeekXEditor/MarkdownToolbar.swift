@@ -1,3 +1,4 @@
+import PhotosUI
 import SeekXCore
 import SeekXUI
 import SwiftUI
@@ -24,10 +25,12 @@ enum ToolMenu {
     case fold
 }
 
-/// Markdown 工具栏，放在键盘上方，按钮和网页编辑器一样，每行 9 格，第一行最后一格展开其余的行：formatting 为 false 时只留表情；
-/// onStickers 为 nil 时没有表情按钮；postSyntax 为 true 时多提示块和折叠；expanded 是展开了其余的行
+/// Markdown 工具栏，放在键盘上方，按钮和网页编辑器一样，每行 9 格，第一行最后一格展开其余的行：formatting 为 false 时只留表情、图片；
+/// onStickers 为 nil 时没有表情按钮；postSyntax 为 true 时多提示块和折叠；expanded 是展开了其余的行。
+/// 图片按钮从系统相册选图上传（最多 `maxImages` 张），当前账号还没授权图床时先确认授权；上传进度写在按钮上面
 struct MarkdownToolbar: View {
     let buffer: EditorBuffer
+    let uploads: ImageUploads
     let formatting: Bool
     let postSyntax: Bool
     let stickersOpen: Bool
@@ -36,11 +39,15 @@ struct MarkdownToolbar: View {
     let onToggleExpanded: () -> Void
     @State private var confirmingClear = false
     @State private var alertFold = AlertFold.fixed
+    @State private var askingAuthorization = false
+    @State private var picking = false
+    @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
         let inserts = insertTools
         VStack(spacing: 0) {
             Rectangle().fill(Theme.hairline).frame(height: 1)
+            ImageUploadStatus(uploads: uploads)
             if formatting {
                 let tools = inserts + formatTools
                 ToolRow(tools: Array(tools.prefix(columns - 1)), buffer: buffer, alertFold: $alertFold) {
@@ -64,11 +71,23 @@ struct MarkdownToolbar: View {
         .modal(isPresented: $confirmingClear) {
             ActionPanel(title: "清空输入框里的全部内容？", actions: [DialogAction("清空", destructive: true, action: buffer.clear)])
         }
+        .modal(isPresented: $askingAuthorization) {
+            ImageAuthDialog(auth: uploads.authorization) { picking = true }
+        }
+        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: maxImages, selectionBehavior: .ordered, matching: .images)
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            uploads.upload(items, into: buffer)
+            picked = []
+        }
     }
 
     private var insertTools: [EditorTool] {
-        guard let onStickers else { return [] }
-        return [EditorTool(icon: Image(editor: .sticker), label: "表情", active: stickersOpen, action: onStickers)]
+        let image = EditorTool(icon: Image(editor: .formatImage), label: "图片") {
+            if uploads.authorization.authorized { picking = true } else { askingAuthorization = true }
+        }
+        guard let onStickers else { return [image] }
+        return [EditorTool(icon: Image(editor: .sticker), label: "表情", active: stickersOpen, action: onStickers), image]
     }
 
     private var formatTools: [EditorTool] {

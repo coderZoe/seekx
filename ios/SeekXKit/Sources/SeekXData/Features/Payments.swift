@@ -32,6 +32,12 @@ public final class Payments {
         }
     }
 
+    /// 插进正文的收款码，收款人是我；refId、amount 是生成页填的字，不能生成（不是数字、没登录）时为 nil
+    public func snippet(refId: String, description: String, amount: String, onetime: Bool) -> String? {
+        guard let me = sessionStore.user?.uid else { return nil }
+        return NodeSeek.receiveSnippet(memberId: me, refId: refId, description: description, amount: amount, onetime: onetime)
+    }
+
     /// 付款前向站点确认收款人，返回站点给的名字（没给时为 nil），付款面板里用它
     public func prepare(_ code: ReceiveCode) async throws -> String? {
         _ = try sessionStore.requireUser("登录后才能付款")

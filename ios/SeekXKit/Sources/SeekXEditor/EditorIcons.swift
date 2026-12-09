@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 编辑器自己的图标，Android 编辑器的矢量图转成的 SVG：画成模板图，颜色跟着字色
 enum EditorIcon: String {
-    case clear, expandMore, formatAlert, formatBold, formatBullets, formatCode, formatDivider, formatFold, formatHeading, formatImage, formatItalic, formatLink, formatMessage, formatNumbers, formatQuote, formatSize, formatStrike, formatTable, lockOpen, lottery, redo, sticker, toolbar, undo, vote
+    case clear, dateRange, expandMore, formatAlert, formatBold, formatBullets, formatCode, formatDivider, formatFold, formatHeading, formatImage, formatItalic, formatLink, formatMessage, formatNumbers, formatQuote, formatSize, formatStrike, formatTable, lockOpen, lottery, redo, sticker, toolbar, undo, vote
 }
 
 extension Image {
