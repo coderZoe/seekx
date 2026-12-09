@@ -176,6 +176,30 @@ private struct AccountPage: View {
             TelegramScreen(forum: forum) { nav.close() }
         case .signInHistory:
             SignInHistoryScreen(forum: forum) { nav.close() }
+        case .about(let focus):
+            AboutScreen(forum: forum, focus: focus) {
+                nav.close()
+            } onOpenChat: { uid, name in
+                nav.open(.chat(uid: uid, name: name), from: column)
+            } onOpen: { entry in
+                nav.open(.account(entry), from: column)
+            }
+        case .aboutNodeSeek:
+            AboutNodeSeekScreen {
+                nav.close()
+            } onOpenPost: { postId in
+                nav.open(.post(id: postId, title: nil, floor: nil, commentCount: nil), from: column)
+            }
+        case .privacy:
+            PrivacyScreen { nav.close() }
+        case .licenses:
+            LicensesScreen {
+                nav.close()
+            } onOpen: { name in
+                nav.open(.account(.license(name)), from: column)
+            }
+        case .license(let name):
+            LicenseScreen(name: name) { nav.close() }
         case .quickTools:
             QuickToolsScreen(forum: forum) {
                 nav.close()

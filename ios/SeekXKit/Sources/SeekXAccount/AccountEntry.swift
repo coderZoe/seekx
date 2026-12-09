@@ -24,6 +24,8 @@ public enum AccountEntry: Hashable, Sendable {
     case aboutNodeSeek
     case privacy
     case licenses
+    /// 开源许可里一项的许可证原文，name 是开源许可页上的名字
+    case license(String)
     case coinRecords
     case stardustRecords
 }
