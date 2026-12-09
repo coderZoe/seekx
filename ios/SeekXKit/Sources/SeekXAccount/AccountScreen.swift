@@ -22,7 +22,7 @@ private let bannerSpinner: CGFloat = 14
 private let appearances: [Appearance] = [.system, .light, .dark]
 
 /// 清空缓存前写清删哪些
-private let clearCacheScope = "清空图片和网页的缓存、通知里存的楼层摘录、浏览历史和搜索历史"
+private let clearCacheScope = "清空图片和网页的缓存、通知里存的楼层摘录、浏览历史、搜索历史和草稿"
 
 /// "我"页的数据：每次页面出现时悄悄重新取自己的资料和今天的进度，下拉时等取完；出错原因提示在底部标签共用的 toasts 里。
 /// 登录着时顺带在后台取一遍首页显示的版块，通用设置页打开就有

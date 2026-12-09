@@ -66,6 +66,10 @@ public struct GeneralSettingsScreen: View {
                             }
                         }
                     }
+                    GroupTitle("编辑")
+                    GroupCard {
+                        SwitchRow("草稿", isOn: $settings.offerDrafts)
+                    }
                 }
                 .padding(.top, topGap)
                 .padding(.bottom, 16)

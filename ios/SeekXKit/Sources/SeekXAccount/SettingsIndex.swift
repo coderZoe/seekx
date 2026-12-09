@@ -78,6 +78,7 @@ let settingItems: [SettingItem] = [
     .page("隐藏高权限帖", "通用设置 › 过滤", .general, .generalSettings(focus: "隐藏高权限帖"), "阅读等级", "权限"),
     .page("不显示置顶帖", "通用设置 › 过滤", .general, .generalSettings(focus: "不显示置顶帖"), "置顶"),
     .page("屏蔽的人的回复", "通用设置 › 过滤", .general, .generalSettings(focus: "屏蔽的人的回复"), "屏蔽", "回复", needsLogin: true),
+    .page("草稿", "通用设置 › 编辑", .general, .generalSettings(focus: "草稿"), "草稿箱", "自动保存"),
     .page("账号与安全", "我", .security, .security, "安全", needsLogin: true),
     .page("修改密码", "账号与安全", .security, .changePassword, "密码", "改密码", needsLogin: true),
     .page("两步验证", "账号与安全", .security, .twoFactor, "2FA", "验证器", "二次验证", needsLogin: true),

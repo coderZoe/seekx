@@ -8,6 +8,7 @@ private let showLevelsKey = "settings.showLevels"
 private let showSignaturesKey = "settings.showSignatures"
 private let blockedRepliesKey = "settings.blockedReplies"
 private let appearanceKey = "settings.appearance"
+private let offerDraftsKey = "settings.offerDrafts"
 
 /// app 的外观：跟着系统，或者一直浅色、一直深色
 public enum Appearance: String, CaseIterable, Sendable {
@@ -59,6 +60,11 @@ public final class Settings {
         didSet { defaults.set(appearance.rawValue, forKey: appearanceKey) }
     }
 
+    /// 打开编辑框时拿出没发出去的草稿接着写；关掉时照样存，只是不拿出来
+    public var offerDrafts: Bool {
+        didSet { defaults.set(offerDrafts, forKey: offerDraftsKey) }
+    }
+
     init() {
         markVisited = defaults.object(forKey: markVisitedKey) as? Bool ?? true
         hideHighLevelPosts = defaults.object(forKey: hideHighLevelPostsKey) as? Bool ?? true
@@ -67,5 +73,6 @@ public final class Settings {
         showSignatures = defaults.object(forKey: showSignaturesKey) as? Bool ?? false
         blockedReplies = (defaults.string(forKey: blockedRepliesKey)).flatMap(BlockedReplies.init(rawValue:)) ?? .hidden
         appearance = defaults.string(forKey: appearanceKey).flatMap(Appearance.init(rawValue:)) ?? .system
+        offerDrafts = defaults.object(forKey: offerDraftsKey) as? Bool ?? true
     }
 }

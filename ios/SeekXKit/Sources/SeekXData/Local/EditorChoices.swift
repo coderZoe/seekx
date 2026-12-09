@@ -1,30 +1,66 @@
 import Foundation
 import Observation
 
+private let formattingKey = "editor.formatting"
+private let expandedKey = "editor.toolbar-expanded"
+private let stickerGroupKey = "editor.sticker-group"
 private let chatMarkdownKey = "editor.chat-markdown"
 
-/// 编辑器记住的选择，按账号记在本机：私信按不按 Markdown 发。没登录时用默认值，改了也不记
+/// 编辑器记住的选择，按账号记在本机：编辑面板显示不显示格式按钮、工具栏展开没有、表情面板停在哪一组、私信按不按 Markdown 发。
+/// 没登录时用默认值，改了也不记
 @Observable
 public final class EditorChoices {
+    /// 编辑面板显示格式按钮，默认显示
+    public private(set) var formattingShown = true
+
+    /// 工具栏展开了其余的行，默认不展开
+    public private(set) var toolbarExpanded = false
+
+    /// 表情面板上次切到的那一组的组名，还没切过时为 nil
+    public private(set) var stickerGroup: String?
+
     /// 私信按 Markdown 发，默认关，和网页一样记住上次的选择
-    public private(set) var chatMarkdown: Bool
+    public private(set) var chatMarkdown = false
 
     @ObservationIgnored private let sessionStore: SessionStore
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init(sessionStore: SessionStore) {
         self.sessionStore = sessionStore
-        chatMarkdown = false
         load(sessionStore.identity)
         sessionStore.followIdentity { [weak self] who in self?.load(who) }
     }
 
+    public func toggleFormatting() {
+        formattingShown.toggle()
+        remember(formattingShown, formattingKey)
+    }
+
+    public func toggleToolbar() {
+        toolbarExpanded.toggle()
+        remember(toolbarExpanded, expandedKey)
+    }
+
+    public func chooseStickerGroup(_ name: String) {
+        stickerGroup = name
+        remember(name, stickerGroupKey)
+    }
+
     public func toggleChatMarkdown() {
         chatMarkdown.toggle()
-        if let uid = sessionStore.identity.uid { defaults.set(chatMarkdown, forKey: AccountDefaults.key(chatMarkdownKey, uid)) }
+        remember(chatMarkdown, chatMarkdownKey)
+    }
+
+    /// 登录着时按账号记下来
+    private func remember(_ value: Any, _ key: String) {
+        if let uid = sessionStore.identity.uid { defaults.set(value, forKey: AccountDefaults.key(key, uid)) }
     }
 
     private func load(_ who: Identity) {
-        chatMarkdown = who.uid.flatMap { defaults.object(forKey: AccountDefaults.key(chatMarkdownKey, $0)) as? Bool } ?? false
+        func stored(_ key: String) -> Any? { who.uid.flatMap { defaults.object(forKey: AccountDefaults.key(key, $0)) } }
+        formattingShown = stored(formattingKey) as? Bool ?? true
+        toolbarExpanded = stored(expandedKey) as? Bool ?? false
+        stickerGroup = stored(stickerGroupKey) as? String
+        chatMarkdown = stored(chatMarkdownKey) as? Bool ?? false
     }
 }

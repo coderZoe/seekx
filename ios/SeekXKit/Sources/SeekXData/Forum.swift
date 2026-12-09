@@ -106,6 +106,15 @@ public final class Forum {
     /// 编辑器记住的选择，按账号记
     public let editorChoices: EditorChoices
 
+    /// 没发出去的草稿，按账号存在本机
+    public let drafts: Drafts
+
+    /// 回帖、编辑楼层和主楼
+    public let replies: Replies
+
+    /// 发新帖
+    public let newPosts: NewPosts
+
     /// 本机存的缓存，"我"页的清空缓存用
     public let cache: LocalCache
 
@@ -164,7 +173,11 @@ public final class Forum {
         let floors = FloorSnippets(sessionStore: sessionStore) { try await posts.page(postId: $0, page: $1) }
         notices = Notices(site: site, sessionStore: sessionStore, floors: floors, unread: unread) { chats.systemConversation }
         editorChoices = EditorChoices(sessionStore: sessionStore)
-        cache = LocalCache(images: images, webData: webData, snippets: floors, history: history, searchHistory: searchHistory)
+        let drafts = Drafts(sessionStore: sessionStore, settings: settings)
+        self.drafts = drafts
+        replies = Replies(site: site)
+        newPosts = NewPosts(site: site, categories: categories, sessionStore: sessionStore)
+        cache = LocalCache(images: images, webData: webData, snippets: floors, history: history, searchHistory: searchHistory, drafts: drafts)
     }
 
 }
