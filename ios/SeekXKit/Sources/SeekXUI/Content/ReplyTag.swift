@@ -53,7 +53,7 @@ public struct ReplyTag: View {
         let label = HStack(spacing: tagInnerGap) {
             if first { Image(icon: .reply).sized(tagIcon).foregroundStyle(Theme.primary) }
             Avatar(uid: reply.uid, size: tagAvatar)
-            Text("#\(reply.floor)").textStyle(.labelMedium).foregroundStyle(Theme.primary).lineLimit(1).fixedSize()
+            Text(verbatim: "#\(reply.floor)").textStyle(.labelMedium).foregroundStyle(Theme.primary).lineLimit(1).fixedSize()
         }
         .padding(.leading, first ? tagEdge : tagGap)
         .padding(.trailing, last ? tagEdge : tagGap)

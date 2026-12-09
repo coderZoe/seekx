@@ -188,7 +188,7 @@ private struct WinnerRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(entry.floor.floor)楼").textStyle(.bodyMedium).foregroundStyle(Theme.primary).padding(.leading, nameGap)
+                Text(verbatim: "\(entry.floor.floor)楼").textStyle(.bodyMedium).foregroundStyle(Theme.primary).padding(.leading, nameGap)
                 Image(icon: .arrowRight).sized(20).foregroundStyle(Theme.primary)
             }
             .padding(.horizontal, 16)

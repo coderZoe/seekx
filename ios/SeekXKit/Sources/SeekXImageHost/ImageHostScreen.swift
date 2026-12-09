@@ -148,7 +148,7 @@ public struct ImageHostScreen: View {
         VStack(spacing: 0) {
             if let selected {
                 TopBar(lined: scrolled) {
-                    Text("已选 \(selected.count) 张").textStyle(.titleLarge)
+                    Text(verbatim: "已选 \(selected.count) 张").textStyle(.titleLarge)
                 } navigation: {
                     PlainIconButton("退出选择", action: model.endSelecting) { Image(icon: .close) }
                 } actions: {

@@ -148,7 +148,7 @@ struct AllTitle: View {
             HStack(spacing: 6) {
                 Text(text).textStyle(.titleMedium)
                 if let count {
-                    Text("\(count)").textStyle(.bodySmall).foregroundStyle(Theme.outline)
+                    Text(verbatim: "\(count)").textStyle(.bodySmall).foregroundStyle(Theme.outline)
                 }
             }
             .sectionTitlePadding()
@@ -229,7 +229,7 @@ struct FloorHead: View {
                     .padding(.leading, 8)
             }
         } floor: {
-            Text("#\(comment.floor)").textStyle(.labelSmall).foregroundStyle(Theme.fadedText).lineLimit(1)
+            Text(verbatim: "#\(comment.floor)").textStyle(.labelSmall).foregroundStyle(Theme.fadedText).lineLimit(1)
         }
     }
 }
@@ -588,7 +588,7 @@ struct ReplyList: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 1.5).fill(Theme.primary).frame(width: 3, height: 14)
-                Text("\(entries.count) 条回复").textStyle(.labelLarge)
+                Text(verbatim: "\(entries.count) 条回复").textStyle(.labelLarge)
             }
             ForEach(entries, id: \.comment.floor) { entry in
                 let floor = entry.comment.floor
