@@ -6,13 +6,16 @@ private let barSpinner: CGFloat = 14
 private let barShadeTail: CGFloat = 16
 
 /// 全屏看图，放在 `.modal` 里：黑底，左右滑换图，双指缩放、放大后拖着挪，双击放大或还原，单击或者往下拖关掉，长按存进相册。
-/// 一组图时从第 start 张（从 0 数）开始，顶上写第几张、一共几张；停在最后一张时调 onReachEnd，loadingMore 为 true 时计数后面转圈
+/// 一组图时从第 start 张（从 0 数）开始，顶上写第几张、一共几张；停在最后一张时调 onReachEnd，loadingMore 为 true 时计数后面转圈。
+/// copyable 时长按菜单里多一项"复制链接"；有 onDelete 时多一项"删除"，点了先关掉看图，再调 onDelete，参数是第几张
 public struct ImageViewer: View {
     private let urls: [String]
     private let start: Int
     private let counted: Bool
     private let loadingMore: Bool
     private let onReachEnd: () -> Void
+    private let copyable: Bool
+    private let onDelete: ((Int) -> Void)?
     @State private var shown: Int
     @State private var settled: Int
     /// 往下拖了多远（0 到 1），黑底和顶栏跟着变淡
@@ -23,12 +26,21 @@ public struct ImageViewer: View {
     @Environment(ModalPresentation.self) private var modal
 
     /// 看一组图
-    public init(urls: [String], start: Int, loadingMore: Bool = false, onReachEnd: @escaping () -> Void = {}) {
+    public init(
+        urls: [String],
+        start: Int,
+        loadingMore: Bool = false,
+        onReachEnd: @escaping () -> Void = {},
+        copyable: Bool = false,
+        onDelete: ((Int) -> Void)? = nil
+    ) {
         self.urls = urls
         self.start = start
         counted = true
         self.loadingMore = loadingMore
         self.onReachEnd = onReachEnd
+        self.copyable = copyable
+        self.onDelete = onDelete
         _shown = State(initialValue: start)
         _settled = State(initialValue: start)
     }
@@ -40,6 +52,8 @@ public struct ImageViewer: View {
         counted = false
         loadingMore = false
         onReachEnd = {}
+        copyable = false
+        onDelete = nil
         _shown = State(initialValue: 0)
         _settled = State(initialValue: 0)
     }
@@ -65,7 +79,12 @@ public struct ImageViewer: View {
         .onChange(of: ReachState(page: settled, count: urls.count, loading: loadingMore), initial: true) { _, now in
             if !now.loading, now.page == now.count - 1 { onReachEnd() }
         }
-        .photoSaving($saving, toasts: toasts)
+        .photoSaving($saving, toasts: toasts, copyable: copyable, onDelete: onDelete.map { delete in
+            { [urls, modal] url in
+                guard let index = urls.firstIndex(of: url) else { return }
+                modal.dismiss { delete(index) }
+            }
+        })
     }
 
     private var events: ViewerEvents {

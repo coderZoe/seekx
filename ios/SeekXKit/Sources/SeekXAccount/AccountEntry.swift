@@ -35,11 +35,11 @@ public enum AccountEntry: Hashable, Sendable {
 
 /// 快捷功能里的一项，照网页首页"快捷功能区"的顺序排；needsLogin 为 true 的登录后才有；alsoTab 为 true 的也放在底部栏首页右边那一格，放在那里时这里不列出
 public enum QuickTool: Hashable, CaseIterable, Sendable {
-    case award, rulings, lottery, invite, providers, friends
+    case award, rulings, lottery, invite, providers, friends, imageHost
 
     var needsLogin: Bool {
         switch self {
-        case .rulings, .invite: true
+        case .rulings, .invite, .imageHost: true
         case .award, .lottery, .providers, .friends: false
         }
     }
@@ -54,6 +54,7 @@ public enum QuickTool: Hashable, CaseIterable, Sendable {
         case .invite: "邀请好友"
         case .providers: "合作商家"
         case .friends: "友站链接"
+        case .imageHost: "图床管理"
         }
     }
 
@@ -66,6 +67,7 @@ public enum QuickTool: Hashable, CaseIterable, Sendable {
         case .invite: "lineKey"
         case .providers: "lineHandshake"
         case .friends: "lineLink"
+        case .imageHost: "linePhotoLibrary"
         }
         return Image(decorative: name, bundle: .module)
     }

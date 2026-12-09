@@ -4,15 +4,18 @@ import UIKit
 
 extension View {
     /// 看图时长按后问要不要存进相册：url 不为 nil 时从下面弹出"保存图片"，点了把这张图原来的文件存进相册，存好、存不了在 toasts 里提示；
-    /// 没有"添加照片"的权限时问要不要去系统设置打开。看图时状态栏藏着，这几层也不显示它
-    func photoSaving(_ url: Binding<String?>, toasts: ToastState) -> some View {
-        modifier(PhotoSavingPrompt(url: url, toasts: toasts))
+    /// 没有"添加照片"的权限时问要不要去系统设置打开。copyable 时多一项"复制链接"，有 onDelete 时最后多一项"删除"，参数是这张图的地址。
+    /// 看图时状态栏藏着，这几层也不显示它
+    func photoSaving(_ url: Binding<String?>, toasts: ToastState, copyable: Bool = false, onDelete: ((String) -> Void)? = nil) -> some View {
+        modifier(PhotoSavingPrompt(url: url, toasts: toasts, copyable: copyable, onDelete: onDelete))
     }
 }
 
 private struct PhotoSavingPrompt: ViewModifier {
     @Binding var url: String?
     let toasts: ToastState
+    let copyable: Bool
+    let onDelete: ((String) -> Void)?
     @State private var needsSettings = false
     @Environment(\.siteImageFile) private var file
     @Environment(\.openURL) private var openURL
@@ -20,7 +23,7 @@ private struct PhotoSavingPrompt: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modal(item: $url) { url in
-                ActionPanel(actions: [DialogAction("保存图片") { save(url) }])
+                ActionPanel(actions: actions(url))
                     .statusBarHidden()
             }
             .modal(isPresented: $needsSettings) {
@@ -31,6 +34,17 @@ private struct PhotoSavingPrompt: ViewModifier {
                 )
                 .statusBarHidden()
             }
+    }
+
+    private func actions(_ url: String) -> [DialogAction] {
+        var actions = [DialogAction("保存图片") { save(url) }]
+        if copyable {
+            actions.append(DialogAction("复制链接") { [toasts] in Clipboard.copy(url, toasts: toasts) })
+        }
+        if let onDelete {
+            actions.append(DialogAction("删除", destructive: true) { onDelete(url) })
+        }
+        return actions
     }
 
     private func save(_ url: String) {

@@ -72,6 +72,7 @@ let settingItems: [SettingItem] = [
     .tool(.invite, "邀请码", "邀请"),
     .tool(.providers, "商家", "服务商"),
     .tool(.friends, "友站", "友链"),
+    .tool(.imageHost, "图床", "NodeImage", "图片"),
     .page("通用设置", "我", .general, .generalSettings(focus: nil), "设置"),
     .page("首页显示的版块", "通用设置", .general, .generalSettings(focus: nil), "版块", "分区", needsLogin: true),
     .page("标出看过的帖子", "通用设置 › 显示", .general, .generalSettings(focus: "标出看过的帖子"), "已读", "看过"),

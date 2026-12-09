@@ -1,5 +1,6 @@
 import SeekXAccount
 import SeekXData
+import SeekXImageHost
 import SeekXLottery
 import SeekXMessages
 import SeekXPost
@@ -293,6 +294,8 @@ private struct AccountPage: View {
             }
         case .tool(.lottery):
             LotteryMakerScreen { nav.close() }
+        case .tool(.imageHost):
+            ImageHostScreen(forum: forum) { nav.close() }
         case .tool(.invite):
             InviteScreen(forum: forum) { nav.close() }
         case .tool(.providers):
