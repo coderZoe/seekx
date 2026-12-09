@@ -9,7 +9,7 @@ private let cardGap: CGFloat = 12
 /// 第一次加载时画的占位卡片数，屏幕外的不会画出来
 private let boneCards = 10
 
-/// 一列人，每人一张卡片，点一张进这个人的主页
+/// 一列人，每人一张卡片，点一张进这个人的主页；放在外面给的滚动区里
 public struct MemberList: View {
     private let members: [MemberSummary]
     private let onOpenProfile: (MemberSummary) -> Void
@@ -20,16 +20,14 @@ public struct MemberList: View {
     }
 
     public var body: some View {
-        ScrollView {
-            LazyVStack(spacing: cardGap) {
-                ForEach(members, id: \.uid) { member in
-                    Button { onOpenProfile(member) } label: { MemberCard(member: member) }
-                        .buttonStyle(.highlight)
-                        .clipShape(RoundedRectangle(cornerRadius: cardRadius))
-                }
+        LazyVStack(spacing: cardGap) {
+            ForEach(members, id: \.uid) { member in
+                Button { onOpenProfile(member) } label: { MemberCard(member: member) }
+                    .buttonStyle(.highlight)
+                    .clipShape(RoundedRectangle(cornerRadius: cardRadius))
             }
-            .padding(listPadding)
         }
+        .padding(listPadding)
     }
 }
 
@@ -58,13 +56,13 @@ public struct MemberResults: View {
             if members.isEmpty {
                 StatusView(icon: Image(icon: .person), title: "没有找到用户")
             } else {
-                MemberList(members, onOpenProfile: onOpenProfile)
+                ScrollView { MemberList(members, onOpenProfile: onOpenProfile) }
             }
         }
     }
 }
 
-/// 名单还在取时的占位：几张和真卡片一样排版的卡片，比屏幕高的部分裁掉
+/// 名单还在取时的占位：几张和真卡片一样排版的卡片，铺满给它的地方，多出来的部分裁掉
 public struct MemberListBone: View {
     public init() {}
 

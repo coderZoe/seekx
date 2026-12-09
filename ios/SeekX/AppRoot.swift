@@ -115,8 +115,12 @@ private struct RoutePage: View {
                 } onEditProfile: {
                     nav.open(.account(.editProfile), from: column)
                 }
-            case .follows:
-                Placeholder(text: "关注和粉丝之后做")
+            case .follows(let tab):
+                FollowListScreen(forum: forum, tab: tab) {
+                    nav.close()
+                } onOpenProfile: { uid, name in
+                    nav.open(.profile(uid: uid, name: name), from: column)
+                }
             case .notices(let tab):
                 NoticeScreen(forum: forum, tab: tab) {
                     nav.close()
