@@ -160,6 +160,14 @@ private struct AccountPage: View {
             }
         case .generalSettings(let focus):
             GeneralSettingsScreen(forum: forum, focus: focus) { nav.close() }
+        case .security:
+            AccountSecurityScreen(forum: forum) {
+                nav.close()
+            } onOpen: { entry in
+                nav.open(.account(entry), from: column)
+            }
+        case .signInHistory:
+            SignInHistoryScreen(forum: forum) { nav.close() }
         case .quickTools:
             QuickToolsScreen(forum: forum) {
                 nav.close()

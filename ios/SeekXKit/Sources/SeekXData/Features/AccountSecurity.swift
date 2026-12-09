@@ -1,0 +1,211 @@
+@_spi(SiteAccess) import SeekXCore
+import Observation
+
+private let loginMessage = "登录后才能管理账号与安全"
+
+/// 两步验证开没开
+public enum TwoFactor: Equatable, Sendable {
+    /// 还不知道：还没取过，或者正在取
+    case unknown
+    /// 没取到，原因是给用户看的话
+    case failed(String)
+    case on
+    case off
+}
+
+/// 绑定的邮箱知道没有
+public enum BoundEmail: Equatable, Sendable {
+    /// 还不知道：还没读过，或者正在读
+    case unknown
+    /// 没读到，原因是给用户看的话
+    case failed(String)
+    /// 知道了，没绑定时为 nil
+    case known(String?)
+}
+
+/// 绑没绑 Telegram 知道没有
+public enum BoundTelegram: Equatable, Sendable {
+    /// 还不知道：还没读过，或者正在读
+    case unknown
+    /// 没读到，原因是给用户看的话
+    case failed(String)
+    case unbound
+    /// 绑了，后面是绑定的 Telegram 账号的名字，还没取到或者没取到时为 nil
+    case bound(String?)
+}
+
+/// 账号与安全，照网页设置页的"安全""联系方式""双因素验证"三栏：最近登录的地址，改密码，绑定的邮箱和改邮箱，
+/// Telegram 提醒的绑定和解绑，两步验证开没开和开关。开没开、绑了什么属于登录的账号，只放在内存里，换了账号或退出时回到还不知道
+@Observable
+public final class AccountSecurity {
+    /// 两步验证开没开
+    public private(set) var twoFactor: TwoFactor = .unknown
+
+    /// 绑定的邮箱
+    public private(set) var email: BoundEmail = .unknown
+
+    /// 绑没绑 Telegram 和绑定的账号
+    public private(set) var telegram: BoundTelegram = .unknown
+
+    @ObservationIgnored private let site: SiteClient
+    @ObservationIgnored private let sessionStore: SessionStore
+    @ObservationIgnored private let twoFactorLoading = AsyncLock()
+    @ObservationIgnored private let contactLoading = AsyncLock()
+
+    init(site: SiteClient, sessionStore: SessionStore) {
+        self.site = site
+        self.sessionStore = sessionStore
+        sessionStore.followIdentity { [weak self] _ in
+            self?.twoFactor = .unknown
+            self?.email = .unknown
+            self?.telegram = .unknown
+        }
+    }
+
+    /// 重新取两步验证开没开，进账号与安全页时调用；取的时候照常用已知的
+    public func refreshTwoFactor() async {
+        await loadTwoFactor(always: true)
+    }
+
+    /// 还不知道或者上次没取到时取一次，进两步验证页时调用
+    public func ensureTwoFactor() async {
+        await loadTwoFactor(always: false)
+    }
+
+    /// 重新读绑定的邮箱和 Telegram，进账号与安全页时调用；读的时候照常用已知的
+    public func refreshContact() async {
+        await loadContact(always: true) { false }
+    }
+
+    /// 邮箱还不知道或者上次没读到时读一次，进邮箱页、改密码页时调用
+    public func ensureEmail() async {
+        await loadContact(always: false) { [weak self] in
+            if case .known = self?.email { true } else { false }
+        }
+    }
+
+    /// Telegram 还不知道或者上次没读到时读一次，进 Telegram 页时调用
+    public func ensureTelegram() async {
+        await loadContact(always: false) { [weak self] in
+            switch self?.telegram {
+            case .unbound: true
+            case .bound(let name): name != nil
+            default: false
+            }
+        }
+    }
+
+    /// 用账户密码启用两步验证，返回站点这一次给的密钥和放进验证器的链接
+    public func enableOtp(password: String) async throws -> OtpSecret {
+        _ = try sessionStore.requireUser(loginMessage)
+        let owner = sessionStore.identity
+        if let problem = NodeSeek.otpPasswordProblem(password) { throw DataError.checkFailed(problem) }
+        let secret = try NodeSeek.parseOtpCreated(try await site.post(NodeSeek.otpRequest(enable: true, password: password)))
+        if owner == sessionStore.identity { twoFactor = .on }
+        return secret
+    }
+
+    /// 用账户密码关闭两步验证
+    public func disableOtp(password: String) async throws {
+        _ = try sessionStore.requireUser(loginMessage)
+        let owner = sessionStore.identity
+        if let problem = NodeSeek.otpPasswordProblem(password) { throw DataError.checkFailed(problem) }
+        try NodeSeek.checkOtpRemoved(try await site.post(NodeSeek.otpRequest(enable: false, password: password)))
+        if owner == sessionStore.identity { twoFactor = .off }
+    }
+
+    /// 最近登录的地址和时间，每次看都从站点取
+    public func signInHistory() async throws -> [SignInRecord] {
+        _ = try sessionStore.requireUser(loginMessage)
+        return try await site.read(NodeSeek.signInHistoryUrl) { try NodeSeek.parseSignInHistory($0) }
+    }
+
+    /// 把绑定的邮箱换成 address：code 是发到它的验证码，password 是账户密码，交之前由页面照网页检查（`NodeSeek.emailProblem`）
+    public func changeEmail(_ address: String, code: String, password: String) async throws {
+        _ = try sessionStore.requireUser(loginMessage)
+        let owner = sessionStore.identity
+        try NodeSeek.checkEmailChanged(try await site.post(NodeSeek.emailRequest(email: address, code: code, password: password)))
+        if owner == sessionStore.identity { email = .known(address) }
+    }
+
+    /// 让站点把验证码发到 address，先从 tokens 取一个人机验证令牌，令牌用过就作废
+    public func sendEmailCode(_ tokens: VerificationTokens, to address: String, use: EmailCodeUse) async throws {
+        _ = try sessionStore.requireUser(loginMessage)
+        let token = try await tokens.take()
+        try NodeSeek.checkEmailCodeSent(try await site.post(NodeSeek.emailCodeRequest(email: address, use: use, token: token)))
+    }
+
+    /// 用原密码验证身份改密码，交之前由页面照网页检查（`NodeSeek.passwordProblem`）
+    public func changePassword(old: String, new password: String) async throws {
+        _ = try sessionStore.requireUser(loginMessage)
+        try NodeSeek.checkPasswordChanged(try await site.post(NodeSeek.passwordRequest(oldPassword: old, password: password)))
+    }
+
+    /// 用发到绑定邮箱的验证码 code 验证身份改密码，交之前由页面照网页检查（`NodeSeek.passwordByEmailProblem`）
+    public func changePasswordByEmail(code: String, new password: String) async throws {
+        _ = try sessionStore.requireUser(loginMessage)
+        try NodeSeek.checkPasswordChanged(try await site.post(NodeSeek.passwordByEmailRequest(code: code, password: password)))
+    }
+
+    /// 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到两样都记成没读到
+    private func loadContact(always: Bool, known: () -> Bool) async {
+        await contactLoading.lock()
+        defer { contactLoading.unlock() }
+        if !always, known() { return }
+        let owner = sessionStore.identity
+        if case .failed = email { email = .unknown }
+        if case .failed = telegram { telegram = .unknown }
+        let contact: SettingContact
+        do {
+            _ = try sessionStore.requireUser(loginMessage)
+            contact = try await site.read(NodeSeek.settingPage) { try NodeSeek.parseContact($0) }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard owner == sessionStore.identity else { return }
+            email = .failed(error.userMessage)
+            telegram = .failed(error.userMessage)
+            return
+        }
+        guard owner == sessionStore.identity else { return }
+        email = .known(contact.email)
+        guard contact.telegramBound else {
+            telegram = .unbound
+            return
+        }
+        if case .bound = telegram {} else { telegram = .bound(nil) }
+        await loadTelegramName(owner)
+    }
+
+    /// 取绑定的 Telegram 账号的名字；没取到时照旧是"绑了"，名字留空
+    private func loadTelegramName(_ owner: Identity) async {
+        let name: String
+        do {
+            name = try await site.read(NodeSeek.telegramAccountUrl) { try NodeSeek.parseTelegramName($0) }
+        } catch {
+            if !(error is CancellationError) { Diagnostics.failed("取绑定的 Telegram 账号", error) }
+            return
+        }
+        guard owner == sessionStore.identity, case .bound = telegram else { return }
+        telegram = .bound(name)
+    }
+
+    /// always 为 false 时已经知道开没开就不取；取不到记成 `.failed`
+    private func loadTwoFactor(always: Bool) async {
+        await twoFactorLoading.lock()
+        defer { twoFactorLoading.unlock() }
+        if !always, twoFactor == .on || twoFactor == .off { return }
+        let owner = sessionStore.identity
+        if case .failed = twoFactor { twoFactor = .unknown }
+        let next: TwoFactor
+        do {
+            _ = try sessionStore.requireUser(loginMessage)
+            next = try await site.read(NodeSeek.otpStatusUrl) { try NodeSeek.parseOtpEnabled($0) } ? .on : .off
+        } catch is CancellationError {
+            return
+        } catch {
+            next = .failed(error.userMessage)
+        }
+        if owner == sessionStore.identity { twoFactor = next }
+    }
+}

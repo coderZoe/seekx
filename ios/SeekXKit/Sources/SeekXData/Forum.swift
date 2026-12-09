@@ -82,6 +82,9 @@ public final class Forum {
     /// 首页"全部"里显示哪些分区，存在站点上
     public let homeSections: HomeSections
 
+    /// 账号与安全：改密码、两步验证、邮箱、Telegram、最近登录
+    public let accountSecurity: AccountSecurity
+
     /// 站点的管理记录
     public let rulings: Rulings
 
@@ -149,6 +152,7 @@ public final class Forum {
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
         homeSections = HomeSections(site: site, categories: categories, sessionStore: sessionStore)
+        accountSecurity = AccountSecurity(site: site, sessionStore: sessionStore)
         rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)
         invites = Invites(site: site, sessionStore: sessionStore, wallet: wallet)
         partners = Partners(site: site)
