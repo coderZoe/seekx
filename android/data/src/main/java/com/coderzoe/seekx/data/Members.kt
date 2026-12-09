@@ -8,6 +8,7 @@ import com.coderzoe.seekx.core.MemberSummary
 import com.coderzoe.seekx.core.NodeSeek
 import com.coderzoe.seekx.core.Page
 import com.coderzoe.seekx.core.SiteLink
+import kotlinx.coroutines.withContext
 
 /** 用户：主页上的信息和列表、关注、按名字找人、我的关注和粉丝 */
 class Members internal constructor(
@@ -18,8 +19,8 @@ class Members internal constructor(
     private val searches: SearchPacing,
     private val images: SiteImages,
 ) {
-    /** 向站点核对这个人的头像，换了就存下新的，各处正在显示的跟着换；进他的主页时调用 */
-    suspend fun refreshAvatar(uid: Long) = images.refresh(NodeSeek.avatarUrl(uid))
+    /** 向站点核对这个人的头像，换了就存下新的，各处正在显示的跟着换；进他的主页时在后台做 */
+    suspend fun refreshAvatar(uid: Long) = withContext(SiteWork.prefetch("头像")) { images.refresh(NodeSeek.avatarUrl(uid)) }
 
     /** 一个人的完整信息，顺手记下他的等级。是自己时，登录状态里的等级和钱包里的余额跟着更新 */
     suspend fun load(uid: Long): Member {
