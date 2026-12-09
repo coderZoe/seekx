@@ -20,6 +20,9 @@ private let wordsLines = 4
 /// 楼层内容取的时候出错了，再滑动或下次打开这个列表时会重新取
 private let notLoaded = "内容没取到"
 
+/// 评论通知下面回复、赞两枚胶囊之间的空
+private let pillGap: CGFloat = 10
+
 /// 一条通知的内容和点开后去的地方
 struct NoticeRowView: View {
     let notice: Notice
@@ -27,12 +30,21 @@ struct NoticeRowView: View {
     let upvoted: Set<Int>
     let context: ContentContext
     let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
+    let onReply: (CommentNotice) -> Void
     let onUpvote: (CommentNotice) -> Void
 
     var body: some View {
         switch notice {
         case .comment(let comment):
-            CommentRow(notice: comment, contents: contents, upvoted: upvoted.contains(comment.commentId), context: context, onOpenPost: onOpenPost, onUpvote: onUpvote)
+            CommentRow(
+                notice: comment,
+                contents: contents,
+                upvoted: upvoted.contains(comment.commentId),
+                context: context,
+                onOpenPost: onOpenPost,
+                onReply: onReply,
+                onUpvote: onUpvote
+            )
         case .system(let system):
             switch system.kind {
             case .commentReacted(let user, let reaction, let floor):
@@ -150,13 +162,14 @@ struct NoticeListBone: View {
     }
 }
 
-/// 评论、回复、引用和 @我：这层的话，回复或引用了我时下面是我的原话，再下面是帖子标题和点赞
+/// 评论、回复、引用和 @我：这层的话，回复或引用了我时下面是我的原话，再下面是帖子标题、回复和点赞
 private struct CommentRow: View {
     let notice: CommentNotice
     let contents: FloorContents
     let upvoted: Bool
     let context: ContentContext
     let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
+    let onReply: (CommentNotice) -> Void
     let onUpvote: (CommentNotice) -> Void
 
     var body: some View {
@@ -177,8 +190,11 @@ private struct CommentRow: View {
                 Excerpt(content: original, context: context)
             }
             PostTitle(title: notice.title)
-            ActionPill(icon: .upvote, label: "赞", active: upvoted) { onUpvote(notice) }
-                .padding(.top, 2)
+            HStack(spacing: pillGap) {
+                ActionPill(icon: .reply, label: "回复", active: false) { onReply(notice) }
+                ActionPill(icon: .upvote, label: "赞", active: upvoted) { onUpvote(notice) }
+            }
+            .padding(.top, 2)
         }
     }
 }

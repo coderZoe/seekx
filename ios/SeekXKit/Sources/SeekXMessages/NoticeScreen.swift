@@ -1,10 +1,11 @@
 import Observation
 import SeekXCore
 import SeekXData
+import SeekXEditor
 import SeekXUI
 import SwiftUI
 
-/// 一个通知列表：列表里第一次见到的没看过的通知记成新的、标为已读，有新通知时先只显示新的；评论可以直接点赞
+/// 一个通知列表：列表里第一次见到的没看过的通知记成新的、标为已读，有新通知时先只显示新的；评论可以直接回复和点赞
 @Observable
 final class NoticeModel {
     let toasts: ToastState
@@ -13,6 +14,11 @@ final class NoticeModel {
 
     /// 点过赞的评论
     private(set) var upvoted: Set<Int> = []
+
+    /// 正在回复的那条评论，和回复用的编辑面板；没在回复时为 nil
+    private(set) var replyTo: CommentNotice?
+    private(set) var editor: EditorSession?
+    private(set) var sending = false
 
     /// 这一页开着时见到的还没看过的通知
     private var fresh: Set<Int> = []
@@ -23,7 +29,12 @@ final class NoticeModel {
     @ObservationIgnored let tab: NoticeTab
     @ObservationIgnored private let notices: Notices
     @ObservationIgnored private let reactions: Reactions
+    @ObservationIgnored private let replies: Replies
+    @ObservationIgnored private let drafts: Drafts
     @ObservationIgnored private let actions: Work
+
+    /// 正在回复的帖子的回复草稿，和在帖子页回复这个帖子是同一份
+    @ObservationIgnored private var replyDraft: ReplyDraft?
 
     /// 这一页现在给哪个账号看，换了账号时新旧通知、点过的赞都从头算
     @ObservationIgnored private var owner: Int?
@@ -32,6 +43,8 @@ final class NoticeModel {
         self.tab = tab
         notices = forum.notices
         reactions = forum.reactions
+        replies = forum.replies
+        drafts = forum.drafts
         let toasts = ToastState()
         self.toasts = toasts
         actions = Work { toasts.show(.failed($0.userMessage)) }
@@ -92,6 +105,48 @@ final class NoticeModel {
         showingAll = true
     }
 
+    /// 回复这条评论：用这个帖子的回复草稿，后面接上回复这一层的标记
+    func startReply(_ comment: CommentNotice) {
+        guard let name = comment.user.name else { return toasts.show(.hint("不知道这条评论作者的名字，不能回复")) }
+        let postId = comment.floor.postId
+        let draft: ReplyDraft
+        if let current = replyDraft, current.postId == postId {
+            draft = current
+        } else {
+            replyDraft?.flush()
+            draft = ReplyDraft(drafts: drafts, postId: postId)
+            replyDraft = draft
+        }
+        draft.reply(floor: comment.floor.floor, name: name)
+        replyTo = comment
+        editor = EditorSession(title: "回复 \(name)", text: draft.text, postId: postId, people: comment.user.uid.map { [name: $0] } ?? [:])
+    }
+
+    /// 收起回复面板，没发出去的马上存
+    func closeReply() {
+        editor = nil
+        replyDraft?.flush()
+    }
+
+    /// 发出回复：成功后面板收起并提示；没成功时面板留着，原因由页面提示
+    func sendReply() {
+        guard let target = replyTo, let draft = replyDraft, !sending else { return }
+        sending = true
+        actions.launch { [weak self, replies] in
+            defer { self?.sending = false }
+            _ = try await replies.send(postId: target.floor.postId, content: draft.text.text)
+            draft.sent()
+            self?.replyTo = nil
+            self?.editor = nil
+            self?.toasts.show(.done("已回复 \(nameOrUid(target.user.name, target.user.uid))"))
+        }
+    }
+
+    /// 页面要走了：没发出去的马上存
+    func flush() {
+        replyDraft?.flush()
+    }
+
     /// 给这条评论点赞，没点成时恢复
     func upvote(_ comment: CommentNotice) {
         let id = comment.commentId
@@ -137,23 +192,33 @@ public struct NoticeScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled) {
-                Text(model.tab.title).textStyle(.titleLarge).lineLimit(1)
-            } navigation: {
-                BackButton(action: onBack)
+        EditorScaffold(
+            session: model.editor,
+            choices: forum.editorChoices,
+            submitting: model.sending,
+            onSubmit: model.sendReply,
+            onClose: model.closeReply,
+            toasts: model.toasts
+        ) { covered in
+            VStack(spacing: 0) {
+                TopBar(lined: scrolled) {
+                    Text(model.tab.title).textStyle(.titleLarge).lineLimit(1)
+                } navigation: {
+                    BackButton(action: onBack)
+                }
+                content(covered: covered)
             }
-            content
+            .background(Theme.surface)
         }
-        .background(Theme.surface)
-        .overlay { ToastHost(model.toasts) }
         .modal(item: $viewing) { ImageViewer(url: $0.url) }
         .task(id: forum.login.session.user?.uid) { model.open(for: forum.login.session.user?.uid) }
         .onChange(of: model.all, initial: true) { model.see() }
+        .onDisappear { model.flush() }
     }
 
+    /// 通知列表；covered 是回复面板和键盘盖住页面底部多高，列表的末尾能往上滚出这么多
     @ViewBuilder
-    private var content: some View {
+    private func content(covered: CGFloat) -> some View {
         let contents = forum.notices.contents
         let context = contentContext
         RefreshScroll(scrolled: $scrolled, refresh: model.pull) { _ in
@@ -169,6 +234,7 @@ public struct NoticeScreen: View {
                                 upvoted: model.upvoted,
                                 context: context,
                                 onOpenPost: onOpenPost,
+                                onReply: model.startReply,
                                 onUpvote: model.upvote
                             )
                             .onAppear { model.reached(index) }
@@ -185,6 +251,7 @@ public struct NoticeScreen: View {
                             .buttonStyle(.highlight)
                         }
                     }
+                    .padding(.bottom, covered)
                 }
             } else {
                 NoticeListBone()
