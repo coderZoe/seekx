@@ -1,4 +1,5 @@
 import SeekXCore
+import SeekXData
 import SeekXUI
 import SwiftUI
 
@@ -164,14 +165,20 @@ extension View {
     }
 }
 
-/// 楼层头部：左边是头像、作者、标签、时间，右边是回复标签和楼层号；hot 为 true 时名字后面加"热门"标签
+/// 等级查到时淡入，后面的标签跟着让开
+private let levelFade = Animation.easeOut(duration: 0.2)
+
+/// 楼层头部：左边是头像、作者、等级、标签、时间，右边是回复标签和楼层号；hot 为 true 时名字后面加"热门"标签。
+/// levels 不为 nil 时名字后面写作者的等级，查到了才有
 struct FloorHead: View {
     let comment: Comment
     let context: ContentContext
     let hot: Bool
+    let levels: MemberLevels?
 
     var body: some View {
         let user = comment.author.user
+        let level = user.uid.flatMap { levels?.known[$0] }
         FloorHeadLayout {
             UserButton(uid: user.uid, name: user.name, open: context.openUser) {
                 Avatar(uid: user.uid, size: floorAvatar)
@@ -184,6 +191,11 @@ struct FloorHead: View {
                         .textStyle(.titleSmall)
                         .foregroundStyle(Theme.onSurface)
                         .lineLimit(1)
+                }
+                if let level {
+                    LevelTag(level: level, size: .compact, solid: true)
+                        .layoutValue(key: NameLinePartKey.self, value: .level)
+                        .transition(.opacity)
                 }
                 if comment.author.isOp || !comment.author.roles.isEmpty || comment.pinned || hot {
                     ScrollView(.horizontal) {
@@ -202,8 +214,10 @@ struct FloorHead: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                    .layoutValue(key: NameLinePartKey.self, value: .tags)
                 }
             }
+            .animation(levelFade, value: level)
         } meta: {
             MetaText([relativeTime(comment.createdAt), comment.editedAt == nil ? nil : "已编辑"].compactMap { $0 }.joined(separator: " · "))
         } trailing: {
@@ -265,7 +279,16 @@ private struct PartialWidth: Layout {
     }
 }
 
-/// 楼层头部名字那一行：名字固定，后面的标签排在一排里左右滑，名字只有自己都放不下时才截短，整行不超出给它的宽度
+/// 名字那一行里的一格是什么，没标的是名字
+nonisolated private enum NameLinePart {
+    case name, level, tags
+}
+
+nonisolated private struct NameLinePartKey: LayoutValueKey {
+    static let defaultValue = NameLinePart.name
+}
+
+/// 楼层头部名字那一行：名字、等级固定，后面其余的标签排在一排里左右滑，名字只有自己都放不下时才截短，整行不超出给它的宽度
 private struct NameLine<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -292,21 +315,32 @@ private struct NameLineLayout: Layout {
         }
     }
 
-    /// 名字按完整的宽度放，放不下才截短；后面的标签分剩下的地方
+    /// 名字按完整的宽度放，放不下才截短；等级照它自己的宽度跟在名字后面；后面的标签分剩下的地方。和 subviews 一一对应
     private func arrange(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [CGRect] {
-        guard let name = subviews.first else { return [] }
+        let parts = subviews.map { $0[NameLinePartKey.self] }
+        guard let nameIndex = parts.firstIndex(of: .name) else { return [] }
+        let levelIndex = parts.firstIndex(of: .level)
+        let tagsIndex = parts.firstIndex(of: .tags)
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
-        let tags = subviews.dropFirst().first
-        let gap = tags == nil ? 0 : nameLineGap
-        let nameWanted = name.sizeThatFits(.unspecified)
-        let tagsWanted = tags?.sizeThatFits(.unspecified) ?? .zero
-        let room = width.map { max($0 - gap, 0) } ?? nameWanted.width + tagsWanted.width
+        let levelSize = levelIndex.map { subviews[$0].sizeThatFits(.unspecified) } ?? .zero
+        let gaps = nameLineGap * CGFloat([levelIndex, tagsIndex].compactMap { $0 }.count)
+        let nameWanted = subviews[nameIndex].sizeThatFits(.unspecified)
+        let tagsWanted = tagsIndex.map { subviews[$0].sizeThatFits(.unspecified) } ?? .zero
+        let room = width.map { max($0 - levelSize.width - gaps, 0) } ?? nameWanted.width + tagsWanted.width
         let nameWidth = min(nameWanted.width, room)
-        let nameSize = name.sizeThatFits(ProposedViewSize(width: nameWidth, height: nil))
-        var frames = [CGRect(x: 0, y: 0, width: nameWidth, height: nameSize.height)]
-        if tags != nil {
+        let nameSize = subviews[nameIndex].sizeThatFits(ProposedViewSize(width: nameWidth, height: nil))
+        var frames = Array(repeating: CGRect.zero, count: subviews.count)
+        frames[nameIndex] = CGRect(x: 0, y: 0, width: nameWidth, height: nameSize.height)
+        var x = nameWidth
+        if let levelIndex {
+            x += nameLineGap
+            frames[levelIndex] = CGRect(x: x, y: 0, width: levelSize.width, height: levelSize.height)
+            x += levelSize.width
+        }
+        if let tagsIndex {
+            x += nameLineGap
             let tagsWidth = max(min(tagsWanted.width, room - nameWidth), 0)
-            frames.append(CGRect(x: nameWidth + gap, y: 0, width: tagsWidth, height: tagsWanted.height))
+            frames[tagsIndex] = CGRect(x: x, y: 0, width: tagsWidth, height: tagsWanted.height)
         }
         return frames
     }

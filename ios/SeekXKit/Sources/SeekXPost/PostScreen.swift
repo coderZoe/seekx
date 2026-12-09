@@ -83,6 +83,7 @@ public struct PostScreen: View {
                         rows: rows,
                         context: contentContext,
                         actions: floorActions,
+                        levels: forum.settings.showLevels ? forum.levels : nil,
                         state: list,
                         onFloorsSeen: model.floorsSeen
                     )

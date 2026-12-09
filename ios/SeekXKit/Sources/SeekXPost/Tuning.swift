@@ -20,3 +20,9 @@ let galleryEmptyPages = 5
 
 /// 打开或关掉只看楼主时，下面的楼层先显示多久占位：和向站点取一页差不多（约 0.4 秒），切换看得出在加载
 let opSwitchTime: Duration = .milliseconds(500)
+
+/// 查等级时除了屏幕上的楼层，再提前查下面多少层的作者：一页 10 层，按每秒 2.5 个的名额三四秒查完，往下滑时等级已经在了
+let levelLookaheadFloors = 10
+
+/// 滑动中屏幕上的楼层范围稳定多久才去查等级：手指拖着慢慢看时一层楼会在屏幕上停好一会儿，照样能查；按 0.3 秒，快速划过的楼层基本不发请求
+let levelSettleTime: Duration = .milliseconds(300)

@@ -4,6 +4,7 @@ import Observation
 private let markVisitedKey = "settings.markVisited"
 private let hideHighLevelPostsKey = "settings.hideHighLevelPosts"
 private let hidePinnedPostsKey = "settings.hidePinnedPosts"
+private let showLevelsKey = "settings.showLevels"
 private let showSignaturesKey = "settings.showSignatures"
 private let blockedRepliesKey = "settings.blockedReplies"
 private let appearanceKey = "settings.appearance"
@@ -38,6 +39,11 @@ public final class Settings {
         didSet { defaults.set(hidePinnedPosts, forKey: hidePinnedPostsKey) }
     }
 
+    /// 帖子里楼层作者的名字后面显示他的等级，要一个个人去查
+    public var showLevels: Bool {
+        didSet { defaults.set(showLevels, forKey: showLevelsKey) }
+    }
+
     /// 帖子里楼层下面显示作者的签名
     public var showSignatures: Bool {
         didSet { defaults.set(showSignatures, forKey: showSignaturesKey) }
@@ -57,6 +63,7 @@ public final class Settings {
         markVisited = defaults.object(forKey: markVisitedKey) as? Bool ?? true
         hideHighLevelPosts = defaults.object(forKey: hideHighLevelPostsKey) as? Bool ?? true
         hidePinnedPosts = defaults.object(forKey: hidePinnedPostsKey) as? Bool ?? false
+        showLevels = defaults.object(forKey: showLevelsKey) as? Bool ?? false
         showSignatures = defaults.object(forKey: showSignaturesKey) as? Bool ?? false
         blockedReplies = (defaults.string(forKey: blockedRepliesKey)).flatMap(BlockedReplies.init(rawValue:)) ?? .hidden
         appearance = defaults.string(forKey: appearanceKey).flatMap(Appearance.init(rawValue:)) ?? .system

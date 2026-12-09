@@ -1,5 +1,6 @@
 import Observation
 import SeekXCore
+import SeekXData
 import SeekXUI
 import SwiftUI
 import UIKit
@@ -69,6 +70,8 @@ struct FloorList: View {
     let rows: [PostRow]
     let context: ContentContext
     let actions: FloorActions?
+    /// 不为 nil 时楼层作者的名字后面写等级
+    let levels: MemberLevels?
     let state: FloorListState
     let onFloorsSeen: ([Comment]) -> Void
     @State private var pull = PullRefresh()
@@ -84,6 +87,7 @@ struct FloorList: View {
             jump: feed.jump,
             context: context,
             actions: actions,
+            levels: levels,
             state: state,
             pull: pull,
             onFloorsSeen: onFloorsSeen
@@ -116,6 +120,7 @@ private struct FloorCollection: UIViewRepresentable {
     let jump: Jump?
     let context: ContentContext
     let actions: FloorActions?
+    let levels: MemberLevels?
     let state: FloorListState
     let pull: PullRefresh
     let onFloorsSeen: ([Comment]) -> Void
@@ -125,7 +130,7 @@ private struct FloorCollection: UIViewRepresentable {
     }
 
     func updateUIView(_ view: FloorListView, context: Context) {
-        view.show(rows, pages: pages, jump: jump, content: self.context, actions: actions, siteImage: context.environment.siteImage)
+        view.show(rows, pages: pages, jump: jump, content: self.context, actions: actions, levels: levels, siteImage: context.environment.siteImage)
     }
 }
 
@@ -150,6 +155,14 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var floorsOnScreen: Set<FloorID> = []
     private var content: ContentContext?
     private var actions: FloorActions?
+    /// 查等级的那一处：不为 nil 时，屏幕上和下面快看到的楼层作者交给它（`reportLevels`）
+    private var levels: MemberLevels?
+    private var levelRanges: AsyncStream<LevelRange>.Continuation?
+    private var levelsTask: Task<Void, Never>?
+    /// 上次要交出去的等级范围
+    private var levelRange: LevelRange?
+    /// 滑动中等范围稳定了再交出去的那一次
+    private var pendingRange: Task<Void, Never>?
     private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
     /// 上一次显示的是第几页到第几页，用来认出接上了前面的页
     private var shownPages: LoadedPages?
@@ -191,6 +204,12 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         nil
     }
 
+    deinit {
+        levelRanges?.finish()
+        levelsTask?.cancel()
+        pendingRange?.cancel()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         collection.frame = bounds
@@ -210,12 +229,14 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         jump: Jump?,
         content: ContentContext,
         actions: FloorActions?,
+        levels: MemberLevels?,
         siteImage: @escaping @MainActor @Sendable (String, Int?) async -> LoadedImage?
     ) {
         guard let dataSource else { return }
         self.content = content
         self.actions = actions
         self.siteImage = siteImage
+        watchLevels(levels)
         let shownBefore = Set(rows.keys)
         rows = Dictionary(newRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         heads = Dictionary(newRows.compactMap(\.head), uniquingKeysWith: { first, _ in first })
@@ -260,10 +281,11 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         let onlyOp = onlyOp
         let riskAlert = riskAlert
         let actions = actions
+        let levels = levels
         let flash = flash
         let siteImage = siteImage
         cell.contentConfiguration = UIHostingConfiguration {
-            FloorListRow(row: row, feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, context: content, actions: actions, flash: flash)
+            FloorListRow(row: row, feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, context: content, actions: actions, levels: levels, flash: flash)
                 .environment(\.siteImage, siteImage)
                 // 格子拿去显示别的行时，SwiftUI 里的状态不跟过去
                 .id(id)
@@ -324,12 +346,57 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
             floorsOnScreen = floors
             onFloorsSeen(floors.compactMap { heads[$0] })
         }
+        reportLevels(shown)
         guard let first = shown.min(), let last = shown.max() else { return }
         if positions.indices.contains(first) { state.topFloor = positions[first] }
         if positions.indices.contains(last), state.shownFloor != positions[last] { state.shownFloor = positions[last] }
         guard !onlyOp.paused, !onlyOp.switching else { return }
         if first < floorLoadThreshold { feed.loadPrevious() }
         if last >= collection.numberOfItems(inSection: 0) - floorLoadThreshold { feed.loadNext() }
+    }
+
+    /// 换上要不要查等级：从无到有时开始交范围，从有到无时停下
+    private func watchLevels(_ next: MemberLevels?) {
+        guard next !== levels else { return }
+        levelRanges?.finish()
+        levelsTask?.cancel()
+        pendingRange?.cancel()
+        levelRanges = nil
+        levelsTask = nil
+        levelRange = nil
+        levels = next
+        guard let next else { return }
+        let (ranges, continuation) = AsyncStream<LevelRange>.makeStream()
+        levelRanges = continuation
+        levelsTask = Task { await next.show(ranges) }
+        setNeedsLayout()
+    }
+
+    /// 屏幕上的楼层作者，和下面 `levelLookaheadFloors` 层的作者，各自从上到下、同一个人只算一次，交给等级查询；
+    /// 滑动中范围稳定 `levelSettleTime` 才交，快速划过的楼层不查
+    private func reportLevels(_ shown: [Int]) {
+        guard let levelRanges, let first = shown.min(), let last = shown.max() else { return }
+        let onScreen = distinct((first...last).compactMap(author))
+        let below = (last + 1..<shownIDs.count).lazy.compactMap { self.author($0) }.prefix(levelLookaheadFloors)
+        let range = LevelRange(onScreen: onScreen, ahead: distinct(Array(below)).filter { !onScreen.contains($0) })
+        guard range != levelRange else { return }
+        levelRange = range
+        pendingRange?.cancel()
+        if collection.isTracking || collection.isDecelerating {
+            pendingRange = Task { [weak self] in
+                try? await Task.sleep(for: levelSettleTime)
+                guard !Task.isCancelled else { return }
+                self?.levelRanges?.yield(range)
+            }
+        } else {
+            levelRanges.yield(range)
+        }
+    }
+
+    /// 第 index 行是楼层最上面那一行时，那一层作者的 uid
+    private func author(_ index: Int) -> Int? {
+        guard shownIDs.indices.contains(index), case .floor(let row) = rows[shownIDs[index]], case .head(let comment) = row.part else { return nil }
+        return comment.author.user.uid
     }
 
     /// 标题区的下沿；列表里没有标题区时为 nil
@@ -359,6 +426,7 @@ private struct FloorListRow: View {
     let riskAlert: PostRiskAlert
     let context: ContentContext
     let actions: FloorActions?
+    let levels: MemberLevels?
     let flash: FloorFlash
 
     var body: some View {
@@ -373,7 +441,7 @@ private struct FloorListRow: View {
             AllTitle(text: text, count: count)
         case .floor(let floorRow):
             let flashing = !floorRow.id.hot && floorRow.id.floor == flash.floor
-            FloorRowView(row: floorRow, feed: feed, riskAlert: riskAlert, context: context, actions: actions)
+            FloorRowView(row: floorRow, feed: feed, riskAlert: riskAlert, context: context, actions: actions, levels: levels)
                 .background {
                     if flashing {
                         TimelineView(.animation) { timeline in
@@ -396,6 +464,7 @@ private struct FloorRowView: View {
     let riskAlert: PostRiskAlert
     let context: ContentContext
     let actions: FloorActions?
+    let levels: MemberLevels?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -415,7 +484,7 @@ private struct FloorRowView: View {
     private var part: some View {
         switch row.part {
         case .head(let comment):
-            FloorHead(comment: comment, context: floorContext, hot: row.id.hot && comment.hot)
+            FloorHead(comment: comment, context: floorContext, hot: row.id.hot && comment.hot, levels: levels)
         case .folded(let open):
             FoldedFloor(floor: row.id.floor, open: open) { feed.toggleFolded(row.id.floor) }
         case .content(let block, let targets, let first, let last):
@@ -572,4 +641,10 @@ private struct FloorBones: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// 去掉重复的，留下第一次出现的，先后不变
+private func distinct(_ uids: [Int]) -> [Int] {
+    var seen = Set<Int>()
+    return uids.filter { seen.insert($0).inserted }
 }

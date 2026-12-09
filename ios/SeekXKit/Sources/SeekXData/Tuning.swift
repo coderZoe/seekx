@@ -95,3 +95,9 @@ let seenFloorBatch = 10
 
 /// 不够一批时，多久没再看到新楼层就先发掉。滑动停下 1.5 秒，这一屏已经看完，再等也不会多出新的楼层
 let seenFloorSettle: Duration = .milliseconds(1500)
+
+/// 内存里最多记多少个人的等级，满了丢掉最久没看到的。一个人连同存储开销约 100 字节，500 个约 50 KB；一页最多 10 个人，看五十页才满
+let maxLevelsKept = 500
+
+/// 查到的等级多久以后再看到时要重查，照 NodeSeek X 的默认值。等级跟着鸡腿升降，几分钟内很少变；过期先显示旧的、后台重查
+let levelFreshTime: Duration = .seconds(5 * 60)
