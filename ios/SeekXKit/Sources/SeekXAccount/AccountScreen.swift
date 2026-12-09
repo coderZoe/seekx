@@ -276,7 +276,7 @@ public struct AccountScreen: View {
         ValueRow("屏蔽", value: nil, action: { onOpen(.blocks) }) { SettingGroup.blocks.tile }
     }
 
-    /// 功能和账号那张卡：快捷功能（里面有能用的项时才有）、通用设置、消息通知和账号与安全（登录后才有）；app 本身那张卡：外观、关于
+    /// 功能和账号那张卡：快捷功能（里面有能用的项时才有）、通用设置、消息通知和账号与安全（登录后才有）；app 本身那张卡：外观、网络配置（右边写现在实际怎么连）、清空缓存、关于
     private func settings(loggedIn: Bool) -> some View {
         VStack(spacing: groupCardGap) {
             GroupCard {
@@ -298,6 +298,8 @@ public struct AccountScreen: View {
                 } trailing: {
                     Segmented(appearances, selected: Binding(get: { forum.settings.appearance }, set: { forum.settings.appearance = $0 }), label: \.label)
                 }
+                SettingDivider(indented: true)
+                ValueRow("网络配置", value: forum.network.inEffect.short, action: { onOpen(.network(focus: nil)) }) { SettingGroup.network.tile }
                 SettingDivider(indented: true)
                 ValueRow("清空缓存", value: model.cacheBytes.map(sizeText), action: { confirmingClear = true }) { SettingGroup.cache.tile }
                 SettingDivider(indented: true)

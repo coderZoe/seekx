@@ -18,6 +18,12 @@ public final class Forum {
     /// 站点请求的名额
     private let pacer = RequestPacer()
 
+    /// app 的请求走哪条路：免代理直连、App 代理还是照系统网络
+    private let connections = Connections()
+
+    /// 网络配置：免代理直连、App 代理、系统网络，Cloudflare 节点，测站点连不连得上
+    public let network: NetworkConfig
+
     /// 站点的 Cloudflare 人机验证：要用户点的时候，app 最外层把验证页盖在当前页面上
     public let verification: HumanVerification
 
@@ -148,9 +154,11 @@ public final class Forum {
     public init() {
         webData = WebData(tokens: siteTokens)
         webData.selected = sessionStore.webData
-        webViews = WebViews(data: webData)
+        webViews = WebViews(data: webData, connections: connections)
         verification = HumanVerification(webViews: webViews)
-        site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification)
+        site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification, connections: connections)
+        let probe = SiteProbe(pacer: pacer, keys: connections.direct.keys, userAgent: { [webViews] in try await webViews.userAgent() }, cookies: { [site] url in await site.session.cookies.header(for: url) })
+        network = NetworkConfig(connections: connections, watch: NetworkWatch(), probe: probe, proxySettings: ProxySettings())
         categories = Categories(site: site)
         let wallet = Wallet(site: site, sessionStore: sessionStore)
         self.wallet = wallet

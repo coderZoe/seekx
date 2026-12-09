@@ -115,3 +115,43 @@ nonisolated let imageCompressQuality: CGFloat = 0.85
 
 /// 换头像时选的图读出来最大多少像素（长边）：头像只有 100 见方，裁剪框里看得清就够；再大占的内存成倍涨（2048 见方约 16 MB）
 nonisolated let avatarDecodeMaxSide = 2048
+
+/// 跟着跳转最多跳几次。站点的跳转一般一两次，浏览器最多跟 20 次；10 次还没到头多半是在兜圈子
+let redirectLimit = 10
+
+/// 查 ECH 公钥的请求最多等多久。查一条 DNS 记录正常几百毫秒，国内的加密 DNS 10 秒还没回应就是连不上，不如换下一家
+let echKeysTimeout: TimeInterval = 10
+
+/// ECH 公钥最少留多久（秒）。DNS 记录的有效期一般一两分钟，太短时也留够一分钟，免得接连的请求一次次去查；公钥换了握手会被拒，那时马上重查
+let echKeysMinTTL = 60
+
+/// 免代理直连时，打开站点网页之前照网页会走的路试连站点，最多等多久。国内连 Cloudflare 往返常在 200 到 400 毫秒，
+/// 第一个包丢了系统 1 秒后重发、再丢 3 秒，5 秒还连不上就是连不到；被污染的地址常常不回应，不先试的话网页要干等到加载超时
+let sitePageReachTimeout: TimeInterval = 5
+
+/// 测连接时每一步（TCP 连接、TLS 握手、HTTP 请求）最多等多久。正常几百毫秒就有回应，10 秒还没有，多半是被拦下来不回应了
+let checkStepTimeout: TimeInterval = 10
+
+/// Cloudflare 节点测速时，连接和握手各最多等多久。国内连 Cloudflare 往返常在 200 到 400 毫秒，还会丢包；
+/// 第一个包丢了系统 1 秒后重发，再丢一次要到 3 秒，5 秒能容下两次重发
+nonisolated let cloudflareTimeout: TimeInterval = 5
+
+/// 直连的请求连不上时，离上次测速多久以内不再重新测。一次测速是列表里的节点各握一次手，几秒测完；
+/// 连不上常常是一阵一阵的，一阵里接连好几个请求出错，测一次就够了
+let nodeRemeasureGap: Duration = .seconds(30)
+
+/// 找更快的节点时，Cloudflare 的地址段每多大一块挑一个地址测：/20 是 4096 个地址一块，公布的 15 段一共切成 376 块。
+/// 切得太细要测几千个，太粗又会漏掉线路不一样的块；376 个十几秒测完
+nonisolated let scanBlockBits = 20
+
+/// 找更快的节点时，先测连接最多等多久。要找的是比现有的快的，2 秒还连不上的不会快
+nonisolated let scanConnectTimeout: TimeInterval = 2
+
+/// 找更快的节点时同时连几个。太多手机和路由器的连接表吃不消；32 个时 376 个地址分十几轮测完，一轮最多等 `scanConnectTimeout`
+let scanParallel = 32
+
+/// 连接最快的多少个再真握手一次。有的块连得上但不给网站用，握不了手；挑 20 个够从里面找出几个能用又快的
+let scanHandshakes = 20
+
+/// 找到的一次最多加进列表几个。要的只是更快的，加多了列表变长、自动优选每次也要多测
+let scanAddsMax = 5

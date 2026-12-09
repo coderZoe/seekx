@@ -54,18 +54,21 @@ public struct LineIcon: View {
 }
 
 /// 设置卡里的一行：前面可以有图标（`TileIcon`、`LineIcon`），标题下面可以有灰色的说明（warning 为 true 时是红字），右边是 trailing；
-/// 标题和 trailing 排不进一行时 trailing 换到下一行靠右。设置搜索点进来要找它时会闪一下（`settingFocusTarget`）
+/// 标题和 trailing 排不进一行时 trailing 换到下一行靠右。tint 是标题的颜色，像按钮一样的行（"寻找更快的地址"）用主题色。
+/// 设置搜索点进来要找它时会闪一下（`settingFocusTarget`）
 public struct SettingRow<Icon: View, Trailing: View>: View {
     private let title: String
     private let subtitle: String?
     private let warning: Bool
+    private let tint: ThemeColor
     private let icon: Icon
     private let trailing: Trailing
 
-    public init(_ title: String, subtitle: String? = nil, warning: Bool = false, @ViewBuilder icon: () -> Icon, @ViewBuilder trailing: () -> Trailing) {
+    public init(_ title: String, subtitle: String? = nil, warning: Bool = false, tint: ThemeColor = Theme.onSurface, @ViewBuilder icon: () -> Icon, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.subtitle = subtitle
         self.warning = warning
+        self.tint = tint
         self.icon = icon()
         self.trailing = trailing()
     }
@@ -77,14 +80,14 @@ public struct SettingRow<Icon: View, Trailing: View>: View {
         }
         .frame(maxWidth: .infinity, minHeight: rowHeight - rowPadding.top - rowPadding.bottom)
         .padding(rowPadding)
-        .foregroundStyle(Theme.onSurface)
+        .foregroundStyle(tint)
         .settingFocusTarget(title)
     }
 }
 
 extension SettingRow where Icon == EmptyView {
-    public init(_ title: String, subtitle: String? = nil, warning: Bool = false, @ViewBuilder trailing: () -> Trailing) {
-        self.init(title, subtitle: subtitle, warning: warning, icon: { EmptyView() }, trailing: trailing)
+    public init(_ title: String, subtitle: String? = nil, warning: Bool = false, tint: ThemeColor = Theme.onSurface, @ViewBuilder trailing: () -> Trailing) {
+        self.init(title, subtitle: subtitle, warning: warning, tint: tint, icon: { EmptyView() }, trailing: trailing)
     }
 }
 

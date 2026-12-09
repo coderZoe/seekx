@@ -27,7 +27,13 @@ let package = Package(
         .target(name: "CommonMark", exclude: ["LICENSE"], resources: [.copy("Resources/entities.txt")]),
         .target(name: "SeekXCore", dependencies: ["CommonMark", "SwiftSoup"]),
         .target(name: "SeekXUI", dependencies: ["SeekXCore"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
-        .target(name: "SeekXData", dependencies: ["SeekXCore", "SwiftDraw"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .binaryTarget(name: "SeekXTLS", path: "Frameworks/SeekXTLS.xcframework"),
+        .target(
+            name: "SeekXData",
+            dependencies: ["SeekXCore", "SwiftDraw", "SeekXTLS"],
+            swiftSettings: [.defaultIsolation(MainActor.self)],
+            linkerSettings: [.linkedFramework("Security"), .linkedLibrary("iconv")]
+        ),
         .target(name: "SeekXAccount", dependencies: ["SeekXCore", "SeekXUI", "SeekXData", "SeekXEditor"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXHome", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "SeekXEditor", dependencies: ["SeekXCore", "SeekXUI", "SeekXData"], resources: [.process("Resources")], swiftSettings: [.defaultIsolation(MainActor.self)]),

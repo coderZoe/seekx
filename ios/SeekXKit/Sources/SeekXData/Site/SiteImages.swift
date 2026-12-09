@@ -7,8 +7,8 @@ import SwiftDraw
 import UIKit
 import UniformTypeIdentifiers
 
-/// 显示站点图片用的加载：和页面请求一样带网页的浏览器标识和当前账号的 Cookie，照网页带上来源，http 的地址改用 https 去取。
-/// 下载的图存进磁盘，头像和表情、别的图各存一份：头像照站点给的有效期，别的图存下就一直用；解好的图在内存里留一些。
+/// 显示站点图片用的加载：和页面请求一样带网页的浏览器标识和当前账号的 Cookie，照网页带上来源，http 的地址改用 https 去取，照现在走的路连。
+/// 下载的图存进磁盘（`ImageCache`），头像和表情、别的图各存一份：头像照站点给的有效期，别的图存下就一直用；解好的图在内存里留一些。
 /// 动图（多帧的 GIF、APNG）除了解好的第一帧，还交出原始数据，由显示的地方一帧帧播放；视频表情（带透明背景的视频）编成 APNG 交出去
 @Observable
 public final class SiteImages {
@@ -30,16 +30,13 @@ public final class SiteImages {
     private let site: SiteClient
     private let webViews: WebViews
     private let pacer: RequestPacer
-    private let reused: URLSession
-    private let photos: URLSession
+    private let files = ImageCache()
     private let decoded = NSCache<NSString, Decoded>()
 
     init(site: SiteClient, webViews: WebViews, pacer: RequestPacer) {
         self.site = site
         self.webViews = webViews
         self.pacer = pacer
-        reused = Self.session(cache: "images", bytes: reusedImageCacheBytes)
-        photos = Self.session(cache: "photos", bytes: photoCacheBytes)
         decoded.totalCostLimit = decodedImageCacheBytes
     }
 
@@ -67,62 +64,44 @@ public final class SiteImages {
     /// 向站点核对这张图有没有换：不用存下的那份、直接问站点，所以先领名额；取到的和存下的不一样时记一次换图（`versions`），显示着的跟着重新取
     public func refresh(_ address: String) async {
         guard let url = Self.secure(address) else { return }
-        let stored = session(for: url).configuration.urlCache?.cachedResponse(for: URLRequest(url: url))?.data
+        let stored = files.stored(url)?.data
         guard (try? await pacer.acquire(SiteWork.current, page: false)) != nil,
               let file = await fetch(address, fresh: true), file.data != stored
         else { return }
         versions[address, default: 0] += 1
     }
 
-    /// 取图的文件和它的格式：存下过的直接用，fresh 为 true 时不用存下的、直接问站点，取到的照样存下
+    /// 取图的文件和它的格式：存下的还能用就直接用（`ImageCache`），过了有效期的头像带上核对用的头去问站点；
+    /// fresh 为 true 时不用存下的、直接问站点。取到的照样存下；跟着跳转，Cookie 用当前账号的
     private func fetch(_ address: String, fresh: Bool = false) async -> (data: Data, mimeType: String?)? {
         guard let url = Self.secure(address) else { return nil }
-        let avatar = NodeSeek.isAvatarUrl(url.absoluteString)
-        let policy: URLRequest.CachePolicy = fresh ? .reloadIgnoringLocalCacheData : avatar ? .useProtocolCachePolicy : .returnCacheDataElseLoad
-        var request = URLRequest(url: url, cachePolicy: policy)
+        let stored = fresh ? nil : files.stored(url)
+        if let stored, files.usable(stored, for: url) { return (stored.data, stored.response.mimeType) }
+        var request = URLRequest(url: url)
         request.setValue("\(NodeSeek.baseUrl)/", forHTTPHeaderField: "Referer")
         request.setValue(try? await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
-        let cookies = site.session.cookies
-        if let cookie = await cookies.header(for: url) { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        if let stored { files.addValidators(&request, from: stored) }
         do {
-            let (data, response) = try await session(for: url).data(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
-            await cookies.save(from: http, for: http.url ?? url)
-            return (data, http.mimeType)
+            let (data, response) = try await site.transfer(request, cookies: site.session.cookies, follows: true)
+            guard let image = files.accept(data, response, for: url, stored: stored) else { return nil }
+            return (image.data, image.response.mimeType)
         } catch {
-            if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
+            if !(error is CancellationError) {
                 Diagnostics.networkFailed(Diagnostics.place(of: url), "图片没取到：\(error.localizedDescription)")
             }
             return nil
         }
     }
 
-    /// 头像和表情存在一份里，别的图存在另一份里
-    private func session(for url: URL) -> URLSession {
-        NodeSeek.isAvatarOrStickerUrl(url.absoluteString) ? reused : photos
-    }
-
-    /// 磁盘里存的图片占多少字节，两份加起来
+    /// 磁盘里存的图片占多少字节
     public var storedBytes: Int {
-        (reused.configuration.urlCache?.currentDiskUsage ?? 0) + (photos.configuration.urlCache?.currentDiskUsage ?? 0)
+        files.storedBytes
     }
 
     /// 扔掉内存和磁盘里存的图片
     public func clear() {
         decoded.removeAllObjects()
-        reused.configuration.urlCache?.removeAllCachedResponses()
-        photos.configuration.urlCache?.removeAllCachedResponses()
-    }
-
-    /// 取图的连接，磁盘缓存放在 app 的缓存目录里叫 cache 的那一份，最多 bytes 字节；Cookie 不交给系统，每次自己带
-    private static func session(cache: String, bytes: Int) -> URLSession {
-        let configuration = URLSessionConfiguration.default
-        configuration.httpCookieStorage = nil
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.timeoutIntervalForRequest = siteRequestTimeout
-        configuration.urlCache = URLCache(memoryCapacity: 0, diskCapacity: bytes, directory: URL.cachesDirectory.appending(path: cache))
-        return URLSession(configuration: configuration)
+        files.clear()
     }
 
     /// 写成 http 的地址改用 https 去取，和浏览器对 https 页面里 http 图片的做法一样，取不到也不退回 http

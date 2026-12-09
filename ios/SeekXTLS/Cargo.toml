@@ -1,0 +1,26 @@
+[package]
+name = "seekx-tls"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+description = "SeekX 免代理直连用的 HTTPS：连 Cloudflare 节点，握手用 ECH 加密域名"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+base64 = "0.23.1"
+bytes = "1.12.2"
+hyper = "1.13.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["brotli", "deflate", "gzip", "http2", "rustls-no-provider"] }
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "std"] }
+rustls-platform-verifier = "0.7.1"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "time", "io-util", "sync", "macros"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

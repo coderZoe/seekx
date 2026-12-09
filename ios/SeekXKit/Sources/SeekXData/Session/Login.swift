@@ -83,6 +83,11 @@ public final class Login {
         }
     }
 
+    /// 站点的登录、注册网页连不连得上站点：直连时网页照系统网络连，常常连不上，打开之前问一次，见 `WebViews.reachesSite`
+    public func webSignInReachable() async -> Bool {
+        await webViews.reachesSite()
+    }
+
     /// 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone
     public func openWebSignIn(_ way: WebSignIn, onLoggedIn: @escaping () -> Void, onGone: @escaping () -> Void) -> WebSignInPage {
         let id = webData.create()

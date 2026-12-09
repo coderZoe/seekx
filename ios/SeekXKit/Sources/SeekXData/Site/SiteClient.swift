@@ -56,27 +56,18 @@ final class SiteClient {
     private let tokens: SiteTokenStore
     private let pacer: RequestPacer
     private let verification: HumanVerification
-
-    /// 各套网页数据共用的连接：Cookie 不交给系统管，每个请求按它那套网页数据自己带、自己收
-    private let urlSession: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieStorage = nil
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.timeoutIntervalForRequest = siteRequestTimeout
-        configuration.urlCache = nil
-        return URLSession(configuration: configuration)
-    }()
+    private let connections: Connections
 
     /// 现在这套网页数据上的访问，换账号时整套换掉
     private(set) var session: WebSession
 
-    init(webViews: WebViews, webData: WebData, tokens: SiteTokenStore, pacer: RequestPacer, verification: HumanVerification) {
+    init(webViews: WebViews, webData: WebData, tokens: SiteTokenStore, pacer: RequestPacer, verification: HumanVerification, connections: Connections) {
         self.webViews = webViews
         self.webData = webData
         self.tokens = tokens
         self.pacer = pacer
         self.verification = verification
+        self.connections = connections
         session = Self.session(on: webData.selected, webViews: webViews, webData: webData, pacer: pacer, verification: verification)
     }
 
@@ -194,36 +185,52 @@ final class SiteClient {
         throw DataError.busy
     }
 
-    /// 领到名额再发原生请求：带上网页的浏览器标识和这套网页数据的 Cookie，收到的 Cookie 交回给它；站点把请求跳去禁止扫描的提醒页时不跟过去，报站点的原话。
-    /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过）
+    /// 发原生请求：带上网页的浏览器标识，每一跳领到名额再发，Cookie 用这套网页数据的（见 `transfer`）。
+    /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过），直连时照系统加的补上
     private func execute(_ request: URLRequest, on: WebSession, followRedirects: Bool, page: Bool) async throws -> SiteReply {
-        try await pacer.acquire(SiteWork.current, page: page)
         var request = request
-        let url = request.url!
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
-        if let cookie = await on.cookies.header(for: url) { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
-        let redirects = Redirects(cookies: on.cookies, follows: followRedirects)
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await urlSession.data(for: request, delegate: redirects)
-        } catch let error as URLError {
-            // 请求所在的任务被取消时，系统报的是"已取消"的网络错误：照取消往上报，不算网络出错
-            if error.code == .cancelled, Task.isCancelled { throw CancellationError() }
-            Diagnostics.networkFailed(Diagnostics.place(of: url), "\(error.code.rawValue)：\(error.localizedDescription)")
-            throw error
+        let (data, http) = try await transfer(request, cookies: on.cookies, follows: followRedirects) {
+            try await self.pacer.acquire(SiteWork.current, page: page)
         }
-        if redirects.scanBlocked { throw DataError.site(NodeSeek.scanWarning) }
-        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        await on.cookies.save(from: http, for: http.url ?? url)
         let text = String(decoding: data, as: UTF8.self)
         return SiteReply(
             code: http.statusCode,
             text: text,
             challenged: NodeSeek.isChallenge(status: http.statusCode, body: text, cfMitigated: http.value(forHTTPHeaderField: "cf-mitigated")),
-            location: (300..<400).contains(http.statusCode) ? http.value(forHTTPHeaderField: "Location") : nil,
+            location: http.redirectLocation,
             response: http
         )
+    }
+
+    /// 发出去，照浏览器的规则跟着跳转：每一跳发出前先调 before（站点请求在这里领名额），带上 cookies 里该带的 Cookie、收下回复里的
+    /// （cookies 为 nil 时一概不带不收）；站点把请求跳去禁止扫描的提醒页时不跟过去，报站点的原话。follows 为 false 时不跟着跳，交回跳转的回复
+    func transfer(_ request: URLRequest, cookies: SiteCookies?, follows: Bool, before: () async throws -> Void = {}) async throws -> (Data, HTTPURLResponse) {
+        var request = request
+        for _ in 0...redirectLimit {
+            try await before()
+            guard let url = request.url else { throw URLError(.badURL) }
+            if let cookies { request.setValue(await cookies.header(for: url), forHTTPHeaderField: "Cookie") }
+            let (data, http) = try await send(request)
+            if let cookies { await cookies.save(from: http, for: url) }
+            guard let location = http.redirectLocation else { return (data, http) }
+            if NodeSeek.scanBlocked(location) != nil { throw DataError.site(NodeSeek.scanWarning) }
+            guard follows, let next = request.redirected(to: location, status: http.statusCode) else { return (data, http) }
+            request = next
+        }
+        throw URLError(.httpTooManyRedirects)
+    }
+
+    /// 照现在走的路发一次；所在的任务被取消时照取消往上报，网络出错时记下来
+    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        do {
+            return try await connections.send(request)
+        } catch let error as URLError {
+            // 请求所在的任务被取消时，报的是"已取消"的网络错误：照取消往上报，不算网络出错
+            if error.code == .cancelled, Task.isCancelled { throw CancellationError() }
+            if let url = request.url { Diagnostics.networkFailed(Diagnostics.place(of: url), "\(error.code.rawValue)：\(error.localizedDescription)") }
+            throw error
+        }
     }
 
     /// 读网页时和浏览器一样要 HTML，读接口时要 JSON
@@ -245,22 +252,10 @@ final class SiteClient {
     /// 发往站点以外（NodeImage 图床、开奖用的 drand）的请求，带网页的浏览器标识；sendsCookies 为 true 时（图床）带上现在这套网页数据的 Cookie、
     /// 收下回复里的 Cookie，为 false 时（drand）一概不带不收。不领站点的名额，也不过站点的人机验证。返回状态码和回复的文字
     func outside(_ request: URLRequest, sendsCookies: Bool) async throws -> (code: Int, text: String) {
-        let on = session
+        let cookies = sendsCookies ? session.cookies : nil
         var request = request
-        let url = request.url!
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
-        if sendsCookies, let cookie = await on.cookies.header(for: url) { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await urlSession.data(for: request, delegate: sendsCookies ? Redirects(cookies: on.cookies, follows: true) : nil)
-        } catch let error as URLError {
-            if error.code == .cancelled, Task.isCancelled { throw CancellationError() }
-            Diagnostics.networkFailed(Diagnostics.place(of: url), "\(error.code.rawValue)：\(error.localizedDescription)")
-            throw error
-        }
-        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        if sendsCookies { await on.cookies.save(from: http, for: http.url ?? url) }
+        let (data, http) = try await transfer(request, cookies: cookies, follows: true)
         return (http.statusCode, String(decoding: data, as: UTF8.self))
     }
 
@@ -271,28 +266,27 @@ final class SiteClient {
     }
 }
 
-/// 一个请求的跳转：收下跳转回复里的 Cookie，跳去的地址带上该带的 Cookie；跳去禁止扫描的提醒页时停下；follows 为 false 时不跟着跳
-private final class Redirects: NSObject, URLSessionTaskDelegate {
-    private let cookies: SiteCookies
-    private let follows: Bool
-
-    /// 站点要把请求跳去禁止扫描的提醒页
-    private(set) var scanBlocked = false
-
-    init(cookies: SiteCookies, follows: Bool) {
-        self.cookies = cookies
-        self.follows = follows
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
-        if let from = response.url { await cookies.save(from: response, for: from) }
-        if NodeSeek.scanBlocked(response.value(forHTTPHeaderField: "Location")) != nil {
-            scanBlocked = true
-            return nil
+extension URLRequest {
+    /// 照浏览器的规则（Fetch 标准）跳去 location：相对地址按这次请求的地址补全；301、302 的 POST 和 303 的非 GET 改成不带正文的 GET，
+    /// 307、308 原样再发。地址读不出来时为 nil
+    func redirected(to location: String, status: Int) -> URLRequest? {
+        guard let base = url, let target = URL(string: location, relativeTo: base)?.absoluteURL else { return nil }
+        var next = self
+        next.url = target
+        let method = httpMethod ?? "GET"
+        if (status == 303 && method != "GET" && method != "HEAD") || ((status == 301 || status == 302) && method == "POST") {
+            next.httpMethod = "GET"
+            next.httpBody = nil
+            next.setValue(nil, forHTTPHeaderField: "Content-Type")
+            next.setValue(nil, forHTTPHeaderField: "Content-Length")
         }
-        guard follows, let url = request.url else { return nil }
-        var next = request
-        next.setValue(await cookies.header(for: url), forHTTPHeaderField: "Cookie")
         return next
+    }
+}
+
+extension HTTPURLResponse {
+    /// 跳转回复（3xx）里要跳去的地址，不是跳转时为 nil
+    var redirectLocation: String? {
+        (300..<400).contains(statusCode) ? value(forHTTPHeaderField: "Location") : nil
     }
 }

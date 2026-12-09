@@ -336,6 +336,18 @@ private struct AccountPage: View {
             }
         case .editProfile:
             EditProfileScreen(forum: forum) { nav.close() }
+        case .network(let focus):
+            NetworkScreen(forum: forum, focus: focus) {
+                nav.close()
+            } onOpen: { entry in
+                nav.open(.account(entry), from: column)
+            }
+        case .cloudflare:
+            CloudflareScreen(forum: forum) { nav.close() }
+        case .proxyServer:
+            ProxyServerScreen(forum: forum) { nav.close() }
+        case .siteCheck(let site):
+            SiteCheckScreen(forum: forum, site: site) { nav.close() }
         default:
             Placeholder(text: "这一页之后做")
         }

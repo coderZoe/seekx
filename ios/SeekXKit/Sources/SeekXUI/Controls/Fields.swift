@@ -43,20 +43,24 @@ extension FormField where Trailing == EmptyView {
     }
 }
 
-/// 密码输入框：和 `FormField` 一样，后面多一个眼睛按钮切换显示密码；换显示方式时键盘留着
+/// 密码输入框：和 `FormField` 一样，后面多一个眼睛按钮切换显示密码；换显示方式时键盘留着。
+/// contentType 告诉系统的密码自动填充这是什么：登录站点的密码是 `.password`（默认）；不是站点账号的（App 代理的密码）给 nil，
+/// 系统不把这一页当成登录表单，离开时不问要不要存进"密码"应用
 public struct PasswordField: View {
     @Binding private var text: String
     private let placeholder: String?
     private let icon: Image?
+    private let contentType: UITextContentType?
     @State private var shown = false
     @FocusState private var focus: Shown?
 
     private enum Shown { case hidden, visible }
 
-    public init(text: Binding<String>, placeholder: String? = nil, icon: Image? = nil) {
+    public init(text: Binding<String>, placeholder: String? = nil, icon: Image? = nil, contentType: UITextContentType? = .password) {
         self._text = text
         self.placeholder = placeholder
         self.icon = icon
+        self.contentType = contentType
     }
 
     public var body: some View {
@@ -72,7 +76,7 @@ public struct PasswordField: View {
                     .opacity(shown ? 1 : 0)
                     .allowsHitTesting(shown)
             }
-            .textContentType(.password)
+            .textContentType(contentType)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
         }

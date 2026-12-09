@@ -9,7 +9,7 @@ enum SettingPlace: Hashable {
 
 /// 一项设置归在"我"页的哪一行下面，结果前面的图标块照那一行；account 是头部和账号这几项（签到、切换账号这些）
 enum SettingGroup {
-    case collections, history, blocks, tools, general, notifications, security, appearance, cache, about, account
+    case collections, history, blocks, tools, general, notifications, security, appearance, network, cache, about, account
 
     /// "我"页那一行前面的图标块，设置搜索的结果照它所在那一组用同一个
     @ViewBuilder
@@ -23,6 +23,7 @@ enum SettingGroup {
         case .notifications: TileIcon(Image(decorative: "rowNotifications", bundle: .module), accent: Theme.redAccent)
         case .security: TileIcon(Image(decorative: "rowShield", bundle: .module), accent: Theme.tealAccent)
         case .appearance: TileIcon(Image(decorative: "rowContrast", bundle: .module), accent: Theme.indigoAccent)
+        case .network: TileIcon(Image(decorative: "rowLanguage", bundle: .module), accent: Theme.greenAccent)
         case .cache: TileIcon(Image(decorative: "rowClean", bundle: .module), accent: Theme.greyAccent)
         case .about: TileIcon(Image(decorative: "rowInfo", bundle: .module), accent: Theme.slateAccent)
         case .account: TileIcon(Image(icon: .personFilled), accent: Theme.primary)
@@ -98,6 +99,13 @@ let settingItems: [SettingItem] = [
     .page("Telegram", "账号与安全", .security, .telegram, "TG", "电报", "绑定", needsLogin: true),
     .page("最近登录", "账号与安全", .security, .signInHistory, "登录记录", "登录设备", "IP", needsLogin: true),
     .here("外观", .appearance, "深色", "浅色", "夜间", "暗色", "主题"),
+    .page("网络配置", "我", .network, .network(focus: nil), "网络", "代理", "VPN", "梯子"),
+    .page("免代理直连", "网络配置", .network, .network(focus: "免代理直连"), "直连", "ECH"),
+    .page("App 代理", "网络配置", .network, .network(focus: "App 代理"), "代理", "SOCKS5", "HTTP"),
+    .page("系统网络", "网络配置", .network, .network(focus: "系统网络"), "VPN", "系统代理"),
+    .page("Cloudflare 地址", "网络配置 › 免代理直连", .network, .cloudflare, "节点", "CF", "优选", "寻找更快的地址"),
+    .page("代理服务器", "网络配置 › App 代理", .network, .proxyServer, "代理地址", "端口"),
+    .page("测试连接", "网络配置", .network, .network(focus: "测试连接"), "测速", "连不上", "检测"),
     .here("清空缓存", .cache, "缓存", "存储", "空间", "清理"),
     .page("关于", "我", .about, .about(focus: nil), "版本"),
     .page("问题反馈", "关于", .about, .about(focus: "问题反馈"), "反馈", "联系开发者", "建议", needsLogin: true),

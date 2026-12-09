@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import SeekXTLS
 import UIKit
 import WebKit
 
@@ -6,14 +7,30 @@ import WebKit
 /// iOS 的网页不让第三方 app 用站点的 Service Worker（只有声明了"app 绑定域名"的才能用），不用另外拦
 final class WebViews {
     private let data: WebData
+    private let connections: Connections
     private var probe: WKWebView?
     private var cachedUserAgent: String?
 
     /// 建网页那一刻的外观：跟随系统时是 `.unspecified`
     var appearance: () -> UIUserInterfaceStyle = { .unspecified }
 
-    init(data: WebData) {
+    init(data: WebData, connections: Connections) {
         self.data = data
+        self.connections = connections
+    }
+
+    /// 站点网页连不连得上站点：网页不走直连，直连时照网页会走的路试连一次（系统 DNS 给的地址、443 端口）。国内系统 DNS 给的多是被污染的地址，
+    /// 常常不回应，不先试的话网页要干等到加载超时；不直连时网页和原生请求走一样的路，不用试
+    func reachesSite() async -> Bool {
+        guard case .direct = connections.route else { return true }
+        let plan = ProbePlan(host: NodeSeek.host, route: .system, last: .tcp, timeout: sitePageReachTimeout)
+        guard let last = try? await probeConnection(plan).last else { return false }
+        return last.step == .tcp && last.failure == SeekxFailure.none
+    }
+
+    /// 要在后台打开站点网页之前调用：连不上站点时抛出带 blocked 的说明，见 `reachesSite`
+    func ensureSiteReachable(_ blocked: String) async throws {
+        if !(await reachesSite()) { throw DataError.site(blocked) }
     }
 
     /// 访问站点用的，在现在用的那套网页数据上
@@ -21,10 +38,13 @@ final class WebViews {
         site(data.selected)
     }
 
-    /// 访问站点用的：开脚本，Cookie 和这套网页数据上的原生请求共用一份
+    /// 访问站点用的：开脚本，Cookie 和这套网页数据上的原生请求共用一份。网页照现在走的路连：走 App 代理时经它，别的时候照系统网络
+    /// （直连只管原生请求）。代理每次建网页时照现在的设，WebKit 自己比较，没变时什么都不做
     func site(_ webData: UUID?) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = data.store(webData)
+        let store = data.store(webData)
+        store.proxyConfigurations = connections.webProxies
+        configuration.websiteDataStore = store
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.overrideUserInterfaceStyle = appearance()
         return view

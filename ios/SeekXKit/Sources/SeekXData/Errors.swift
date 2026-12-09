@@ -53,6 +53,12 @@ nonisolated let pageGoneMessage = "网页意外退出，请重试"
 /// 网络出错时给用户看的说明
 nonisolated let networkTrouble = "网络连接异常"
 
+/// 免代理直连时被站点要求整页验证：过验证的网页不走直连，连不上站点
+let directBlocksChallenge = "直连时过不了站点的整页验证，请开代理后再试"
+
+/// 免代理直连时绑 Telegram：放登录组件的站点网页不走直连，连不上站点
+let directBlocksTelegram = "直连时绑不了 Telegram，请开代理后再试"
+
 /// 换账号前发起、换完才轮到的写请求不再发出，给用户看的说明
 nonisolated let accountSwitched = "已经换了账号，没有发出"
 

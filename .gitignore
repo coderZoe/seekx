@@ -18,3 +18,5 @@ android/**/src/test/
 .swiftpm/
 xcuserdata/
 ios/Tests/
+ios/SeekXTLS/target/
+ios/SeekXKit/Frameworks/

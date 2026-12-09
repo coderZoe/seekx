@@ -1,3 +1,4 @@
+import SeekXData
 import SwiftUI
 
 /// "我"页上的入口和设置搜索能打开的页；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有
@@ -33,6 +34,14 @@ public enum AccountEntry: Hashable, Sendable {
     case coinRecords
     case stardustRecords
     case editProfile
+    /// 网络配置，focus 是设置搜索点进来时要闪的那一行
+    case network(focus: String?)
+    /// 网络配置里直连用的 Cloudflare 节点
+    case cloudflare
+    /// 网络配置里 App 代理的服务器
+    case proxyServer
+    /// 网络配置里一个站点测出来的每一步
+    case siteCheck(CheckedSite)
 }
 
 /// 快捷功能里的一项，照网页首页"快捷功能区"的顺序排；needsLogin 为 true 的登录后才有；alsoTab 为 true 的也放在底部栏首页右边那一格，放在那里时这里不列出

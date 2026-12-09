@@ -18,7 +18,7 @@ struct TextBlock {
 }
 
 /// 隐私政策、许可证原文这类文字页（照小红书的"社区规范"）：白底上直接排字，不装进卡片；正文顶上是居中的大标题，footnote 是正文后面靠右的灰色小字（更新时间）。
-/// 标题滚出屏幕后顶栏淡入标题，和帖子页一样。blocks 还没读出来时为 nil
+/// 标题滚出屏幕后顶栏淡入标题，和帖子页一样。段落滚到才排，几千段的长文（Rust 库的许可证）也打开得快。blocks 还没读出来时为 nil
 struct TextPage: View {
     let title: String
     let blocks: [TextBlock]?
@@ -39,7 +39,7 @@ struct TextPage: View {
                 BackButton(action: onBack)
             }
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
-                VStack(alignment: .leading, spacing: paragraphGap) {
+                LazyVStack(alignment: .leading, spacing: paragraphGap) {
                     Text(title)
                         .textStyle(.headlineSmall)
                         .multilineTextAlignment(.center)

@@ -37,6 +37,7 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
     /// 授权页 `telegramPageTimeout` 内没交给用户时抛出连不上 Telegram，交出来以后等用户操作，不计时
     func run(_ botId: String) async throws -> TelegramAuth {
         guard let settingPage = URL(string: NodeSeek.settingPage.url) else { throw DataError.site(networkTrouble) }
+        try await webViews.ensureSiteReachable(directBlocksTelegram)
         try await pacer.acquire(SiteWork.current, page: true)
         defer { stop() }
         let view = webViews.site()
