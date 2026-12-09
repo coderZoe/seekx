@@ -21,6 +21,9 @@ private let bannerSpinner: CGFloat = 14
 /// 外观的三个选项，按这个顺序排
 private let appearances: [Appearance] = [.system, .light, .dark]
 
+/// 清空缓存前写清删哪些
+private let clearCacheScope = "清空图片和网页的缓存、通知里存的楼层摘录、浏览历史和搜索历史"
+
 /// "我"页的数据：每次页面出现时悄悄重新取自己的资料和今天的进度，下拉时等取完；出错原因提示在底部标签共用的 toasts 里。
 /// 登录着时顺带在后台取一遍首页显示的版块，通用设置页打开就有
 @Observable
@@ -31,10 +34,14 @@ final class AccountModel {
     /// 正在用记住的密码自动重新登录当前账号
     private(set) var relogging = false
 
+    /// 本机缓存占多少字节，还没算出来时为 nil
+    private(set) var cacheBytes: Int?
+
     @ObservationIgnored private let forum: Forum
     @ObservationIgnored private let toasts: ToastState
     @ObservationIgnored private var info: Task<Void, Never>?
     @ObservationIgnored private var today: Task<Void, Never>?
+    @ObservationIgnored private var cacheWork: Task<Void, Never>?
 
     init(forum: Forum, toasts: ToastState) {
         self.forum = forum
@@ -74,6 +81,25 @@ final class AccountModel {
         await today?.value
     }
 
+    /// 算一遍本机缓存占多少，页面出现时调用
+    func measureCache() {
+        cacheWork?.cancel()
+        cacheWork = Task { [weak self, cache = forum.cache] in
+            let bytes = await cache.bytes()
+            if !Task.isCancelled { self?.cacheBytes = bytes }
+        }
+    }
+
+    /// 清空缓存，清完再算一遍
+    func clearCache() {
+        cacheWork?.cancel()
+        cacheWork = Task { [weak self, cache = forum.cache] in
+            await cache.clear()
+            let bytes = await cache.bytes()
+            self?.cacheBytes = bytes
+        }
+    }
+
     /// 当前账号登录已失效时重新登录：和切换账号一样先用记住的密码自动登录，登录不了时调 onNeedsLogin（参数是要告诉用户的原因）
     func relogin(_ uid: Int, onNeedsLogin: @escaping (String?) -> Void) {
         guard !relogging else { return }
@@ -106,6 +132,7 @@ public struct AccountScreen: View {
     @State private var visible = false
     @State private var switching = false
     @State private var confirmingLogout = false
+    @State private var confirmingClear = false
 
     public init(
         forum: Forum,
@@ -163,7 +190,9 @@ public struct AccountScreen: View {
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .task(id: LoadKey(shown: active && visible, uid: account?.uid, loggedIn: session.user != nil)) {
-            if active, visible, let account { model.load(account.uid) }
+            guard active, visible else { return }
+            model.measureCache()
+            if let account { model.load(account.uid) }
         }
         .modal(isPresented: $switching) {
             AccountSwitcher(login: forum.login) { uid, note in
@@ -174,6 +203,9 @@ public struct AccountScreen: View {
         }
         .modal(isPresented: $confirmingLogout) {
             ActionPanel(title: "退出登录？", actions: [DialogAction("退出登录", destructive: true) { forum.login.logout() }])
+        }
+        .modal(isPresented: $confirmingClear) {
+            ActionPanel(message: clearCacheScope, actions: [DialogAction(model.cacheBytes.map { "清空 \(sizeText($0))" } ?? "清空", destructive: true, action: model.clearCache)])
         }
     }
 
@@ -265,11 +297,21 @@ public struct AccountScreen: View {
                     Segmented(appearances, selected: Binding(get: { forum.settings.appearance }, set: { forum.settings.appearance = $0 }), label: \.label)
                 }
                 SettingDivider(indented: true)
+                ValueRow("清空缓存", value: model.cacheBytes.map(sizeText), action: { confirmingClear = true }) { SettingGroup.cache.tile }
+                SettingDivider(indented: true)
                 ValueRow("关于", value: nil, action: { onOpen(.about(focus: nil)) }) { SettingGroup.about.tile }
             }
         }
         .padding(.top, groupCardGap)
     }
+}
+
+/// 占的空间写成"86.4 MB"这样，不到 1 MB 时写几 KB
+private func sizeText(_ bytes: Int) -> String {
+    let kilobyte = 1024, megabyte = kilobyte * 1024, gigabyte = megabyte * 1024
+    if bytes >= gigabyte { return String(format: "%.1f GB", Double(bytes) / Double(gigabyte)) }
+    if bytes >= megabyte { return String(format: "%.1f MB", Double(bytes) / Double(megabyte)) }
+    return "\((bytes + kilobyte - 1) / kilobyte) KB"
 }
 
 /// 什么时候要重新取：页面出现、换了账号、登录失效或重新登录

@@ -75,6 +75,26 @@ final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> 
         save(Array(all.prefix(limit)))
     }
 
+    /// 所有身份存的这组记录一共占多少字节：先等还没写完的写完
+    func storedBytes() -> Int {
+        recordWrites.sync { AccountFiles.bytes(AccountFiles.all(fileName)) }
+    }
+
+    /// 删掉所有身份存的这组记录，当前身份的跟着变空：排在还没写完的后面删
+    func clearAll() {
+        records = Records()
+        let files = AccountFiles.all(fileName)
+        recordWrites.async {
+            for file in files {
+                do {
+                    try FileManager.default.removeItem(at: file)
+                } catch {
+                    Diagnostics.failed("删本机的记录", error)
+                }
+            }
+        }
+    }
+
     private func load(_ who: Identity) {
         owner = who
         records = Records(Self.read(AccountFiles.url(who, fileName), limit: limit, key: key), key: key)

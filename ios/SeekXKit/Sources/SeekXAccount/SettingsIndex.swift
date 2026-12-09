@@ -85,6 +85,7 @@ let settingItems: [SettingItem] = [
     .page("Telegram", "账号与安全", .security, .telegram, "TG", "电报", "绑定", needsLogin: true),
     .page("最近登录", "账号与安全", .security, .signInHistory, "登录记录", "登录设备", "IP", needsLogin: true),
     .here("外观", .appearance, "深色", "浅色", "夜间", "暗色", "主题"),
+    .here("清空缓存", .cache, "缓存", "存储", "空间", "清理"),
     .page("关于", "我", .about, .about(focus: nil), "版本"),
     .page("问题反馈", "关于", .about, .about(focus: "问题反馈"), "反馈", "联系开发者", "建议", needsLogin: true),
     .page("源码仓库", "关于", .about, .about(focus: "源码仓库"), "源码", "GitHub", "开源"),

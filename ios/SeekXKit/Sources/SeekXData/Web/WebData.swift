@@ -42,6 +42,21 @@ final class WebData {
         defaults.set(Array(names.union([id.uuidString])), forKey: discardedKey)
     }
 
+    /// 网页自己的缓存（不含 Cookie 和网页存储）在磁盘上大约多少字节：系统不给每套各占多少，按 app 缓存目录里网页的那一份算
+    nonisolated static func cachedBytes() -> Int {
+        let folder = URL.cachesDirectory.appending(path: Bundle.main.bundleIdentifier ?? "", directoryHint: .isDirectory).appending(path: "WebKit", directoryHint: .isDirectory)
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey])?.compactMap { $0 as? URL } ?? []
+        return files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    /// 清掉每一套网页数据里网页自己的缓存，登录状态（Cookie）和网页存储不动
+    func clearCaches() async {
+        let kinds: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache, WKWebsiteDataTypeOfflineWebApplicationCache]
+        for id in await all() {
+            await store(id).removeData(ofTypes: kinds, modifiedSince: .distantPast)
+        }
+    }
+
     /// 现在还在的每一套，默认那套是 nil
     func all() async -> [UUID?] {
         [nil] + (await WKWebsiteDataStore.allDataStoreIdentifiers).map(Optional.some)

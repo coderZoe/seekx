@@ -42,4 +42,14 @@ public final class SearchHistory {
     public func clear() {
         records.remove(Set(records.records.all))
     }
+
+    /// 所有身份的搜索历史在本机占多少字节
+    func storedBytes() -> Int {
+        records.storedBytes()
+    }
+
+    /// 删掉所有身份的搜索历史
+    func clearAll() {
+        records.clearAll()
+    }
 }

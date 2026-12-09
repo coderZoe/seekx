@@ -134,6 +134,29 @@ final class FloorSnippets {
         await asked.worker?.value
     }
 
+    /// 所有账号存的楼层内容占多少字节：先等还没写完的写完
+    func storedBytes() -> Int {
+        snippetWrites.sync { AccountFiles.bytes(AccountFiles.allCaches(fileName)) }
+    }
+
+    /// 删掉所有账号存的楼层内容：先停下正在读的和正在取的，等还没写完的写完再删，删完当前账号从空的开始
+    func clearAll() {
+        account.restored?.cancel()
+        account.worker?.cancel()
+        let problems: [Error] = snippetWrites.sync {
+            AccountFiles.allCaches(fileName).compactMap { file in
+                do {
+                    try FileManager.default.removeItem(at: file)
+                    return nil
+                } catch {
+                    return error
+                }
+            }
+        }
+        problems.forEach { Diagnostics.failed("删存的楼层内容", $0) }
+        switchTo(sessionStore.identity)
+    }
+
     /// 换成 who 这个身份的楼层内容：停下上一个账号还在读的和还在取的，读出这个账号存的。没登录时什么都没有
     func switchTo(_ who: Identity) {
         account.restored?.cancel()

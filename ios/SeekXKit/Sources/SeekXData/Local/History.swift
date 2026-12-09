@@ -52,6 +52,16 @@ public final class History {
         records.put(postId) { _ in Visit(postId: postId, title: title, category: category, readLimit: readLimit, op: op) }
     }
 
+    /// 所有身份的浏览历史在本机占多少字节
+    func storedBytes() -> Int {
+        records.storedBytes()
+    }
+
+    /// 删掉所有身份的浏览历史
+    func clearAll() {
+        records.clearAll()
+    }
+
     /// 删掉这些帖子的记录，返回删掉的那几条和它们在 `visits` 里原来的位置，撤销时交给 `restore`
     public func remove(_ postIds: Set<Int>) -> [(offset: Int, element: Visit)] {
         let removed = visits.all.enumerated().filter { postIds.contains($0.element.postId) }
