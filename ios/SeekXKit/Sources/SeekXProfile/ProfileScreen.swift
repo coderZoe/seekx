@@ -33,6 +33,9 @@ final class ProfileModel {
     let toasts: ToastState
     let member: MemberState
     let blocking: BlockButtons
+
+    /// 正在给这个人转账，面板开着时不为 nil
+    private(set) var transfer: TransferModel?
     let posts: PagedList<MemberPost, Int>
     let comments: PagedList<MemberComment, Int>
     let imageSizes = ImageSizes()
@@ -40,15 +43,17 @@ final class ProfileModel {
 
     @ObservationIgnored private let members: Members
     @ObservationIgnored private let blocks: Blocks
+    @ObservationIgnored private let wallet: Wallet
     @ObservationIgnored private let uid: Int
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var readme: (markdown: String?, blocks: [Block]) = (nil, [])
 
-    init(members: Members, blocks: Blocks, uid: Int, name: String?) {
+    init(members: Members, blocks: Blocks, wallet: Wallet, uid: Int, name: String?) {
         let toasts = ToastState()
         self.toasts = toasts
         self.members = members
         self.blocks = blocks
+        self.wallet = wallet
         self.uid = uid
         member = MemberState(members: members, uid: uid, name: name) { toasts.show(.failed($0)) }
         blocking = BlockButtons(blocks: blocks) { toasts.show(.failed($0)) }
@@ -68,6 +73,22 @@ final class ProfileModel {
         member.load()
         blocks.retryIfFailed()
         Task { [members, uid] in await members.refreshAvatar(uid) }
+    }
+
+    /// 打开转账面板：转出后提示一声，重新取用户信息（他的星辰数变了）
+    func openTransfer() {
+        guard transfer == nil else { return }
+        let next = TransferModel(wallet: wallet, uid: uid) { [weak self] amount in
+            self?.toasts.show(.done("已转账 \(amount) 星辰"))
+            self?.member.load()
+        }
+        next.open()
+        transfer = next
+    }
+
+    /// 转账面板收起了
+    func closeTransfer() {
+        transfer = nil
     }
 
     /// 下拉刷新：重新取用户信息，打开过的列表重新取第 1 页，都做完再返回
@@ -166,7 +187,7 @@ public struct ProfileScreen: View {
         self.onMessage = onMessage
         own = OwnPages(onOpenFollows: onOpenFollows, onOpenCoins: onOpenCoins, onOpenStardust: onOpenStardust)
         self.onEditProfile = onEditProfile
-        _model = State(initialValue: ProfileModel(members: forum.members, blocks: forum.blocks, uid: uid, name: name))
+        _model = State(initialValue: ProfileModel(members: forum.members, blocks: forum.blocks, wallet: forum.wallet, uid: uid, name: name))
     }
 
     public var body: some View {
@@ -225,6 +246,9 @@ public struct ProfileScreen: View {
                         PlainIconButton("分享", action: share) { Image(icon: .barShare) }
                     } else {
                         MoreMenu {
+                            if actionsShown {
+                                PopupMenuItem("转账", icon: Image(icon: .stardust), action: model.openTransfer)
+                            }
                             PopupMenuItem("分享", icon: Image(icon: .share), action: share)
                             if actionsShown {
                                 let blocked = blocking.stateOf(uid) == .yes
@@ -250,6 +274,9 @@ public struct ProfileScreen: View {
         .overlay { ToastHost(model.toasts) }
         .modal(item: $viewing) { url in ImageViewer(url: url) }
         .modal(isPresented: $confirmingBlock) { BlockConfirm(buttons: blocking, uid: uid, name: shownName) }
+        .modal(item: Binding(get: { model.transfer }, set: { if $0 == nil { model.closeTransfer() } })) { transfer in
+            TransferPanel(model: transfer, name: shownName ?? "uid \(uid)")
+        }
         .task { model.open() }
         .task(id: imageVersion(NodeSeek.avatarUrl(uid))) {
             guard let avatar = await loadImage(NodeSeek.avatarUrl(uid), nil) else { return }

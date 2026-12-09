@@ -16,6 +16,20 @@ public final class Wallet {
         sessionStore.followIdentity { [weak self] _ in self?.balance = nil }
     }
 
+    /// 转账前向站点确认收款人，返回站点给的名字，确认框里用它
+    public func prepareTransfer(_ uid: Int) async throws -> String {
+        _ = try sessionStore.requireUser("登录后才能转账")
+        return try NodeSeek.parseTransferReceiver(try await site.post(NodeSeek.transferPrepareRequest(uid)))
+    }
+
+    /// 给 uid 转 amount 星辰，转出后不可退回，站点拒绝时抛出站点的原话。转出后余额里的星辰跟着减少
+    public func transfer(_ uid: Int, amount: Int) async throws {
+        _ = try sessionStore.requireUser("登录后才能转账")
+        let owner = sessionStore.identity
+        try NodeSeek.checkTransferred(try await site.post(NodeSeek.transferRequest(uid, amount: amount)))
+        if owner == sessionStore.identity { adjust { Balance(coin: $0.coin, stardust: $0.stardust - amount) } }
+    }
+
     /// 鸡腿流水的一页，page 是上一页给的 next，第一页为 nil。取第一页时重新读一次余额：记录页最上面的数和列表是同一刻的
     public func coins(_ page: Int?) async throws -> ItemsPage<CoinRecord, Int> {
         _ = try sessionStore.requireUser("登录后才能看鸡腿记录")
@@ -44,7 +58,7 @@ public final class Wallet {
     }
 
     /// 向站点重新读一次余额
-    func refresh() async throws {
+    public func refresh() async throws {
         let owner = sessionStore.identity
         let uid = try sessionStore.requireUser("登录后才能看余额").uid
         let member = try await site.read(NodeSeek.memberUrl(uid)) { try NodeSeek.parseMember($0) }
