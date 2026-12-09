@@ -149,6 +149,8 @@ public struct BottomPanel<Content: View>: View {
     /// 面板露出来几成，遮罩跟着变淡
     @State private var shown: CGFloat = 1
     @State private var panelHeight: CGFloat = 0
+    /// 放面板的地方离屏幕底边多远（底部横条，键盘弹着时是键盘）
+    @State private var bottomInset: CGFloat = 0
 
     public init(dismissible: Bool = true, @ViewBuilder content: () -> Content) {
         self.dismissible = dismissible
@@ -167,10 +169,10 @@ public struct BottomPanel<Content: View>: View {
         }
         .pageWidth()
         .background {
-            // 底色铺到屏幕底边，底部横条那一截也是面板
+            // 面板在滚动里，停在底部横条上面；底色往下多画出横条那么高，铺到屏幕底边，横条那一截也是面板
             UnevenRoundedRectangle(topLeadingRadius: panelRadius, topTrailingRadius: panelRadius)
                 .fill(Theme.dialogSurface)
-                .ignoresSafeArea(edges: .bottom)
+                .padding(.bottom, -bottomInset)
         }
     }
 
@@ -216,6 +218,7 @@ public struct BottomPanel<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }) { bottomInset = $0 }
         .accessibilityAction(.escape) { close() }
     }
 
