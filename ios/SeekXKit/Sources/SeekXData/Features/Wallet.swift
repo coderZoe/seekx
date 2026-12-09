@@ -44,7 +44,7 @@ public final class Wallet {
     }
 
     /// 向站点重新读一次余额
-    private func refresh() async throws {
+    func refresh() async throws {
         let owner = sessionStore.identity
         let uid = try sessionStore.requireUser("登录后才能看余额").uid
         let member = try await site.read(NodeSeek.memberUrl(uid)) { try NodeSeek.parseMember($0) }

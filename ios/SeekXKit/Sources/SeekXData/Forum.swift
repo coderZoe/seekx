@@ -79,6 +79,15 @@ public final class Forum {
     /// 用户的等级
     public let levels: MemberLevels
 
+    /// 站点的管理记录
+    public let rulings: Rulings
+
+    /// 我的邀请码和购买邀请码
+    public let invites: Invites
+
+    /// 合作商家和友站链接
+    public let partners: Partners
+
     /// 未读数：站点页面带着它，app 显示期间定时查（`Unread.watch`）
     public let unread: Unread
 
@@ -135,6 +144,9 @@ public final class Forum {
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
         levels = MemberLevels(site: site)
+        rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)
+        invites = Invites(site: site, sessionStore: sessionStore, wallet: wallet)
+        partners = Partners(site: site)
         let chats = Chats(site: site, sessionStore: sessionStore, unread: unread)
         self.chats = chats
         let floors = FloorSnippets(sessionStore: sessionStore) { try await posts.page(postId: $0, page: $1) }

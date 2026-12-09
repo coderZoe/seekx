@@ -63,6 +63,11 @@ public struct TextStyle: Equatable, Sendable {
         TextStyle(size, lineHeight, weight, monospaced: monospaced, tracking: tracking)
     }
 
+    /// 同样大小、换成等宽字体：邀请码这类要一个个字符看清的
+    public var fixedWidth: TextStyle {
+        TextStyle(size, lineHeight, weight, monospaced: true, tracking: tracking)
+    }
+
     /// 正文里 h1 到 h6 的标题，照网页正文的样式：字号是正文的几倍，行高是字号的几倍，加粗
     static func heading(_ level: Int) -> TextStyle {
         let sizes: [CGFloat] = [2, 17.0 / 14, 16.0 / 14, 1.1, 1, 0.67]

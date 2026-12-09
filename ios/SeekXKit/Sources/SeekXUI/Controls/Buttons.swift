@@ -9,7 +9,8 @@ public enum ButtonSize: Sendable {
     /// 列表行右边和顶栏里的
     case small
 
-    var height: CGFloat {
+    /// 最少多高，按钮的占位照它画
+    public var height: CGFloat {
         switch self {
         case .large: 50
         case .medium: 40

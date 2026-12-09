@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// "我"页上的入口和设置搜索能打开的页；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有
 public enum AccountEntry: Hashable, Sendable {
     /// 登录页：uid 是要重新登录的账号，添加账号时为 nil；note 是打开时要告诉用户的话
@@ -47,6 +49,18 @@ public enum QuickTool: Hashable, CaseIterable, Sendable {
         case .providers: "合作商家"
         case .friends: "友站链接"
         }
+    }
+
+    /// 快捷功能页上这一行前面的线条图标
+    var icon: Image {
+        let name = switch self {
+        case .award: "lineDiamond"
+        case .rulings: "lineBalance"
+        case .invite: "lineKey"
+        case .providers: "lineHandshake"
+        case .friends: "lineLink"
+        }
+        return Image(decorative: name, bundle: .module)
     }
 
     /// 现在能用的快捷功能：没登录时去掉要登录的，已经放在底部栏的也去掉

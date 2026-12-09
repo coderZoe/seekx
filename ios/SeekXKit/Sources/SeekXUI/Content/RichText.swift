@@ -30,7 +30,8 @@ enum ContentLink {
 
 /// 正文里的一段文字：链接、@名字和楼层号能点，表情嵌在文字里，行内代码带圆角的底，targets 是段首要标出的"→ #N"。
 /// selectable 为 true 时能拖把手选字，复制时表情换回短代码、只为显示加的字去掉，复制后提示一声；为 false 时整段不接受点击，交给外面。
-/// 最多显示 maxLines 行（0 是不限），多出来的在末尾省略，clipsOverflow 为 true 时直接裁掉；linkColor 是链接、@名字和楼层号的颜色
+/// 最多显示 maxLines 行（0 是不限），多出来的在末尾省略，clipsOverflow 为 true 时直接裁掉；linkColor 是链接、@名字和楼层号的颜色。
+/// 每行怎么对齐跟着 `multilineTextAlignment`，平常靠左
 public struct RichText: View {
     private let inlines: [Inline]
     private let style: TextStyle
@@ -46,6 +47,8 @@ public struct RichText: View {
     @Environment(\.contentHugsWidth) private var hugsWidth
     @Environment(\.contentTextColor) private var textColor
     @Environment(\.contentTextWeight) private var weight
+    @Environment(\.multilineTextAlignment) private var alignment
+    @Environment(\.layoutDirection) private var direction
 
     public init(
         _ inlines: [Inline],
@@ -78,9 +81,19 @@ public struct RichText: View {
             markColor: Theme.onSurfaceVariant.uiColor(in: colorScheme, onAccent: onAccent),
             codeFill: Theme.surfaceContainerHigh.uiColor(in: colorScheme, onAccent: onAccent),
             userLinks: context.openUser != nil,
-            stickerSizes: stickerSizes
+            stickerSizes: stickerSizes,
+            alignment: lineAlignment
         )
         RichTextView(spec: spec, maxLines: maxLines, clipsOverflow: clipsOverflow, selectable: selectable, hugsWidth: hugsWidth, context: context)
+    }
+
+    /// 每行怎么对齐：靠前跟着文字本来的方向，居中，靠后是从右往左排时的左边、否则右边
+    private var lineAlignment: NSTextAlignment {
+        switch alignment {
+        case .leading: .natural
+        case .center: .center
+        case .trailing: direction == .rightToLeft ? .left : .right
+        }
     }
 
     /// 这段文字里的表情已经知道的原图大小
@@ -111,6 +124,7 @@ private struct RichTextSpec: Equatable {
     let codeFill: UIColor
     let userLinks: Bool
     let stickerSizes: [String: CGSize]
+    let alignment: NSTextAlignment
 }
 
 /// 拼好的文字：要显示的字、每个可点的地方要做的事（按 `linkScheme` 地址里的位置）、行内代码（连同两边的空）在文字里的范围，
@@ -227,6 +241,7 @@ extension RichTextSpec {
         let font = style.uiFont(scale: scale)
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = style.lineSpacing(scale: scale)
+        paragraph.alignment = alignment
         let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor, .paragraphStyle: paragraph]
         let markFont = UIFont.systemFont(ofSize: markSize * scale, weight: .medium)
         let text = NSMutableAttributedString()

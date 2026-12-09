@@ -158,6 +158,38 @@ private struct AccountPage: View {
             } onOpenUser: { uid, name in
                 if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
             }
+        case .quickTools:
+            QuickToolsScreen(forum: forum) {
+                nav.close()
+            } onOpen: { tool in
+                nav.open(.account(.tool(tool)), from: column)
+            }
+        case .tool(.rulings):
+            RulingsScreen(forum: forum) {
+                nav.close()
+            } onOpenUser: { uid, name in
+                if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+            } onOpenPost: { postId, floor in
+                nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
+            }
+        case .tool(.invite):
+            InviteScreen(forum: forum) { nav.close() }
+        case .tool(.providers):
+            ProvidersScreen(forum: forum) {
+                nav.close()
+            } onOpenProfile: { uid, name in
+                nav.open(.profile(uid: uid, name: name), from: column)
+            } onOpenPost: { postId, floor in
+                nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
+            }
+        case .tool(.friends):
+            FriendsScreen(forum: forum) {
+                nav.close()
+            } onOpenProfile: { uid, name in
+                nav.open(.profile(uid: uid, name: name), from: column)
+            } onOpenPost: { postId, floor in
+                nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
+            }
         default:
             Placeholder(text: "这一页之后做")
         }
