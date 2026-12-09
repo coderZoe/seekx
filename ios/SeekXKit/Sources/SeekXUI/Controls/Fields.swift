@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// 表单输入框的圆角、高度和留白
+/// 表单输入框的圆角、高度
 private let fieldRadius: CGFloat = 14
 private let fieldHeight: CGFloat = 50
-private let fieldPadding: CGFloat = 14
+
+/// 表单输入框里的字离框边多远
+public let fieldPadding: CGFloat = 14
 private let leadingIcon: CGFloat = 20
 private let leadingGap: CGFloat = 10
 
@@ -91,28 +93,19 @@ public struct PasswordField: View {
     }
 }
 
-/// 多行输入框：和 `FormField` 一个样子，至少 minLines 行高，字多了往下长；footer 放在框里文字下面，中间隔一道细线，比如签名的格式工具
-public struct FormTextArea<Footer: View>: View {
-    @Binding private var text: String
-    private let placeholder: String?
-    private let minLines: Int
+/// 多行输入框的外框：和 `FormField` 一个样子，content 是输入的那块（字离框边 `fieldPadding`），footer 放在它下面，中间隔一道细线，比如签名的格式工具
+public struct FieldArea<Content: View, Footer: View>: View {
+    private let content: Content
     private let footer: Footer
 
-    public init(text: Binding<String>, placeholder: String? = nil, minLines: Int = 4, @ViewBuilder footer: () -> Footer) {
-        self._text = text
-        self.placeholder = placeholder
-        self.minLines = minLines
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
         self.footer = footer()
     }
 
     public var body: some View {
         VStack(spacing: 0) {
-            TextField(text: $text, prompt: placeholder.map { Text($0).foregroundStyle(Theme.outline) }, axis: .vertical) { EmptyView() }
-                .lineLimit(minLines...)
-                .textStyle(.bodyLarge)
-                .foregroundStyle(Theme.onSurface)
-                .tint(Theme.primary)
-                .padding(fieldPadding)
+            content
             if Footer.self != EmptyView.self {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
                 footer
@@ -120,12 +113,6 @@ public struct FormTextArea<Footer: View>: View {
         }
         .frame(maxWidth: .infinity)
         .background(Theme.fill, in: RoundedRectangle(cornerRadius: fieldRadius))
-    }
-}
-
-extension FormTextArea where Footer == EmptyView {
-    public init(text: Binding<String>, placeholder: String? = nil, minLines: Int = 4) {
-        self.init(text: text, placeholder: placeholder, minLines: minLines) { EmptyView() }
     }
 }
 

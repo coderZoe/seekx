@@ -294,6 +294,8 @@ private struct AccountPage: View {
             } onOpenPost: { postId, floor in
                 nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
             }
+        case .editProfile:
+            EditProfileScreen(forum: forum) { nav.close() }
         default:
             Placeholder(text: "这一页之后做")
         }

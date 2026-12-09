@@ -112,3 +112,6 @@ let telegramPageTimeout: Duration = .seconds(45)
 
 /// 图片超过图床上限、或者格式图床不收要重新编码时 JPEG 的画质。0.85 是画质和体积常用的平衡点，看不出糊，体积小很多
 nonisolated let imageCompressQuality: CGFloat = 0.85
+
+/// 换头像时选的图读出来最大多少像素（长边）：头像只有 100 见方，裁剪框里看得清就够；再大占的内存成倍涨（2048 见方约 16 MB）
+nonisolated let avatarDecodeMaxSide = 2048

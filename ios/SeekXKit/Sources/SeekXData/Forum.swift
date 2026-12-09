@@ -77,6 +77,9 @@ public final class Forum {
     public let payments: Payments
     public let imageHost: ImageHost
 
+    /// 我的资料：Bio、签名、Readme 和头像
+    public let myProfile: MyProfile
+
     /// 用户的等级
     public let levels: MemberLevels
 
@@ -165,6 +168,7 @@ public final class Forum {
         votes = Votes(site: site)
         payments = Payments(site: site, sessionStore: sessionStore, wallet: wallet)
         imageHost = ImageHost(site: site, sessionStore: sessionStore)
+        myProfile = MyProfile(site: site, sessionStore: sessionStore, images: images)
         homeSections = HomeSections(site: site, categories: categories, sessionStore: sessionStore)
         accountSecurity = AccountSecurity(site: site, sessionStore: sessionStore, webViews: webViews, pacer: pacer)
         rulings = Rulings(site: site, sessionStore: sessionStore, categories: categories)

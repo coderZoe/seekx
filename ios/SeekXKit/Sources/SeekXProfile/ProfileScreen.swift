@@ -75,6 +75,11 @@ final class ProfileModel {
         Task { [members, uid] in await members.refreshAvatar(uid) }
     }
 
+    /// 我改了资料或头像：重新取用户信息
+    func profileChanged() {
+        member.load()
+    }
+
     /// 打开转账面板：转出后提示一声，重新取用户信息（他的星辰数变了）
     func openTransfer() {
         guard transfer == nil else { return }
@@ -278,6 +283,9 @@ public struct ProfileScreen: View {
             TransferPanel(model: transfer, name: shownName ?? "uid \(uid)")
         }
         .task { model.open() }
+        .onChange(of: forum.myProfile.revision) {
+            if forum.login.session.isMe(uid) { model.profileChanged() }
+        }
         .task(id: imageVersion(NodeSeek.avatarUrl(uid))) {
             guard let avatar = await loadImage(NodeSeek.avatarUrl(uid), nil) else { return }
             let found = await avatarTone(avatar.still)

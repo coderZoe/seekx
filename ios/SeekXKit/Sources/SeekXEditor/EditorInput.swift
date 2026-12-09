@@ -53,6 +53,41 @@ public struct MessageField: View {
     }
 }
 
+/// 多行输入框：和 `FormField` 一个样子，至少 minLines 行高，字多了往下长；没写字时框里写 placeholder；footer 放在框里文字下面，比如签名的格式工具。
+/// 文字在 buffer 里，工具按钮照样改它；focused 是要不要键盘
+public struct EditorTextArea<Footer: View>: View {
+    private let buffer: EditorBuffer
+    private let placeholder: String?
+    private let minLines: Int
+    @Binding private var focused: Bool
+    private let footer: Footer
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    public init(buffer: EditorBuffer, placeholder: String?, minLines: Int = 4, focused: Binding<Bool>, @ViewBuilder footer: () -> Footer) {
+        self.buffer = buffer
+        self.placeholder = placeholder
+        self.minLines = minLines
+        _focused = focused
+        self.footer = footer()
+    }
+
+    public var body: some View {
+        let insets = EdgeInsets(top: fieldPadding, leading: fieldPadding, bottom: fieldPadding, trailing: fieldPadding)
+        let lowest = CGFloat(minLines) * TextStyle.bodyLarge.lineHeight * typeSize.textScale + fieldPadding * 2
+        FieldArea {
+            EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, sizing: .grows, insets: insets, shown: buffer.text)
+                .frame(minHeight: lowest)
+                .overlay(alignment: .topLeading) {
+                    if let placeholder {
+                        Placeholder(text: placeholder, shown: buffer.text.isEmpty, color: Theme.outline).padding(insets)
+                    }
+                }
+        } footer: {
+            footer
+        }
+    }
+}
+
 /// 没写字时框里的提示字，点不到、读屏不念（读屏念输入框自己的）
 private struct Placeholder: View {
     let text: String

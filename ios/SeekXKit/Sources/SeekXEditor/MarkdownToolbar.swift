@@ -226,6 +226,43 @@ private struct ToolRow<Trailing: View>: View {
     }
 }
 
+/// 签名这种只显示成一行的地方用的格式工具，排成一条：加粗、斜体、删除线、链接、私信、行内代码、撤销、重做，没有图片、引用、标题这些一行里用不上的。
+/// chatTo 不为 nil 时有"私信"，插入和这个人私信的链接，签名里写自己的
+public struct InlineToolStrip: View {
+    private let buffer: EditorBuffer
+    private let chatTo: Int?
+
+    public init(buffer: EditorBuffer, chatTo: Int?) {
+        self.buffer = buffer
+        self.chatTo = chatTo
+    }
+
+    public var body: some View {
+        let buffer = buffer
+        var tools = [
+            EditorTool(icon: Image(editor: .formatBold), label: "加粗") { buffer.apply(.bold) },
+            EditorTool(icon: Image(editor: .formatItalic), label: "斜体") { buffer.apply(.italic) },
+            EditorTool(icon: Image(editor: .formatStrike), label: "删除线") { buffer.apply(.strike) },
+            EditorTool(icon: Image(editor: .formatLink), label: "链接") { buffer.apply(.link) },
+        ]
+        if let chatTo {
+            tools.append(EditorTool(icon: Image(editor: .formatMessage), label: "私信") { buffer.insert(NodeSeek.chatLinkMarkdown(chatTo)) })
+        }
+        tools += [
+            EditorTool(icon: Image(editor: .formatCode), label: "代码") { buffer.apply(.inlineCode) },
+            EditorTool(icon: Image(editor: .undo), label: "撤销", enabled: buffer.canUndo, action: buffer.undo),
+            EditorTool(icon: Image(editor: .redo), label: "重做", enabled: buffer.canRedo, action: buffer.redo),
+        ]
+        return HStack(spacing: 0) {
+            ForEach(Array(tools.enumerated()), id: \.offset) { _, tool in
+                ToolButton(tool: tool, buffer: buffer, alertFold: .constant(.fixed))
+            }
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// 工具栏的一格：有菜单的点了弹出菜单，菜单开着时图标是主色
 private struct ToolButton: View {
     let tool: EditorTool
