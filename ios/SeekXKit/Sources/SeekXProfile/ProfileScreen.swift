@@ -27,27 +27,31 @@ private enum ProfileTab: CaseIterable {
     case readme, posts, comments
 }
 
-/// 用户主页的数据：用户信息，主题帖和评论两个列表；页面第一次出现时取用户信息、在后台向站点核对一次他的头像
+/// 用户主页的数据：用户信息，主题帖和评论两个列表，屏蔽和解除屏蔽；页面第一次出现时取用户信息、在后台向站点核对一次他的头像
 @Observable
 final class ProfileModel {
     let toasts: ToastState
     let member: MemberState
+    let blocking: BlockButtons
     let posts: PagedList<MemberPost, Int>
     let comments: PagedList<MemberComment, Int>
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
     @ObservationIgnored private let members: Members
+    @ObservationIgnored private let blocks: Blocks
     @ObservationIgnored private let uid: Int
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var readme: (markdown: String?, blocks: [Block]) = (nil, [])
 
-    init(members: Members, uid: Int, name: String?) {
+    init(members: Members, blocks: Blocks, uid: Int, name: String?) {
         let toasts = ToastState()
         self.toasts = toasts
         self.members = members
+        self.blocks = blocks
         self.uid = uid
         member = MemberState(members: members, uid: uid, name: name) { toasts.show(.failed($0)) }
+        blocking = BlockButtons(blocks: blocks) { toasts.show(.failed($0)) }
         posts = PagedList(id: \.postId, errorText: { $0.userMessage }) { page in
             let result = try await members.posts(uid, page: page)
             return (result.items, result.next)
@@ -62,6 +66,7 @@ final class ProfileModel {
         guard !opened else { return }
         opened = true
         member.load()
+        blocks.retryIfFailed()
         Task { [members, uid] in await members.refreshAvatar(uid) }
     }
 
@@ -134,6 +139,7 @@ public struct ProfileScreen: View {
     @State private var tone: UIColor?
     @State private var sharing: SharedLink?
     @State private var viewing: String?
+    @State private var confirmingBlock = false
     @Environment(\.siteImage) private var loadImage
     @Environment(\.siteImageVersion) private var imageVersion
     @Environment(\.openURL) private var openURL
@@ -160,7 +166,7 @@ public struct ProfileScreen: View {
         self.onMessage = onMessage
         own = OwnPages(onOpenFollows: onOpenFollows, onOpenCoins: onOpenCoins, onOpenStardust: onOpenStardust)
         self.onEditProfile = onEditProfile
-        _model = State(initialValue: ProfileModel(members: forum.members, uid: uid, name: name))
+        _model = State(initialValue: ProfileModel(members: forum.members, blocks: forum.blocks, uid: uid, name: name))
     }
 
     public var body: some View {
@@ -170,6 +176,8 @@ public struct ProfileScreen: View {
         let colors = Theme.tonedHeader(tone)
         let session = forum.login.session
         let isMe = session.isMe(uid)
+        let actionsShown = session.user != nil && !isMe
+        let blocking = model.blocking
         GeometryReader { proxy in
             let barBottom = proxy.safeAreaInsets.top + topBarHeight
             ZStack(alignment: .top) {
@@ -180,8 +188,8 @@ public struct ProfileScreen: View {
                             name: name,
                             lookup: state.lookup,
                             following: state.following,
-                            actionsShown: session.user != nil && !isMe,
-                            blocked: false,
+                            actionsShown: actionsShown,
+                            blocked: blocking.stateOf(uid) == .yes,
                             topSpace: barBottom,
                             own: isMe ? own : nil,
                             onFollow: state.toggleFollow,
@@ -218,6 +226,11 @@ public struct ProfileScreen: View {
                     } else {
                         MoreMenu {
                             PopupMenuItem("分享", icon: Image(icon: .share), action: share)
+                            if actionsShown {
+                                let blocked = blocking.stateOf(uid) == .yes
+                                PopupMenuItem(blocked ? "解除屏蔽" : "屏蔽", icon: Image(icon: .block), destructive: !blocked) { confirmingBlock = true }
+                                    .disabled(!blocking.canChange(uid, name: shownName) || blocking.changing(uid))
+                            }
                         }
                     }
                 }
@@ -236,6 +249,7 @@ public struct ProfileScreen: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .overlay { ToastHost(model.toasts) }
         .modal(item: $viewing) { url in ImageViewer(url: url) }
+        .modal(isPresented: $confirmingBlock) { BlockConfirm(buttons: blocking, uid: uid, name: shownName) }
         .task { model.open() }
         .task(id: imageVersion(NodeSeek.avatarUrl(uid))) {
             guard let avatar = await loadImage(NodeSeek.avatarUrl(uid), nil) else { return }
@@ -250,7 +264,7 @@ public struct ProfileScreen: View {
         case .readme:
             ReadmeView(lookup: state.lookup, blocks: model.readmeBlocks(state.member?.readme), context: readmeContext)
         case .posts:
-            MemberPostList(list: model.posts, emptyText: "还没有主题帖", marked: forum.history.marked) { onOpenPost($0.postId, $0.title, nil) }
+            MemberPostList(list: model.posts, emptyText: "还没有主题帖", marked: forum.history.marked, inSheet: true) { onOpenPost($0.postId, $0.title, nil) }
         case .comments:
             CommentList(list: model.comments) { onOpenPost($0.postId, $0.title, $0.floor) }
         }

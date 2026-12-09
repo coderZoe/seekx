@@ -9,6 +9,8 @@ public enum AccountEntry: Hashable, Sendable {
     case collections
     case history
     case blocks
+    /// 屏蔽页右上角的搜人屏蔽
+    case blockSearch
     case checkIn(focus: String?)
     case quickTools
     /// 快捷功能里的一项

@@ -25,15 +25,19 @@ private let noReadme = "没有找到readme 🙄"
 /// 主页下面圆角区域里（说明、主题帖、评论）内容两边的留白，比帖子楼层松一点
 let sheetSide: CGFloat = 20
 
-/// 主题帖和收藏：一张卡片一个帖子，标题有阅读权限时后面跟一把锁，看过的（marked）标题淡一些，点开进入帖子
+/// 单独一页的列表（收藏）两边的留白
+private let pageSide: CGFloat = 16
+
+/// 主题帖和收藏：一张卡片一个帖子，标题有阅读权限时后面跟一把锁，看过的（marked）标题淡一些，点开进入帖子；inSheet 为 true 时放在主页下面的圆角区域里
 struct MemberPostList: View {
     let list: PagedList<MemberPost, Int>
     let emptyText: String
     let marked: Records<Int, Visit>
+    var inSheet = false
     let onOpen: (MemberPost) -> Void
 
     var body: some View {
-        PagedCards(list: list, emptyText: emptyText) {
+        PagedCards(list: list, emptyText: emptyText, side: inSheet ? sheetSide : pageSide) {
             PostBone()
         } card: { post in
             CardButton { onOpen(post) } content: {
@@ -61,7 +65,7 @@ struct CommentList: View {
     let onOpen: (MemberComment) -> Void
 
     var body: some View {
-        PagedCards(list: list, emptyText: "还没有评论") {
+        PagedCards(list: list, emptyText: "还没有评论", side: sheetSide) {
             CommentBone()
         } card: { comment in
             CardButton { onOpen(comment) } content: {
@@ -145,6 +149,8 @@ private struct Readme: View {
 private struct PagedCards<Item, Key, Bone: View, Card: View>: View {
     let list: PagedList<Item, Key>
     let emptyText: String
+    /// 两边留多宽
+    let side: CGFloat
     @ViewBuilder let bone: () -> Bone
     @ViewBuilder let card: (Item) -> Card
 
@@ -175,7 +181,7 @@ private struct PagedCards<Item, Key, Bone: View, Card: View>: View {
                 }
             }
         }
-        .padding(.horizontal, sheetSide)
+        .padding(.horizontal, side)
         .padding(.top, 12)
         .padding(.bottom, 16)
     }

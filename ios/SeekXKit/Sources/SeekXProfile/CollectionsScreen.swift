@@ -1,0 +1,37 @@
+import SeekXCore
+import SeekXData
+import SeekXUI
+import SwiftUI
+
+/// 我收藏的帖子，是站点上的收藏，和网页同步。站点只给标题和阅读等级，每条就显示这两样。下拉刷新从第 1 页重新取
+public struct CollectionsScreen: View {
+    private let forum: Forum
+    private let onBack: () -> Void
+    private let onOpenPost: (_ postId: Int, _ title: String?) -> Void
+    @State private var posts: PagedList<MemberPost, Int>
+    @State private var scrolled = false
+
+    public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void) {
+        self.forum = forum
+        self.onBack = onBack
+        self.onOpenPost = onOpenPost
+        _posts = State(initialValue: PagedList(id: \.postId, errorText: { $0.userMessage }) { [collections = forum.collections] page in
+            let result = try await collections.posts(page)
+            return (result.items, result.next)
+        })
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            TopBar(lined: scrolled) {
+                Text("收藏").textStyle(.titleLarge)
+            } navigation: {
+                BackButton(action: onBack)
+            }
+            RefreshScroll(scrolled: $scrolled, refresh: posts.refresh) { _ in
+                MemberPostList(list: posts, emptyText: "还没有收藏", marked: forum.history.marked) { onOpenPost($0.postId, $0.title) }
+            }
+        }
+        .background(Theme.surface)
+    }
+}

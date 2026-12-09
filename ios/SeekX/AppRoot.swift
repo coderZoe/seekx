@@ -238,6 +238,28 @@ private struct AccountPage: View {
             }
         case .license(let name):
             LicenseScreen(name: name) { nav.close() }
+        case .collections:
+            CollectionsScreen(forum: forum) {
+                nav.close()
+            } onOpenPost: { postId, title in
+                nav.open(.post(id: postId, title: title, floor: nil, commentCount: nil), from: column)
+            }
+        case .blocks:
+            BlocksScreen(forum: forum) {
+                nav.close()
+            } onAdd: {
+                nav.open(.account(.blockSearch), from: column)
+            } onOpenProfile: { uid, name in
+                nav.open(.profile(uid: uid, name: name), from: column)
+            } onOpenPost: { postId, title in
+                nav.open(.post(id: postId, title: title, floor: nil, commentCount: nil), from: column)
+            }
+        case .blockSearch:
+            BlockSearchScreen(forum: forum) {
+                nav.close()
+            } onOpenProfile: { uid, name in
+                nav.open(.profile(uid: uid, name: name), from: column)
+            }
         case .quickTools:
             QuickToolsScreen(forum: forum) {
                 nav.close()
