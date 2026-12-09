@@ -20,7 +20,8 @@ private let gripRow: CGFloat = 12
 
 /// 编辑面板的内容：顶栏、正文（输入或预览）、工具栏和表情面板。stickerArea 是表情面板占的高度（键盘收起时），grip 为 true 时顶上有短横、
 /// 顶上这一块按住能拖（onDrag、onDragEnd）；header 不为 nil 时在正文上面、和正文一起上下滚动，accessory 在工具栏上方；canSubmit 为 false 时发送按钮不能点。
-/// 帖子的正文能插入投票、收款码和抽奖：顶栏的插入菜单打开盖满整屏的生成页，生成好了回到正文
+/// 帖子的正文能插入投票、收款码和抽奖：顶栏的插入菜单打开盖满整屏的生成页，生成好了回到正文。
+/// 窗口矮（横着拿手机）时工具栏排成一条放进顶栏，上传进度写在顶栏下面
 struct EditorPanel<Header: View, Accessory: View>: View {
     let session: EditorSession
     let tools: EditorTools
@@ -40,14 +41,17 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     var onDragEnd: ((DragGesture.Value) -> Void)?
     @State private var headerHeight: CGFloat = 0
     @State private var inserting: InsertTool?
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
+        let short = verticalSizeClass == .compact
         VStack(spacing: 0) {
-            top
+            top(short: short)
+            if short { ImageUploadStatus(uploads: tools.uploads) }
             text
             if let accessory { accessory }
             if !previewing {
-                toolbar
+                if !short { toolbar }
                 if keyboard.stickers {
                     stickers
                 }
@@ -99,8 +103,12 @@ struct EditorPanel<Header: View, Accessory: View>: View {
         }
     }
 
+    /// 表情按钮：开着时换回键盘，关着时表情面板占键盘的位置；这次编辑不能插表情时为 nil
+    private var onStickers: (() -> Void)? {
+        session.kind.stickers ? { toggleStickers() } : nil
+    }
+
     private var toolbar: some View {
-        let onStickers: (() -> Void)? = session.kind.stickers ? { toggleStickers() } : nil
         let choices = tools.choices
         return MarkdownToolbar(
             buffer: session.text,
@@ -124,13 +132,24 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     }
 
     @ViewBuilder
-    private var top: some View {
+    private func top(short: Bool) -> some View {
+        let strip = short && !previewing
+            ? MarkdownToolStrip(
+                buffer: session.text,
+                uploads: tools.uploads,
+                formatting: tools.choices.formattingShown,
+                postSyntax: session.kind.postSyntax,
+                stickersOpen: keyboard.stickers,
+                onStickers: onStickers
+            )
+            : nil
         let bar = VStack(spacing: 0) {
             if grip {
                 Capsule().fill(Theme.outlineVariant).frame(width: gripWidth, height: gripThickness).frame(maxWidth: .infinity).frame(height: gripRow)
             }
             PanelBar(
                 session: session,
+                strip: strip,
                 previewing: previewing,
                 formattingShown: tools.choices.formattingShown,
                 canSubmit: canSubmit,
@@ -171,9 +190,11 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     }
 }
 
-/// 面板的顶栏：左边关闭和标题；右边内容和预览、格式、插入（onInsert 不为 nil 时）、发送。格式显示或隐藏工具栏里的格式按钮
+/// 面板的顶栏：左边关闭和标题，strip 不为 nil 时（窗口矮）标题后面跟着工具条；右边内容和预览、格式、插入（onInsert 不为 nil 时）、发送。
+/// 格式显示或隐藏工具栏里的格式按钮
 private struct PanelBar: View {
     let session: EditorSession
+    let strip: MarkdownToolStrip?
     let previewing: Bool
     let formattingShown: Bool
     let canSubmit: Bool
@@ -186,7 +207,10 @@ private struct PanelBar: View {
 
     var body: some View {
         TopBar(centered: false, lined: true, color: Theme.sheetSurface, height: panelBarHeight) {
-            Text(session.title).textStyle(.titleMedium).padding(.leading, 4)
+            HStack(spacing: 8) {
+                Text(session.title).textStyle(.titleMedium).lineLimit(1).fixedSize().padding(.leading, 4)
+                if let strip { strip }
+            }
         } navigation: {
             PlainIconButton("关闭", action: onClose) { Image(icon: .close) }
         } actions: {

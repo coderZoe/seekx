@@ -119,10 +119,19 @@ public struct ImageAuthDialog: View {
 }
 
 /// 正在上传图片或上传失败时的一行说明，没有时不占地方
-struct ImageUploadStatus: View {
+public struct ImageUploadStatus: View {
     let uploads: ImageUploads
 
-    var body: some View {
+    init(uploads: ImageUploads) {
+        self.uploads = uploads
+    }
+
+    /// 窗口矮、工具在顶栏里时，页面在输入框上面放一行
+    public init(tools: EditorTools) {
+        uploads = tools.uploads
+    }
+
+    public var body: some View {
         if uploads.waiting > 0 {
             ProgressNote("正在上传 \(uploads.waiting) 张图片…")
                 .frame(maxWidth: .infinity, alignment: .leading)

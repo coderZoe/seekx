@@ -1,6 +1,7 @@
 import Observation
 import SeekXCore
 import SeekXData
+import SeekXEditor
 import SeekXUI
 import SwiftUI
 
@@ -14,7 +15,10 @@ final class ChatModel {
     let toasts: ToastState
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
-    var draft = ""
+    /// 输入框里还没发出去的字
+    let draft = EditorBuffer()
+    /// 输入框上方的格式工具和上传图片
+    let editorTools: EditorTools
     private(set) var error: String?
 
     /// 用户关掉了风险提醒，这次对话里不再显示
@@ -28,6 +32,7 @@ final class ChatModel {
         self.uid = uid
         chats = forum.chats
         choices = forum.editorChoices
+        editorTools = EditorTools(forum: forum)
         toasts = ToastState()
     }
 
@@ -57,11 +62,11 @@ final class ChatModel {
 
     /// 把输入框里的字发出去，输入框清空
     func send() {
-        let text = draft
+        let text = draft.text
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         do {
             try chats.send(uid, text: text, markdown: choices.chatMarkdown)
-            draft = ""
+            draft.setText("")
         } catch {
             toasts.show(.failed(error.userMessage))
         }
@@ -117,6 +122,7 @@ public struct ChatScreen: View {
     @State private var alertHeight: CGFloat = 0
     @State private var visible = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.openURL) private var openURL
 
     public init(
@@ -144,16 +150,23 @@ public struct ChatScreen: View {
         let uid = model.uid
         let peerName = name ?? model.chat?.peer?.user.name
         let watching = visible && scenePhase == .active && session.user != nil
+        let markdown = forum.editorChoices.chatMarkdown
+        let short = verticalSizeClass == .compact
         VStack(spacing: 0) {
             TopBar(centered: false, lined: list.scrolled) {
-                Button { onOpenProfile(uid, peerName) } label: {
-                    HStack(spacing: 10) {
-                        Avatar(uid: uid, size: titleAvatar)
-                        Text(nameOrUid(peerName, uid)).textStyle(.titleMedium).lineLimit(1)
+                HStack(spacing: 8) {
+                    Button { onOpenProfile(uid, peerName) } label: {
+                        HStack(spacing: 10) {
+                            Avatar(uid: uid, size: titleAvatar)
+                            Text(nameOrUid(peerName, uid)).textStyle(.titleMedium).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.plainFade)
+                    .accessibilityHint("查看主页")
+                    if short, markdown, session.user != nil {
+                        MarkdownToolStrip(buffer: model.draft, tools: model.editorTools)
                     }
                 }
-                .buttonStyle(.plainFade)
-                .accessibilityHint("查看主页")
             } navigation: {
                 BackButton(action: onBack)
             } actions: {
@@ -164,7 +177,7 @@ public struct ChatScreen: View {
             content(session: session, peerName: peerName)
                 .frame(maxHeight: .infinity)
             if session.user != nil {
-                ChatInput(draft: $model.draft, onSend: model.send)
+                ChatInput(draft: model.draft, tools: model.editorTools, markdown: markdown, short: short, onSend: model.send)
             }
         }
         .background(Theme.surface)

@@ -1,5 +1,6 @@
 import SeekXCore
 import SeekXData
+import SeekXEditor
 import SeekXUI
 import SwiftUI
 
@@ -213,32 +214,36 @@ struct ChatRiskAlert: View {
     }
 }
 
-/// 底部的输入条：一条圆角长条，有字时右边出现发送按钮，跟着键盘上移；横着拿手机时输入框最多两行
+/// 底部的输入条：一条圆角长条，有字时右边出现发送按钮，跟着键盘上移；markdown 开着时上方有格式工具。
+/// short（横着拿手机）时输入框最多两行，格式工具在顶栏里，这里只写上传进度
 struct ChatInput: View {
-    @Binding var draft: String
+    let draft: EditorBuffer
+    let tools: EditorTools
+    let markdown: Bool
+    let short: Bool
     let onSend: () -> Void
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
-        let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(text: $draft, prompt: Text("发私信…").foregroundStyle(Theme.fadedText), axis: .vertical) { EmptyView() }
-                .textStyle(.bodyLarge)
-                .foregroundStyle(Theme.onSurface)
-                .tint(Theme.primary)
-                .lineLimit(1...(verticalSizeClass == .compact ? shortInputMaxLines : inputMaxLines))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .frame(minHeight: fieldMinHeight)
-                .background(Theme.surfaceContainerHigh, in: RoundedRectangle(cornerRadius: fieldRadius))
-            if canSend {
-                CircleIconButton(Image(icon: .send), label: "发送", size: sendButton, action: onSend)
-                    .transition(.opacity.combined(with: .scale))
+        let canSend = !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        VStack(spacing: 0) {
+            if short {
+                ImageUploadStatus(tools: tools)
+            } else if markdown {
+                MarkdownToolbar(buffer: draft, tools: tools)
             }
+            HStack(alignment: .bottom, spacing: 8) {
+                MessageField(buffer: draft, placeholder: "发私信…", maxLines: short ? shortInputMaxLines : inputMaxLines)
+                    .frame(minHeight: fieldMinHeight)
+                    .background(Theme.surfaceContainerHigh, in: RoundedRectangle(cornerRadius: fieldRadius))
+                if canSend {
+                    CircleIconButton(Image(icon: .send), label: "发送", size: sendButton, action: onSend)
+                        .transition(.opacity.combined(with: .scale))
+                }
+            }
+            .animation(sendMotion, value: canSend)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
-        .animation(sendMotion, value: canSend)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
         .background(Theme.surface, ignoresSafeAreaEdges: .bottom)
     }
 }

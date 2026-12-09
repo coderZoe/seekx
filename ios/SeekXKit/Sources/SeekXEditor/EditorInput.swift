@@ -2,8 +2,16 @@ import SeekXUI
 import SwiftUI
 import UIKit
 
-/// 输入框里的字离四边多远
-private let inputPadding: CGFloat = 16
+/// 编辑器的输入框里字离四边多远
+private let inputPadding = EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
+/// 私信输入条里字离左右、上下多远
+private let messagePadding = EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+
+/// 文字框怎么排：fills 占满给的地方，超出了在框里滚；grows 按内容长高，放进外面的滚动里；upTo 按内容长高、最多这么多行，再多在框里滚
+private enum InputSizing: Equatable {
+    case fills, grows
+    case upTo(lines: Int)
+}
 
 /// 编辑器的输入区：系统的文字框（TextKit 2）；scrolls 为 true 时超出了自己上下滚动，为 false 时按内容长高、放进外面的滚动里。
 /// focused 是要不要键盘，用户点了框、键盘被系统收起时跟着改；没写字时框里写 placeholder（网页输入框里的原话）
@@ -15,17 +23,50 @@ struct EditorInput: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, scrolls: scrolls, shown: scrolls ? "" : buffer.text)
+        let sizing: InputSizing = scrolls ? .fills : .grows
+        EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, sizing: sizing, insets: inputPadding, shown: scrolls ? "" : buffer.text)
             .overlay(alignment: .topLeading) {
-                if buffer.text.isEmpty {
-                    Text(placeholder)
-                        .textStyle(.bodyLarge)
-                        .foregroundStyle(Theme.outline)
-                        .padding(inputPadding)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                Placeholder(text: placeholder, shown: buffer.text.isEmpty, color: Theme.outline).padding(inputPadding)
             }
+    }
+}
+
+/// 按内容长高的输入框，最多 maxLines 行，再多在框里上下滚动；没写字时写 placeholder。私信输入条用，工具栏的按钮照样改它
+public struct MessageField: View {
+    private let buffer: EditorBuffer
+    private let placeholder: String
+    private let maxLines: Int
+    @State private var focused = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    public init(buffer: EditorBuffer, placeholder: String, maxLines: Int) {
+        self.buffer = buffer
+        self.placeholder = placeholder
+        self.maxLines = maxLines
+    }
+
+    public var body: some View {
+        EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, sizing: .upTo(lines: maxLines), insets: messagePadding, shown: buffer.text)
+            .overlay(alignment: .topLeading) {
+                Placeholder(text: placeholder, shown: buffer.text.isEmpty, color: Theme.fadedText).padding(messagePadding)
+            }
+    }
+}
+
+/// 没写字时框里的提示字，点不到、读屏不念（读屏念输入框自己的）
+private struct Placeholder: View {
+    let text: String
+    let shown: Bool
+    let color: ThemeColor
+
+    var body: some View {
+        if shown {
+            Text(text)
+                .textStyle(.bodyLarge)
+                .foregroundStyle(color)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -33,8 +74,10 @@ private struct EditorTextField: UIViewRepresentable {
     let buffer: EditorBuffer
     @Binding var focused: Bool
     let scale: CGFloat
-    let scrolls: Bool
-    /// 不自己滚时是框里的字：字变了外面要重新量高度
+    let sizing: InputSizing
+    /// 字离框边多远
+    let insets: EdgeInsets
+    /// 按内容长高时是框里的字：字变了外面要重新量高度
     let shown: String
 
     func makeCoordinator() -> Coordinator {
@@ -44,11 +87,11 @@ private struct EditorTextField: UIViewRepresentable {
     func makeUIView(context: Context) -> EditorTextView {
         let view = EditorTextView(usingTextLayoutManager: true)
         view.backgroundColor = .clear
-        view.textContainerInset = UIEdgeInsets(top: inputPadding, left: inputPadding, bottom: inputPadding, right: inputPadding)
+        view.textContainerInset = UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
         view.textContainer.lineFragmentPadding = 0
         view.tintColor = Theme.primary.uiColor
-        view.isScrollEnabled = scrolls
-        view.alwaysBounceVertical = scrolls
+        view.isScrollEnabled = sizing != .grows
+        view.alwaysBounceVertical = sizing == .fills
         view.keyboardDismissMode = .none
         view.delegate = context.coordinator
         view.style(scale: scale)
@@ -70,10 +113,13 @@ private struct EditorTextField: UIViewRepresentable {
         }
     }
 
-    /// 不自己滚时按内容的高度排：宽度给多少用多少
+    /// 按内容长高时量出要多高：宽度给多少用多少，最多几行时高出的在框里滚
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: EditorTextView, context: Context) -> CGSize? {
-        guard !scrolls, let width = proposal.width, width.isFinite else { return nil }
-        return CGSize(width: width, height: ceil(uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height))
+        guard sizing != .fills, let width = proposal.width, width.isFinite else { return nil }
+        let content = ceil(uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        guard case .upTo(let lines) = sizing else { return CGSize(width: width, height: content) }
+        let most = ceil(CGFloat(lines) * uiView.lineHeight + insets.top + insets.bottom)
+        return CGSize(width: width, height: min(content, most))
     }
 
     static func dismantleUIView(_ view: EditorTextView, coordinator: Coordinator) {
@@ -132,6 +178,9 @@ final class EditorTextView: UITextView {
     var wantsFocus = false
     private var scale: CGFloat = 0
     private var attributes: [NSAttributedString.Key: Any] = [:]
+
+    /// 一行字有多高
+    var lineHeight: CGFloat { TextStyle.bodyLarge.lineHeight * scale }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()

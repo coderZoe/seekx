@@ -26,9 +26,8 @@ enum ToolMenu {
 }
 
 /// Markdown 工具栏，放在键盘上方，按钮和网页编辑器一样，每行 9 格，第一行最后一格展开其余的行：formatting 为 false 时只留表情、图片；
-/// onStickers 为 nil 时没有表情按钮；postSyntax 为 true 时多提示块和折叠；expanded 是展开了其余的行。
-/// 图片按钮从系统相册选图上传（最多 `maxImages` 张），当前账号还没授权图床时先确认授权；上传进度写在按钮上面
-struct MarkdownToolbar: View {
+/// onStickers 为 nil 时没有表情按钮；postSyntax 为 true 时多提示块和折叠；expanded 是展开了其余的行。上传进度写在按钮上面
+public struct MarkdownToolbar: View {
     let buffer: EditorBuffer
     let uploads: ImageUploads
     let formatting: Bool
@@ -37,6 +36,117 @@ struct MarkdownToolbar: View {
     let onStickers: (() -> Void)?
     let expanded: Bool
     let onToggleExpanded: () -> Void
+
+    init(
+        buffer: EditorBuffer,
+        uploads: ImageUploads,
+        formatting: Bool,
+        postSyntax: Bool,
+        stickersOpen: Bool,
+        onStickers: (() -> Void)?,
+        expanded: Bool,
+        onToggleExpanded: @escaping () -> Void
+    ) {
+        self.buffer = buffer
+        self.uploads = uploads
+        self.formatting = formatting
+        self.postSyntax = postSyntax
+        self.stickersOpen = stickersOpen
+        self.onStickers = onStickers
+        self.expanded = expanded
+        self.onToggleExpanded = onToggleExpanded
+    }
+
+    /// 私信输入条上方的工具：图片和格式按钮，没有表情和帖子才有的提示块、折叠；展开其余的行按账号记着
+    public init(buffer: EditorBuffer, tools: EditorTools) {
+        let choices = tools.choices
+        self.init(
+            buffer: buffer,
+            uploads: tools.uploads,
+            formatting: true,
+            postSyntax: false,
+            stickersOpen: false,
+            onStickers: nil,
+            expanded: choices.toolbarExpanded,
+            onToggleExpanded: choices.toggleToolbar
+        )
+    }
+
+    public var body: some View {
+        MarkdownTools(buffer: buffer, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
+            VStack(spacing: 0) {
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+                ImageUploadStatus(uploads: uploads)
+                if formatting {
+                    let tools = inserts + formats
+                    ToolRow(tools: Array(tools.prefix(columns - 1)), buffer: buffer, alertFold: alertFold) {
+                        PlainIconButton(expanded ? "收起更多工具" : "更多工具", action: onToggleExpanded) {
+                            Image(editor: .expandMore).sized(iconSize).rotationEffect(.degrees(expanded ? 180 : 0))
+                        }
+                        .foregroundStyle(Theme.onSurfaceVariant)
+                    }
+                    if expanded {
+                        let rest = Array(tools.dropFirst(columns - 1))
+                        ForEach(Array(stride(from: 0, to: rest.count, by: columns)), id: \.self) { start in
+                            ToolRow(tools: Array(rest[start..<min(start + columns, rest.count)]), buffer: buffer, alertFold: alertFold) { EmptyView() }
+                        }
+                    }
+                } else {
+                    ToolRow(tools: inserts, buffer: buffer, alertFold: alertFold) { EmptyView() }
+                }
+            }
+            .padding(.horizontal, 4)
+            .background(Theme.sheetToolbar)
+        }
+    }
+}
+
+/// 排成一条的 Markdown 工具，窗口矮（横着拿手机）时放进顶栏：按钮和 `MarkdownToolbar` 一样，放不下时左右滑动；上传进度由页面放一个 `ImageUploadStatus` 显示
+public struct MarkdownToolStrip: View {
+    let buffer: EditorBuffer
+    let uploads: ImageUploads
+    let formatting: Bool
+    let postSyntax: Bool
+    let stickersOpen: Bool
+    let onStickers: (() -> Void)?
+
+    init(buffer: EditorBuffer, uploads: ImageUploads, formatting: Bool, postSyntax: Bool, stickersOpen: Bool, onStickers: (() -> Void)?) {
+        self.buffer = buffer
+        self.uploads = uploads
+        self.formatting = formatting
+        self.postSyntax = postSyntax
+        self.stickersOpen = stickersOpen
+        self.onStickers = onStickers
+    }
+
+    /// 私信顶栏里的工具：图片和格式按钮
+    public init(buffer: EditorBuffer, tools: EditorTools) {
+        self.init(buffer: buffer, uploads: tools.uploads, formatting: true, postSyntax: false, stickersOpen: false, onStickers: nil)
+    }
+
+    public var body: some View {
+        MarkdownTools(buffer: buffer, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(Array((formatting ? inserts + formats : inserts).enumerated()), id: \.offset) { _, tool in
+                        ToolButton(tool: tool, buffer: buffer, alertFold: alertFold)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+    }
+}
+
+/// 工具栏和工具条共用的按钮和对话框：inserts 是表情、图片，formats 是格式按钮；图片按钮从系统相册选图上传（最多 `maxImages` 张），
+/// 当前账号还没授权图床时先确认授权；清空先确认；postSyntax 时最后多提示块和折叠
+private struct MarkdownTools<Content: View>: View {
+    let buffer: EditorBuffer
+    let uploads: ImageUploads
+    let postSyntax: Bool
+    let stickersOpen: Bool
+    let onStickers: (() -> Void)?
+    @ViewBuilder let content: (_ inserts: [EditorTool], _ formats: [EditorTool], _ alertFold: Binding<AlertFold>) -> Content
     @State private var confirmingClear = false
     @State private var alertFold = AlertFold.fixed
     @State private var askingAuthorization = false
@@ -44,42 +154,19 @@ struct MarkdownToolbar: View {
     @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
-        let inserts = insertTools
-        VStack(spacing: 0) {
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-            ImageUploadStatus(uploads: uploads)
-            if formatting {
-                let tools = inserts + formatTools
-                ToolRow(tools: Array(tools.prefix(columns - 1)), buffer: buffer, alertFold: $alertFold) {
-                    PlainIconButton(expanded ? "收起更多工具" : "更多工具", action: onToggleExpanded) {
-                        Image(editor: .expandMore).sized(iconSize).rotationEffect(.degrees(expanded ? 180 : 0))
-                    }
-                    .foregroundStyle(Theme.onSurfaceVariant)
-                }
-                if expanded {
-                    let rest = Array(tools.dropFirst(columns - 1))
-                    ForEach(Array(stride(from: 0, to: rest.count, by: columns)), id: \.self) { start in
-                        ToolRow(tools: Array(rest[start..<min(start + columns, rest.count)]), buffer: buffer, alertFold: $alertFold) { EmptyView() }
-                    }
-                }
-            } else {
-                ToolRow(tools: inserts, buffer: buffer, alertFold: $alertFold) { EmptyView() }
+        content(insertTools, formatTools, $alertFold)
+            .modal(isPresented: $confirmingClear) {
+                ActionPanel(title: "清空输入框里的全部内容？", actions: [DialogAction("清空", destructive: true, action: buffer.clear)])
             }
-        }
-        .padding(.horizontal, 4)
-        .background(Theme.sheetToolbar)
-        .modal(isPresented: $confirmingClear) {
-            ActionPanel(title: "清空输入框里的全部内容？", actions: [DialogAction("清空", destructive: true, action: buffer.clear)])
-        }
-        .modal(isPresented: $askingAuthorization) {
-            ImageAuthDialog(auth: uploads.authorization) { picking = true }
-        }
-        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: maxImages, selectionBehavior: .ordered, matching: .images)
-        .onChange(of: picked) { _, items in
-            guard !items.isEmpty else { return }
-            uploads.upload(items, into: buffer)
-            picked = []
-        }
+            .modal(isPresented: $askingAuthorization) {
+                ImageAuthDialog(auth: uploads.authorization) { picking = true }
+            }
+            .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: maxImages, selectionBehavior: .ordered, matching: .images)
+            .onChange(of: picked) { _, items in
+                guard !items.isEmpty else { return }
+                uploads.upload(items, into: buffer)
+                picked = []
+            }
     }
 
     private var insertTools: [EditorTool] {
