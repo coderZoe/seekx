@@ -59,6 +59,7 @@ struct SettingItem: Identifiable {
 let settingItems: [SettingItem] = [
     .page("签到", "我", .account, .checkIn(focus: nil), "每日签到", "签到榜", "排行榜", needsLogin: true),
     .page("签到方式", "签到", .account, .checkIn(focus: "签到方式"), "自动签到", "试试手气", "鸡腿 x 5", needsLogin: true),
+    .page("编辑资料", "我 › 自己的主页", .account, .editProfile, "资料", "头像", "签名", "简介", "Bio", "Readme", needsLogin: true),
     .page("鸡腿记录", "我 › 自己的主页", .account, .coinRecords, "鸡腿", needsLogin: true),
     .page("星辰记录", "我 › 自己的主页", .account, .stardustRecords, "星辰", needsLogin: true),
     .page("收藏", "我", .collections, .collections, "收藏夹", "书签", needsLogin: true),
