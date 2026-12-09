@@ -47,47 +47,10 @@ private struct SettingFocusSource: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.settingFocus, presented ? request : nil)
-            .background { PresentationWatch { presented = true } }
+            .onPresented { presented = true }
             .onChange(of: request, initial: true) { _, request in
                 if let request { proxy.scrollTo(SettingRowID(title: request.title), anchor: .center) }
             }
-    }
-}
-
-/// 所在的页面出现完了（推进来、盖上来的动画结束）时调 onPresented，只调一次
-private struct PresentationWatch: UIViewControllerRepresentable {
-    let onPresented: () -> Void
-
-    func makeUIViewController(context: Context) -> PresentationWatchController {
-        PresentationWatchController(onPresented: onPresented)
-    }
-
-    func updateUIViewController(_ controller: PresentationWatchController, context: Context) {}
-}
-
-private final class PresentationWatchController: UIViewController {
-    private let onPresented: () -> Void
-    private var presented = false
-
-    init(onPresented: @escaping () -> Void) {
-        self.onPresented = onPresented
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override func loadView() {
-        view = UIView()
-        view.isUserInteractionEnabled = false
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        guard !presented else { return }
-        presented = true
-        onPresented()
     }
 }
 
