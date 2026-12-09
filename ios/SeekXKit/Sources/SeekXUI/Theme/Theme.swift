@@ -249,6 +249,22 @@ nonisolated public enum Theme {
     /// 深色底上的淡红底，上面的字和图标用 `destructive`
     public static let destructiveTileOnDark = ThemeColor(fixed: Palette.red.withAlphaComponent(0.24))
 
+    /// 用户主页头部从上到下渐变的两种颜色：头像的主色 tone（没有时用浅色模式的次要色）降低饱和度，上面亮一些、下面暗一些；深浅模式都是深底配白字
+    public static func tonedHeader(_ tone: UIColor?) -> [ThemeColor] {
+        var hue: CGFloat = 0
+        var saturation: CGFloat = 0
+        var brightness: CGFloat = 0
+        var alpha: CGFloat = 0
+        (tone ?? Tones.light.secondary).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        let muted = min(saturation * headerSaturationScale, headerMaxSaturation)
+        return [headerTopBrightness, headerBottomBrightness].map { ThemeColor(fixed: UIColor(hue: hue, saturation: muted, brightness: $0, alpha: 1)) }
+    }
+
+    private static let headerSaturationScale: CGFloat = 0.6
+    private static let headerMaxSaturation: CGFloat = 0.4
+    private static let headerTopBrightness: CGFloat = 0.42
+    private static let headerBottomBrightness: CGFloat = 0.26
+
     /// 看图时铺满屏幕的底，浅色深色模式下都是黑的
     static let viewerBackdrop = ThemeColor(fixed: .black)
 

@@ -18,6 +18,17 @@ public struct Member: Hashable, Sendable {
     public let readme: String?
 }
 
+extension Member {
+    /// 关注（followed 为 true）或取消关注以后的样子：粉丝数跟着加一或减一
+    public func withFollowed(_ followed: Bool) -> Member {
+        guard followed != self.followed else { return self }
+        return Member(
+            uid: uid, name: name, level: level, coin: coin, stardust: stardust, bio: bio, joinedAt: joinedAt, posts: posts, comments: comments,
+            follows: follows, fans: fans + (followed ? 1 : -1), roles: roles, followed: followed, readme: readme
+        )
+    }
+}
+
 /// 名单里的一个人：找人、关注和粉丝列表只给这些，没有身份和个人说明，要看全的得取 [Member]
 public struct MemberSummary: Hashable, Sendable {
     public let uid: Int

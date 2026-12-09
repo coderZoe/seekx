@@ -28,6 +28,7 @@ public enum AccountEntry: Hashable, Sendable {
     case license(String)
     case coinRecords
     case stardustRecords
+    case editProfile
 }
 
 /// 快捷功能里的一项，照网页首页"快捷功能区"的顺序排；needsLogin 为 true 的登录后才有；alsoTab 为 true 的也放在底部栏首页右边那一格，放在那里时这里不列出

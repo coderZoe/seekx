@@ -13,6 +13,7 @@
 		5EE000000000000000000018 /* SeekXHome in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE000000000000000000017 /* SeekXHome */; };
 		5EE00000000000000000001A /* SeekXPost in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE000000000000000000019 /* SeekXPost */; };
 		5EE00000000000000000001C /* SeekXMessages in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE00000000000000000001B /* SeekXMessages */; };
+		5EE00000000000000000001E /* SeekXProfile in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE00000000000000000001D /* SeekXProfile */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +39,7 @@
 				5EE000000000000000000018 /* SeekXHome in Frameworks */,
 				5EE00000000000000000001A /* SeekXPost in Frameworks */,
 				5EE00000000000000000001C /* SeekXMessages in Frameworks */,
+				5EE00000000000000000001E /* SeekXProfile in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +88,7 @@
 				5EE000000000000000000017 /* SeekXHome */,
 				5EE000000000000000000019 /* SeekXPost */,
 				5EE00000000000000000001B /* SeekXMessages */,
+				5EE00000000000000000001D /* SeekXProfile */,
 			);
 			productName = SeekX;
 			productReference = 5EE000000000000000000005 /* SeekX.app */;
@@ -322,6 +325,10 @@
 		5EE00000000000000000001B /* SeekXMessages */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SeekXMessages;
+		};
+		5EE00000000000000000001D /* SeekXProfile */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SeekXProfile;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

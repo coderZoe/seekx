@@ -8,6 +8,9 @@ extension EnvironmentValues {
 
     /// 按地址取站点的图原来的文件，存进相册用，取不到时为 nil；app 最外层从数据层接过来
     @Entry public var siteImageFile: @MainActor @Sendable (String) async -> Data? = { _ in nil }
+
+    /// 这个地址向站点核对出换了几次图，换了一次显示着的就重新取一次；app 最外层从数据层接过来
+    @Entry public var siteImageVersion: @MainActor @Sendable (String) -> Int = { _ in 0 }
 }
 
 /// 一个人的头像：圆形，取到之前是浅灰的圆；uid 为 nil 时只有浅灰的圆
@@ -29,11 +32,13 @@ public struct Avatar: View {
     }
 }
 
-/// 站点的一张图，填满给的大小、多出来的裁掉，动图会动；取到之前什么都不画
+/// 站点的一张图，填满给的大小、多出来的裁掉，动图会动；取到之前什么都不画。站点上换了图时，取到新的再换下旧的
 public struct SiteImage: View {
     private let url: String?
     @Environment(\.siteImage) private var load
+    @Environment(\.siteImageVersion) private var version
     @State private var picture: LoadedImage?
+    @State private var shownUrl: String?
 
     public init(url: String?) {
         self.url = url
@@ -47,10 +52,18 @@ public struct SiteImage: View {
                 }
             }
             .clipped()
-            .task(id: url) {
-                picture = nil
-                guard let url else { return }
-                picture = await load(url, nil)
+            .task(id: Shown(url: url, version: url.map(version) ?? 0)) {
+                if shownUrl != url {
+                    picture = nil
+                    shownUrl = url
+                }
+                guard let url, let loaded = await load(url, nil) else { return }
+                picture = loaded
             }
+    }
+
+    private struct Shown: Equatable {
+        let url: String?
+        let version: Int
     }
 }

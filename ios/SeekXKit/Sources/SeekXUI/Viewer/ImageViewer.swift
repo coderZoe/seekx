@@ -17,13 +17,10 @@ public struct ImageViewer: View {
     @State private var settled: Int
     /// 往下拖了多远（0 到 1），黑底和顶栏跟着变淡
     @State private var dragged: CGFloat = 0
-    @State private var saving: SavingImage?
+    @State private var saving: String?
     @State private var presses = 0
-    @State private var needsSettings = false
     @State private var toasts = ToastState()
     @Environment(ModalPresentation.self) private var modal
-    @Environment(\.siteImageFile) private var file
-    @Environment(\.openURL) private var openURL
 
     /// 看一组图
     public init(urls: [String], start: Int, loadingMore: Bool = false, onReachEnd: @escaping () -> Void = {}) {
@@ -68,18 +65,7 @@ public struct ImageViewer: View {
         .onChange(of: ReachState(page: settled, count: urls.count, loading: loadingMore), initial: true) { _, now in
             if !now.loading, now.page == now.count - 1 { onReachEnd() }
         }
-        .modal(item: $saving) { image in
-            ActionPanel(actions: [DialogAction("保存图片") { save(image.url) }])
-                .statusBarHidden()
-        }
-        .modal(isPresented: $needsSettings) {
-            AlertDialog(
-                title: "无法保存图片",
-                message: "需要允许添加照片才能把图片存进相册，请到系统设置里打开。",
-                actions: [DialogAction("取消"), DialogAction("去设置", action: openSettings)]
-            )
-            .statusBarHidden()
-        }
+        .photoSaving($saving, toasts: toasts)
     }
 
     private var events: ViewerEvents {
@@ -90,7 +76,7 @@ public struct ImageViewer: View {
             longPress: { page in
                 guard urls.indices.contains(page) else { return }
                 presses += 1
-                saving = SavingImage(url: urls[page])
+                saving = urls[page]
             },
             drag: { progress in
                 if progress == 0 {
@@ -102,30 +88,6 @@ public struct ImageViewer: View {
             dismiss: { modal.dismiss() }
         )
     }
-
-    private func save(_ url: String) {
-        Task {
-            let result = await saveToPhotos(await file(url))
-            if let toast = result.toast {
-                toasts.show(toast)
-            } else {
-                needsSettings = true
-            }
-        }
-    }
-
-    private func openSettings() {
-        guard let settings = URL(string: UIApplication.openSettingsURLString) else { return }
-        openURL(settings) { accepted in
-            if !accepted { toasts.show(.failed("打不开系统设置")) }
-        }
-    }
-}
-
-/// 长按要存的那张图
-private struct SavingImage: Identifiable {
-    let id = UUID()
-    let url: String
 }
 
 /// 停在第几张、一共几张、是不是还在往后取：停在最后一张又没在取时往后取

@@ -142,14 +142,14 @@ public final class Forum {
         login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer, pageInfo: pageInfo)
         let posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
         self.posts = posts
-        images = SiteImages(site: site, webViews: webViews)
+        images = SiteImages(site: site, webViews: webViews, pacer: pacer)
         history = History(sessionStore: sessionStore, settings: settings)
         blockedPosts = BlockedPosts(sessionStore: sessionStore)
         blocks = Blocks(site: site, sessionStore: sessionStore)
         searchHistory = SearchHistory(sessionStore: sessionStore)
         let levels = MemberLevels(site: site)
         self.levels = levels
-        members = Members(site: site, sessionStore: sessionStore, wallet: wallet, levels: levels, searches: searches)
+        members = Members(site: site, sessionStore: sessionStore, wallet: wallet, levels: levels, searches: searches, images: images)
         attendance = Attendance(site: site, sessionStore: sessionStore, wallet: wallet)
         reactions = Reactions(site: site, sessionStore: sessionStore, wallet: wallet, attendance: attendance)
         votes = Votes(site: site)

@@ -1,6 +1,7 @@
 import Observation
 import SeekXAccount
 import SeekXData
+import SeekXProfile
 import SwiftUI
 
 /// 页面
@@ -15,6 +16,8 @@ enum Route: Hashable {
     case notices(NoticeTab)
     /// 和 uid 的私信：name 是打开前已经知道的对方名字
     case chat(uid: Int, name: String?)
+    /// 我的关注或粉丝
+    case follows(FollowTab)
     /// 找人
     case memberSearch
     /// "我"页上的入口和设置搜索打开的页（登录和主页除外）

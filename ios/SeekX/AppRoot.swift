@@ -2,6 +2,7 @@ import SeekXAccount
 import SeekXData
 import SeekXMessages
 import SeekXPost
+import SeekXProfile
 import SeekXUI
 import SwiftUI
 
@@ -34,6 +35,7 @@ struct AppRoot: View {
             await images.image($0, maxPixelWidth: $1).map { LoadedImage(still: $0.still, animation: $0.animation) }
         }
         .environment(\.siteImageFile) { [images = forum.images] in await images.original($0) }
+        .environment(\.siteImageVersion) { [images = forum.images] in images.versions[$0] ?? 0 }
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
         .preferredColorScheme(forum.settings.appearance.colorScheme)
         // app 在前台时定时查未读数，退到后台就停
@@ -96,7 +98,25 @@ private struct RoutePage: View {
                     nav.open(.chat(uid: uid, name: nil), from: column)
                 }
             case .profile(let uid, let name):
-                Placeholder(text: name ?? "用户 \(uid)")
+                ProfileScreen(forum: forum, uid: uid, name: name) {
+                    nav.close()
+                } onOpenPost: { postId, title, floor in
+                    nav.open(.post(id: postId, title: title, floor: floor, commentCount: nil), from: column)
+                } onOpenProfile: { uid, name in
+                    nav.open(.profile(uid: uid, name: name), from: column)
+                } onMessage: { uid, name in
+                    nav.open(.chat(uid: uid, name: name), from: column)
+                } onOpenFollows: { tab in
+                    nav.open(.follows(tab), from: column)
+                } onOpenCoins: {
+                    nav.open(.account(.coinRecords), from: column)
+                } onOpenStardust: {
+                    nav.open(.account(.stardustRecords), from: column)
+                } onEditProfile: {
+                    nav.open(.account(.editProfile), from: column)
+                }
+            case .follows:
+                Placeholder(text: "关注和粉丝之后做")
             case .notices(let tab):
                 NoticeScreen(forum: forum, tab: tab) {
                     nav.close()

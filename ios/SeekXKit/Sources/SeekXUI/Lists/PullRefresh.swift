@@ -79,14 +79,16 @@ public final class PullRefresh {
 }
 
 /// 下拉刷新的圆弧：跟手拉出来的从正上方顺时针一点点画出来并跟着手转，刷新时转圈，刷新完长成一整圈；
-/// 没拉也没在刷新时什么都不画（不留一个缩到 0 的视图：它的位置算出来是无穷大，读屏还会留下一个空节点）。top 是内容最上面被别的东西压住多高
+/// 没拉也没在刷新时什么都不画（不留一个缩到 0 的视图：它的位置算出来是无穷大，读屏还会留下一个空节点）。top 是内容最上面被别的东西压住多高，color 是圆弧的颜色
 public struct RefreshIndicator: View {
     private let state: PullRefresh
     private let top: CGFloat
+    private let color: ThemeColor
 
-    public init(_ state: PullRefresh, top: CGFloat = 0) {
+    public init(_ state: PullRefresh, top: CGFloat = 0, color: ThemeColor = Theme.primary) {
         self.state = state
         self.top = top
+        self.color = color
     }
 
     public var body: some View {
@@ -94,7 +96,7 @@ public struct RefreshIndicator: View {
             let opened = min(state.pulled / pullThreshold, 1)
             TimelineView(.animation(paused: !state.holding)) { timeline in
                 arc(at: timeline.date)
-                    .stroke(Theme.primary, style: StrokeStyle(lineWidth: arcSize * arcStroke, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: arcSize * arcStroke, lineCap: .round))
             }
             .frame(width: arcSize, height: arcSize)
             .scaleEffect(opened)

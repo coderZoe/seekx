@@ -1,5 +1,56 @@
 import Photos
+import SwiftUI
 import UIKit
+
+extension View {
+    /// 看图时长按后问要不要存进相册：url 不为 nil 时从下面弹出"保存图片"，点了把这张图原来的文件存进相册，存好、存不了在 toasts 里提示；
+    /// 没有"添加照片"的权限时问要不要去系统设置打开。看图时状态栏藏着，这几层也不显示它
+    func photoSaving(_ url: Binding<String?>, toasts: ToastState) -> some View {
+        modifier(PhotoSavingPrompt(url: url, toasts: toasts))
+    }
+}
+
+private struct PhotoSavingPrompt: ViewModifier {
+    @Binding var url: String?
+    let toasts: ToastState
+    @State private var needsSettings = false
+    @Environment(\.siteImageFile) private var file
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        content
+            .modal(item: $url) { url in
+                ActionPanel(actions: [DialogAction("保存图片") { save(url) }])
+                    .statusBarHidden()
+            }
+            .modal(isPresented: $needsSettings) {
+                AlertDialog(
+                    title: "无法保存图片",
+                    message: "需要允许添加照片才能把图片存进相册，请到系统设置里打开。",
+                    actions: [DialogAction("取消"), DialogAction("去设置", action: openSettings)]
+                )
+                .statusBarHidden()
+            }
+    }
+
+    private func save(_ url: String) {
+        Task {
+            let result = await saveToPhotos(await file(url))
+            if let toast = result.toast {
+                toasts.show(toast)
+            } else {
+                needsSettings = true
+            }
+        }
+    }
+
+    private func openSettings() {
+        guard let settings = URL(string: UIApplication.openSettingsURLString) else { return }
+        openURL(settings) { accepted in
+            if !accepted { toasts.show(.failed("打不开系统设置")) }
+        }
+    }
+}
 
 /// 存图进相册的结果：存好了、图没下载下来、存进相册没成、没有"添加照片"的权限
 enum PhotoSaveResult {
