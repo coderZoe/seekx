@@ -168,6 +168,8 @@ private struct AccountPage: View {
             }
         case .changePassword:
             ChangePasswordScreen(forum: forum) { nav.close() }
+        case .twoFactor:
+            TwoFactorScreen(forum: forum) { nav.close() }
         case .signInHistory:
             SignInHistoryScreen(forum: forum) { nav.close() }
         case .quickTools:
