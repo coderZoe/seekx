@@ -42,10 +42,10 @@ public struct CoinRecordsScreen: View {
 public struct StardustRecordsScreen: View {
     private let forum: Forum
     private let onBack: () -> Void
-    private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    private let onOpenUser: OpenUser
     @State private var list: PagedList<StardustRecord, Int>
 
-    public init(forum: Forum, onBack: @escaping () -> Void, onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void) {
+    public init(forum: Forum, onBack: @escaping () -> Void, onOpenUser: @escaping OpenUser) {
         self.forum = forum
         self.onBack = onBack
         self.onOpenUser = onOpenUser

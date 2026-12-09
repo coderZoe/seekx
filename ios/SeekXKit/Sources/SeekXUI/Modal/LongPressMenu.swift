@@ -26,19 +26,21 @@ nonisolated private let barMargin: CGFloat = 12
 private let barMotion = Animation.linear(duration: 0)
 
 /// 长按弹出一排操作的一块，照 QQ 资料页长按名字：长按时轻震一下，正上方弹出一排按钮，这一块本身不变色，点了一项、点别处都收起；
-/// onTap 不为 nil 时点一下做它，actions 为空时长按没反应；longPressLabel 是读屏念的长按做什么
+/// onTap 不为 nil 时点一下做它，按下效果的圆角是 cornerRadius（不给时贴着字）；actions 为空时长按没反应；读屏时整块是一项，longPressLabel 是读屏念的长按做什么
 public struct LongPressMenu<Content: View>: View {
     private let actions: [TextMenuAction]
     private let longPressLabel: String
+    private let cornerRadius: CGFloat
     private let onTap: (() -> Void)?
     private let content: Content
     @State private var shown = false
     @State private var pressing = false
     @State private var bounds = CGRect.zero
 
-    public init(actions: [TextMenuAction], longPressLabel: String, onTap: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+    public init(actions: [TextMenuAction], longPressLabel: String, cornerRadius: CGFloat? = nil, onTap: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.actions = actions
         self.longPressLabel = longPressLabel
+        self.cornerRadius = cornerRadius ?? pressRadius
         self.onTap = onTap
         self.content = content()
     }
@@ -47,14 +49,15 @@ public struct LongPressMenu<Content: View>: View {
         // 在这里读出位置交给盖层：盖层的内容是事先交给系统全屏盖层的，在里面才读，拿到的可能是量到之前的旧值
         let bounds = bounds
         return content
+            .accessibilityElement(children: .combine)
             .overlay {
                 Rectangle()
                     .fill(.foreground.opacity(0.08))
                     .opacity(pressing && onTap != nil ? 1 : 0)
                     .allowsHitTesting(false)
             }
-            .clipShape(RoundedRectangle(cornerRadius: pressRadius))
-            .contentShape(RoundedRectangle(cornerRadius: pressRadius))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { self.bounds = $0 }
             .onTapGesture { onTap?() }
             .onLongPressGesture {

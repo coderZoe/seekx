@@ -167,10 +167,10 @@ private struct RichTextView: UIViewRepresentable {
     func updateUIView(_ view: ContentTextView, context: Context) {
         let coordinator = context.coordinator
         let content = self.context
-        coordinator.open = { link in
+        coordinator.open = { link, anchor in
             switch link {
-            case .url(let url): content.openLink(url)
-            case .user(let name): content.openUser?(nil, name)
+            case .url(let url): content.openLink(url, anchor: anchor)
+            case .user(let name): content.openUser?(nil, name, anchor)
             case .floor(let floor): content.openFloor(floor)
             }
         }
@@ -213,11 +213,11 @@ private struct RichTextView: UIViewRepresentable {
         return ceil(bounds.width) + hugSlack
     }
 
-    /// 接管文字里的点击：可点的地方交给 open；长按链接时系统自己的菜单不弹
+    /// 接管文字里的点击：可点的地方连同它在窗口里的位置交给 open；长按链接时系统自己的菜单不弹
     final class Coordinator: NSObject, UITextViewDelegate {
         var shown: RichTextSpec?
         var links: [ContentLink] = []
-        var open: (ContentLink) -> Void = { _ in }
+        var open: (ContentLink, CardAnchor?) -> Void = { _, _ in }
         /// 上一次按多宽量出的大小，文字没变时同样的宽度不再量
         var measured: (width: CGFloat, size: CGSize)?
 
@@ -226,7 +226,8 @@ private struct RichTextView: UIViewRepresentable {
                   let index = Int(url.absoluteString.dropFirst(linkScheme.count + 1)), links.indices.contains(index) else { return nil }
             let link = links[index]
             let open = open
-            return UIAction { _ in open(link) }
+            let range = textItem.range
+            return UIAction { [weak textView] _ in open(link, textView?.cardAnchor(for: range)) }
         }
 
         func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {

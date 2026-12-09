@@ -2,13 +2,13 @@ import Observation
 import SeekXCore
 import SwiftUI
 
-/// 正文内容能做的事：打开链接、楼层、图片和用户，复制后提示；openUser 为 nil 时 @名字和头像不能点。
+/// 正文内容能做的事：打开链接、楼层、图片和用户，复制后提示；openUser 为 nil 时 @名字和头像不能点，点了时交出被点的那一块，用户卡片挨着它弹出。
 /// openImage 的第二个参数是图在第几层（`floor`）；uids 是看过的楼层里名字对应的 uid，引用卡片的头像用它；
 /// imageSizes 记着图片和表情的原始尺寸，blockStates 记着块的展开和选中
 public struct ContentContext {
     public var openFloor: (Int) -> Void
     public var openPost: (_ postId: Int, _ floor: Int?) -> Void
-    public var openUser: ((_ uid: Int?, _ name: String?) -> Void)?
+    public var openUser: OpenUser?
     public var openOutside: (String) -> Void
     public var openImage: (_ url: String, _ floor: Int?) -> Void
     /// 这段正文在第几层，不在楼层里时为 nil
@@ -29,7 +29,7 @@ public struct ContentContext {
     public init(
         openFloor: @escaping (Int) -> Void,
         openPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
-        openUser: ((_ uid: Int?, _ name: String?) -> Void)?,
+        openUser: OpenUser?,
         openOutside: @escaping (String) -> Void,
         openImage: @escaping (_ url: String, _ floor: Int?) -> Void,
         toasts: ToastState,
@@ -48,13 +48,13 @@ public struct ContentContext {
         self.blockStates = blockStates
     }
 
-    /// 点了正文里的链接：站内的帖子、用户、私信在 app 里打开，别的交给 openOutside
-    func openLink(_ url: String) {
+    /// 点了正文里的链接：站内的帖子、用户、私信在 app 里打开，别的交给 openOutside；anchor 是被点的那段字
+    func openLink(_ url: String, anchor: CardAnchor?) {
         switch NodeSeek.siteLink(url) {
         case .post(let postId, let floor): openPost(postId, floor)
         case .member(let uid):
             if let openUser {
-                openUser(uid, nil)
+                openUser(uid, nil, anchor)
             } else if let openProfile {
                 openProfile(uid)
             } else {

@@ -30,6 +30,16 @@ struct AppRoot: View {
             }
             .background(Theme.surface)
         }
+        // 用户卡片盖在所有页面上面，放在取图这些设置里面，卡片里照样能取图
+        .modal(item: $nav.card) { target in
+            UserCard(forum: forum, uid: target.uid, name: target.name, anchor: target.anchor) { uid, name in
+                nav.card = nil
+                nav.open(.profile(uid: uid, name: name), from: target.column)
+            } onMessage: { uid, name in
+                nav.card = nil
+                nav.open(.chat(uid: uid, name: name), from: target.column)
+            }
+        }
         .foregroundStyle(Theme.onSurface)
         .environment(\.siteImage) { [images = forum.images] in
             await images.image($0, maxPixelWidth: $1).map { LoadedImage(still: $0.still, animation: $0.animation) }
@@ -92,8 +102,8 @@ private struct RoutePage: View {
                     nav.close()
                 } onOpenPost: { postId, floor in
                     nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
-                } onOpenUser: { uid, name in
-                    if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+                } onOpenUser: { uid, name, anchor in
+                    nav.openUser(uid, name, anchor: anchor, from: column)
                 } onOpenChat: { uid in
                     nav.open(.chat(uid: uid, name: nil), from: column)
                 }
@@ -126,8 +136,8 @@ private struct RoutePage: View {
                     nav.close()
                 } onOpenPost: { postId, title, floor in
                     nav.open(.post(id: postId, title: title, floor: floor, commentCount: nil), from: column)
-                } onOpenUser: { uid, name in
-                    if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+                } onOpenUser: { uid, name, anchor in
+                    nav.openUser(uid, name, anchor: anchor, from: column)
                 } onOpenChat: { uid in
                     nav.open(.chat(uid: uid, name: nil), from: column)
                 }
@@ -183,8 +193,8 @@ private struct AccountPage: View {
         case .stardustRecords:
             StardustRecordsScreen(forum: forum) {
                 nav.close()
-            } onOpenUser: { uid, name in
-                if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+            } onOpenUser: { uid, name, anchor in
+                nav.openUser(uid, name, anchor: anchor, from: column)
             }
         case .generalSettings(let focus):
             GeneralSettingsScreen(forum: forum, focus: focus) { nav.close() }
@@ -237,8 +247,8 @@ private struct AccountPage: View {
         case .tool(.rulings):
             RulingsScreen(forum: forum) {
                 nav.close()
-            } onOpenUser: { uid, name in
-                if let uid { nav.open(.profile(uid: uid, name: name), from: column) }
+            } onOpenUser: { uid, name, anchor in
+                nav.openUser(uid, name, anchor: anchor, from: column)
             } onOpenPost: { postId, floor in
                 nav.open(.post(id: postId, title: nil, floor: floor, commentCount: nil), from: column)
             }

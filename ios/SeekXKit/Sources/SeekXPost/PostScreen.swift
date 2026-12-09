@@ -4,14 +4,14 @@ import SeekXUI
 import SwiftUI
 
 /// 帖子详情：打开前已经知道的标题和评论数先用上，floor 是打开后要跳到的那一层。
-/// onOpenPost 打开别的帖子，onOpenUser 打开一个人（uid 不知道时为 nil），onOpenChat 打开和这个 uid 的私信
+/// onOpenPost 打开别的帖子，onOpenUser 打开一个人（uid 不知道时为 nil，带着被点的那一块），onOpenChat 打开和这个 uid 的私信
 public struct PostScreen: View {
     private let forum: Forum
     private let postId: Int
     private let floor: Int?
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
-    private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    private let onOpenUser: OpenUser
     private let onOpenChat: (_ uid: Int) -> Void
     @State private var model: PostModel
     @State private var list = FloorListState()
@@ -27,7 +27,7 @@ public struct PostScreen: View {
         commentCount: Int?,
         onBack: @escaping () -> Void,
         onOpenPost: @escaping (_ postId: Int, _ floor: Int?) -> Void,
-        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void,
+        onOpenUser: @escaping OpenUser,
         onOpenChat: @escaping (_ uid: Int) -> Void
     ) {
         self.forum = forum
@@ -191,7 +191,7 @@ public struct PostScreen: View {
             openPost: { [postId, onOpenPost] id, floor in
                 if id == postId { model.jumpTo(floor ?? 0) } else { onOpenPost(id, floor) }
             },
-            openUser: { [onOpenUser] uid, name in onOpenUser(uid ?? name.flatMap { uids[$0] }, name) },
+            openUser: { [onOpenUser] uid, name, anchor in onOpenUser(uid ?? name.flatMap { uids[$0] }, name, anchor) },
             openOutside: { [openURL, toasts = model.toasts] in openURL.outside($0, toasts: toasts) },
             openImage: { [$viewing] url, floor in $viewing.wrappedValue = ImageAt(floor: floor, url: url) },
             toasts: model.toasts,

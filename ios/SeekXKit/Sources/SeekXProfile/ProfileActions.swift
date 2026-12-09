@@ -15,6 +15,13 @@ struct ProfileActionLooks {
         followed: ButtonLook(container: Theme.doneTileOnDark, content: Theme.contentOnDarkVariant, disabledContainer: Theme.tileOnDark, disabledContent: Theme.contentOnDarkVariant),
         message: ButtonLook(container: Theme.tileOnDark, content: Theme.contentOnDark, disabledContainer: Theme.tileOnDark, disabledContent: Theme.contentOnDarkVariant)
     )
+
+    /// 用户卡片上的：关注是主色实心，已关注是灰底淡字，私信是灰底主色字
+    static let onCard = ProfileActionLooks(
+        follow: .solid,
+        followed: ButtonLook(container: Theme.buttonFill, content: Theme.fadedText),
+        message: .soft
+    )
 }
 
 /// 主页头部和用户卡片上的关注、私信，一样宽：没关注时"关注"是实心的，关注了以后"已关注"变灰；

@@ -72,7 +72,7 @@ struct NoticeRowView: View {
 /// 小红书式的一行：头像、名字、做了什么和时间，下面是内容；点头像和名字打开这个人，点别处打开通知说的帖子
 private struct NoticeFrame<Content: View>: View {
     let user: SiteUser
-    let openUser: ((Int?, String?) -> Void)?
+    let openUser: OpenUser?
     let action: String
     let time: Date?
     let onOpen: () -> Void
@@ -85,7 +85,7 @@ private struct NoticeFrame<Content: View>: View {
                     Avatar(uid: user.uid, size: avatarSize)
                 }
             } name: {
-                UserButton(uid: user.uid, name: user.name, open: openUser) {
+                UserButton(uid: user.uid, name: user.name, shape: .text, open: openUser) {
                     Text(nameOrUid(user.name, user.uid))
                         .textStyle(.titleSmall)
                         .foregroundStyle(Theme.onSurface)

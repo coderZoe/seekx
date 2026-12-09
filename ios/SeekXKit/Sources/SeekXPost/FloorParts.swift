@@ -186,7 +186,7 @@ struct FloorHead: View {
             }
         } name: {
             NameLine {
-                UserButton(uid: user.uid, name: user.name, open: context.openUser) {
+                UserButton(uid: user.uid, name: user.name, shape: .text, open: context.openUser) {
                     Text(nameOrUid(user.name, user.uid))
                         .textStyle(.titleSmall)
                         .foregroundStyle(Theme.onSurface)

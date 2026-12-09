@@ -113,7 +113,7 @@ public struct NoticeScreen: View {
     private let forum: Forum
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
-    private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    private let onOpenUser: OpenUser
     private let onOpenChat: (_ uid: Int) -> Void
     @State private var model: NoticeModel
     @State private var scrolled = false
@@ -125,7 +125,7 @@ public struct NoticeScreen: View {
         tab: NoticeTab,
         onBack: @escaping () -> Void,
         onOpenPost: @escaping (_ postId: Int, _ title: String?, _ floor: Int?) -> Void,
-        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void,
+        onOpenUser: @escaping OpenUser,
         onOpenChat: @escaping (_ uid: Int) -> Void
     ) {
         self.forum = forum

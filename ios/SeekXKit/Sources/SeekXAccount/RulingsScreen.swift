@@ -15,7 +15,7 @@ private let boneCards = 3
 /// 管理记录：照网页的管理记录表，每条一张卡，左边是表头：ID、关联对象、动作、管理员、时间。名字点了打开这个人，"帖子""评论"点了进那一层
 public struct RulingsScreen: View {
     private let onBack: () -> Void
-    private let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    private let onOpenUser: OpenUser
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
     @State private var list: PagedList<Ruling, Int>
     @State private var scrolled = false
@@ -23,7 +23,7 @@ public struct RulingsScreen: View {
     public init(
         forum: Forum,
         onBack: @escaping () -> Void,
-        onOpenUser: @escaping (_ uid: Int?, _ name: String?) -> Void,
+        onOpenUser: @escaping OpenUser,
         onOpenPost: @escaping (_ postId: Int, _ floor: Int?) -> Void
     ) {
         self.onBack = onBack
@@ -79,7 +79,7 @@ public struct RulingsScreen: View {
 /// 一条记录一张卡，照网页表格的一行：ID、谁的帖子或评论、动作一件一行、管理员、时间
 private struct RulingCard: View {
     let ruling: Ruling
-    let onOpenUser: (_ uid: Int?, _ name: String?) -> Void
+    let onOpenUser: OpenUser
     let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
 
     var body: some View {
@@ -168,10 +168,10 @@ private struct LabelColumn<Content: View>: View {
 /// 一个人的名字，主题色，点了打开这个人
 private struct UserLink: View {
     let user: SiteUser
-    let open: (_ uid: Int?, _ name: String?) -> Void
+    let open: OpenUser
 
     var body: some View {
-        UserButton(uid: user.uid, name: user.name, open: open) {
+        UserButton(uid: user.uid, name: user.name, shape: .text, open: open) {
             Text(nameOrUid(user.name, user.uid)).foregroundStyle(Theme.primary).lineLimit(1)
         }
     }

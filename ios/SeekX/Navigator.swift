@@ -2,6 +2,7 @@ import Observation
 import SeekXAccount
 import SeekXData
 import SeekXProfile
+import SeekXUI
 import SwiftUI
 
 /// 页面
@@ -49,7 +50,15 @@ extension EnvironmentValues {
     @Entry var column = Column.list
 }
 
-/// app 的页面跳转：主页面在看底部栏的哪一格，压在上面的页面
+/// 弹着的用户卡片是谁：uid 和名字至少知道一个；anchor 是被点的那一块，卡片挨着它放；从卡片打开的页面开在 column 那一栏
+struct CardTarget {
+    let uid: Int?
+    let name: String?
+    let anchor: CardAnchor?
+    let column: Column
+}
+
+/// app 的页面跳转：主页面在看底部栏的哪一格，压在上面的页面，弹着的用户卡片
 @Observable
 final class Navigator {
     /// 主页面在看底部栏的哪一格
@@ -60,6 +69,9 @@ final class Navigator {
 
     /// 现在分没分两栏
     var split = false
+
+    /// 弹着的用户卡片，没有时为 nil
+    var card: CardTarget?
 
     /// 从 column 那一栏打开 route：分两栏时从左栏打开的换掉右栏里所有的页面，从右栏打开的压在右栏上面；不分栏时都压在最上面
     func open(_ route: Route, from column: Column) {
@@ -73,5 +85,10 @@ final class Navigator {
     /// 关掉最上面那一页
     func close() {
         if !path.isEmpty { path.removeLast() }
+    }
+
+    /// 弹出用户卡片，挨着 anchor 放；uid 为 nil 时只知道名字，name 为 nil 时只知道 uid
+    func openUser(_ uid: Int?, _ name: String?, anchor: CardAnchor?, from column: Column) {
+        card = CardTarget(uid: uid, name: name, anchor: anchor, column: column)
     }
 }
