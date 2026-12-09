@@ -47,6 +47,8 @@ struct AppRoot: View {
         .environment(\.siteImageFile) { [images = forum.images] in await images.original($0) }
         .environment(\.siteImageVersion) { [images = forum.images] in images.versions[$0] ?? 0 }
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
+        // 换了账号（登录、退出、切换）时，旧账号下打开的页面和用户卡片都关掉：手机上换账号时本来就没有打开的页面，分两栏时右栏可能还开着
+        .onChange(of: forum.login.session.account?.uid) { nav.closeAll() }
         .preferredColorScheme(forum.settings.appearance.colorScheme)
         // app 在前台时定时查未读数，退到后台就停
         .task(id: scenePhase == .active) {

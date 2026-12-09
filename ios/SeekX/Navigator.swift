@@ -87,6 +87,12 @@ final class Navigator {
         if !path.isEmpty { path.removeLast() }
     }
 
+    /// 关掉所有打开的页面和用户卡片，回到主页面
+    func closeAll() {
+        path = []
+        card = nil
+    }
+
     /// 弹出用户卡片，挨着 anchor 放；uid 为 nil 时只知道名字，name 为 nil 时只知道 uid
     func openUser(_ uid: Int?, _ name: String?, anchor: CardAnchor?, from column: Column) {
         card = CardTarget(uid: uid, name: name, anchor: anchor, column: column)
