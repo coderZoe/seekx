@@ -2,6 +2,7 @@ import SeekXCore
 import SeekXData
 import SeekXUI
 import SwiftUI
+import UIKit
 
 /// 半屏时面板正文（顶上短横到工具栏）最矮多高，放不下时只有整页
 private let halfMinBody: CGFloat = 200
@@ -35,8 +36,8 @@ public struct EditorScaffold<Page: View>: View {
     @State private var previewing = false
     @State private var stop = SheetStop.half
     @State private var dragged: CGFloat = 0
-    /// 页面的下边、停住的面板的上边，都在屏幕上量
-    @State private var pageBottom: CGFloat = 0
+    /// 页面占的地方、停住的面板的上边，都在屏幕上量
+    @State private var pageFrame: CGRect = .zero
     @State private var panelTop: CGFloat = 0
 
     public init(
@@ -61,10 +62,14 @@ public struct EditorScaffold<Page: View>: View {
 
     public var body: some View {
         ZStack(alignment: .bottom) {
-            page(session == nil ? 0 : max(pageBottom - panelTop, 0))
+            page(session == nil ? 0 : max(pageFrame.maxY - panelTop, 0))
                 .ignoresSafeArea(.keyboard)
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }) { pageBottom = $0 }
-                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in if focused { focused = false } }, including: session == nil ? .subviews : .all)
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { pageFrame = $0 }
+                .background {
+                    if session != nil {
+                        PageTouchWatcher(area: pageAbovePanel) { if focused { focused = false } }
+                    }
+                }
             if session == nil {
                 ToastHost(toasts).padding(.bottom, floating)
             }
@@ -81,6 +86,11 @@ public struct EditorScaffold<Page: View>: View {
             keyboard.stickers = false
             focused = id != nil
         }
+    }
+
+    /// 页面露在停住的面板上面的那一块
+    private var pageAbovePanel: CGRect {
+        CGRect(x: pageFrame.minX, y: pageFrame.minY, width: pageFrame.width, height: max(panelTop - pageFrame.minY, 0))
     }
 
     private func sheet(_ session: EditorSession, _ proxy: GeometryProxy) -> some View {
@@ -145,5 +155,71 @@ public struct EditorScaffold<Page: View>: View {
             }
             dragged = 0
         }
+    }
+}
+
+/// 面板开着时，手指一碰到页面就收起键盘，碰到的操作照常进行：挂在窗口上，只看手指在哪里按下，随即放弃识别，不挡页面上的滑动和点按。
+/// 不用 SwiftUI 的拖动手势：iOS 17 上它会抢走页面里系统列表（楼层列表）的滑动。area 是要看的那一块，窗口坐标
+private struct PageTouchWatcher: UIViewRepresentable {
+    let area: CGRect
+    let onTouch: () -> Void
+
+    func makeUIView(context: Context) -> WatcherView {
+        WatcherView()
+    }
+
+    func updateUIView(_ view: WatcherView, context: Context) {
+        view.area = area
+        view.onTouch = onTouch
+    }
+
+    static func dismantleUIView(_ view: WatcherView, coordinator: ()) {
+        view.stopWatching()
+    }
+
+    final class WatcherView: UIView {
+        var area: CGRect = .zero
+        var onTouch: () -> Void = {}
+        private lazy var recognizer = TouchDownRecognizer { [weak self] point in
+            guard let self, area.contains(point) else { return }
+            onTouch()
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) {
+            nil
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            stopWatching()
+            window?.addGestureRecognizer(recognizer)
+        }
+
+        func stopWatching() {
+            recognizer.view?.removeGestureRecognizer(recognizer)
+        }
+    }
+}
+
+/// 手指按下时报告位置（窗口坐标），随即放弃识别：不推迟、不取消别的视图收到的触摸
+private final class TouchDownRecognizer: UIGestureRecognizer {
+    private let onDown: (CGPoint) -> Void
+
+    init(onDown: @escaping (CGPoint) -> Void) {
+        self.onDown = onDown
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { onDown(touch.location(in: nil)) }
+        state = .failed
     }
 }
