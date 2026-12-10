@@ -7,13 +7,20 @@ private let inputPadding = EdgeInsets(top: 16, leading: 16, bottom: 16, trailing
 /// 私信输入条里字离左右、上下多远
 private let messagePadding = EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
 
-/// 文字框怎么排：fills 占满给的地方，超出了在框里滚；grows 按内容长高，放进外面的滚动里；upTo 按内容长高、最多这么多行，再多在框里滚
+/// 文字框怎么排：fills 占满给的地方，超出了在框里滚；grows 按内容长高、最矮 atLeast，放进外面的滚动里；upTo 按内容长高、最多这么多行，再多在框里滚。
+/// 看起来是输入框的地方都是文字框本身，空着的地方点了也是在框里打字
 private enum InputSizing: Equatable {
-    case fills, grows
+    case fills
+    case grows(atLeast: CGFloat)
     case upTo(lines: Int)
+
+    /// 超出了在框里滚；按内容长高的不滚，由外面的滚动管
+    var scrolls: Bool {
+        if case .grows = self { false } else { true }
+    }
 }
 
-/// 编辑器的输入区：系统的文字框；scrolls 为 true 时超出了自己上下滚动，为 false 时按内容长高、放进外面的滚动里。
+/// 编辑器的输入区：系统的文字框；scrolls 为 true 时超出了自己上下滚动，为 false 时按内容长高、最矮 minHeight，放进外面的滚动里。
 /// 草稿里指向帖子 postId 的回复标记显示成胶囊、引用块显示成卡片（`DraftMarkLayout`），存的还是原文；people 是名字对应的 uid（头像用）。
 /// focused 是要不要键盘，用户点了框、键盘被系统收起时跟着改；没写字时框里写 placeholder（网页输入框里的原话）
 struct EditorInput: View {
@@ -23,10 +30,11 @@ struct EditorInput: View {
     var people: [String: Int] = [:]
     @Binding var focused: Bool
     var scrolls = true
+    var minHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let sizing: InputSizing = scrolls ? .fills : .grows
+        let sizing: InputSizing = scrolls ? .fills : .grows(atLeast: minHeight)
         EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, sizing: sizing, insets: inputPadding, shown: scrolls ? "" : buffer.text, postId: postId, people: people)
             .overlay(alignment: .topLeading) {
                 Placeholder(text: placeholder, shown: buffer.text.isEmpty, color: Theme.outline).padding(inputPadding)
@@ -78,8 +86,7 @@ public struct EditorTextArea<Footer: View>: View {
         let insets = EdgeInsets(top: fieldPadding, leading: fieldPadding, bottom: fieldPadding, trailing: fieldPadding)
         let lowest = CGFloat(minLines) * TextStyle.bodyLarge.lineHeight * typeSize.textScale + fieldPadding * 2
         FieldArea {
-            EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, sizing: .grows, insets: insets, shown: buffer.text)
-                .frame(minHeight: lowest)
+            EditorTextField(buffer: buffer, focused: $focused, scale: typeSize.textScale, sizing: .grows(atLeast: lowest), insets: insets, shown: buffer.text)
                 .overlay(alignment: .topLeading) {
                     if let placeholder {
                         Placeholder(text: placeholder, shown: buffer.text.isEmpty, color: Theme.outline).padding(insets)
@@ -132,7 +139,7 @@ private struct EditorTextField: UIViewRepresentable {
         view.textContainerInset = UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
         view.textContainer.lineFragmentPadding = 0
         view.tintColor = Theme.primary.uiColor
-        view.isScrollEnabled = sizing != .grows
+        view.isScrollEnabled = sizing.scrolls
         view.alwaysBounceVertical = sizing == .fills
         view.keyboardDismissMode = .none
         view.delegate = context.coordinator
@@ -156,13 +163,19 @@ private struct EditorTextField: UIViewRepresentable {
         }
     }
 
-    /// 按内容长高时量出要多高：宽度给多少用多少，最多几行时高出的在框里滚
+    /// 按内容长高时量出要多高：宽度给多少用多少，不矮于最矮的高度；最多几行时高出的在框里滚
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: EditorTextView, context: Context) -> CGSize? {
         guard sizing != .fills, let width = proposal.width, width.isFinite else { return nil }
         let content = ceil(uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
-        guard case .upTo(let lines) = sizing else { return CGSize(width: width, height: content) }
-        let most = ceil(CGFloat(lines) * uiView.lineHeight + insets.top + insets.bottom)
-        return CGSize(width: width, height: min(content, most))
+        switch sizing {
+        case .fills:
+            return nil
+        case .grows(let lowest):
+            return CGSize(width: width, height: max(content, lowest))
+        case .upTo(let lines):
+            let most = ceil(CGFloat(lines) * uiView.lineHeight + insets.top + insets.bottom)
+            return CGSize(width: width, height: min(content, most))
+        }
     }
 
     static func dismantleUIView(_ view: EditorTextView, coordinator: Coordinator) {

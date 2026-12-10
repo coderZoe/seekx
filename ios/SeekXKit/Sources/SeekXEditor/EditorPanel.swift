@@ -83,23 +83,24 @@ struct EditorPanel<Header: View, Accessory: View>: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         header.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { headerHeight = $0 }
-                        writing(scrolls: false)
-                            .frame(minHeight: max(proxy.size.height - headerHeight, 0), alignment: .top)
+                        writing(scrolls: false, minHeight: max(proxy.size.height - headerHeight, 0))
                     }
                 }
             } else {
-                writing(scrolls: true)
+                writing(scrolls: true, minHeight: 0)
             }
         }
         .overlay { ToastHost(toasts) }
     }
 
+    /// 输入框最矮 minHeight，正文下面空着的地方点了也是在框里打字；预览最矮也是这么高
     @ViewBuilder
-    private func writing(scrolls: Bool) -> some View {
+    private func writing(scrolls: Bool, minHeight: CGFloat) -> some View {
         if previewing {
             EditorPreview(session: session, scrolls: scrolls)
+                .frame(minHeight: minHeight, alignment: .top)
         } else {
-            EditorInput(buffer: session.text, placeholder: session.kind.placeholder, postId: session.postId, people: session.people, focused: $focused, scrolls: scrolls)
+            EditorInput(buffer: session.text, placeholder: session.kind.placeholder, postId: session.postId, people: session.people, focused: $focused, scrolls: scrolls, minHeight: minHeight)
         }
     }
 
