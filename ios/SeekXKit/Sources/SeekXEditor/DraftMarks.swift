@@ -8,6 +8,8 @@ nonisolated private let cardGap: CGFloat = 6
 /// 卡片上去掉这段引用的叉：图标多大、能点的地方多大
 private let removeIcon: CGFloat = 16
 private let removeTarget: CGFloat = 28
+/// 藏起来的字的字号、藏起来的行的行高：几乎不占地方
+nonisolated private let hiddenSize: CGFloat = 0.01
 
 nonisolated private let newline = UInt16(UnicodeScalar("\n").value)
 
@@ -28,13 +30,12 @@ nonisolated struct ShownMark: Sendable {
     }
 }
 
-/// 编辑框的排版（TextKit 1）。草稿里站点"回复""引用"按钮写进去的标记显示成胶囊和卡片，框里存的还是原文：
-/// 回复标记只排第一个字，占胶囊那么宽，标记中间不换行，别的字不画；引用块只排第一个字，宽度为 0，别的字不画，第一行的高度换成卡片的高度，后面几行高度为 0。
-/// 每个标记的第一个字都要排上：系统会把换行后面不画的字接到上一行末尾，引用块第一行要是全不画，就接到了上一行，卡片那一行认不出来。
-/// 胶囊和卡片是盖在空出来的位置上的视图，多大在排的时候问它们（`size`）。
-/// 字一改（打字、撤销、粘贴、程序改字都经过 `processEditing`），就照站点规则重新认一遍标记，原来和现在标记占的地方跟着这次改动一起交给系统重排。
-/// 这时字还没改完，系统不许排版，所以只把范围报上去，不自己要求重排，也不算位置
-nonisolated final class DraftMarkLayout: NSLayoutManager, NSLayoutManagerDelegate {
+/// 编辑框里草稿标记的显示（新一代排版 TextKit 2）。草稿里站点"回复""引用"按钮写进去的标记显示成胶囊和卡片，框里存的还是原文，
+/// 只在显示时换个样子（系统生成每一段的显示样子时问 `textParagraphWith`）：回复标记的第一个字透明、后面空出胶囊那么宽，其余的字缩到几乎看不见；
+/// 引用块的字都缩到几乎看不见，第一行高度换成卡片的高度，后面几行高度几乎为 0。胶囊和卡片是盖在空出来的位置上的视图，多大问它们（`size`）。
+/// 字一改（打字、撤销、粘贴、程序改字都经过 `willProcessEditing`），就照站点规则重新认一遍标记，原来和现在标记占的地方一起标成改过，
+/// 系统改完字后重新生成这几段的显示样子再排；这时字还没改完，不排版、不算位置
+nonisolated final class DraftMarkDisplay: NSObject, NSTextStorageDelegate, NSTextContentStorageDelegate {
     /// 草稿所在的帖子，只认指向它的标记；为 nil 时（不在帖子里）没有标记
     var postId: Int?
 
@@ -44,90 +45,83 @@ nonisolated final class DraftMarkLayout: NSLayoutManager, NSLayoutManagerDelegat
     /// 认完标记时调，字还没改完：盖在上面的视图跟着建、去掉，不能碰排版
     var onChange: ([ShownMark]) -> Void = { _ in }
 
-    /// 盖在标记上的视图多大：胶囊按内容，卡片按给的宽度
-    var size: (ShownMark, _ width: CGFloat) -> CGSize = { _, _ in .zero }
+    /// 盖在标记上的视图多大：胶囊按内容，卡片按编辑框的宽度
+    var size: (ShownMark) -> CGSize = { _ in .zero }
 
-    override init() {
-        super.init()
-        delegate = self
-    }
-
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override func processEditing(for textStorage: NSTextStorage, edited editMask: NSTextStorage.EditActions, range newCharRange: NSRange, changeInLength delta: Int, invalidatedRange invalidatedCharRange: NSRange) {
-        var invalidated = invalidatedCharRange
-        if editMask.contains(.editedCharacters) {
-            let before = shown.map { moved($0.range, edited: newCharRange, delta: delta) }
-            let text = textStorage.string as NSString
-            shown = NodeSeek.draftMarks(textStorage.string, postId: postId).map { ShownMark($0, in: text) }
-            for range in before + shown.map(\.range) { invalidated = NSUnionRange(invalidated, range) }
-            onChange(shown)
+    func textStorage(_ textStorage: NSTextStorage, willProcessEditing editedMask: NSTextStorage.EditActions, range editedRange: NSRange, changeInLength delta: Int) {
+        guard editedMask.contains(.editedCharacters) else { return }
+        let before = shown.map { moved($0.range, edited: editedRange, delta: delta) }
+        let text = textStorage.string as NSString
+        shown = NodeSeek.draftMarks(textStorage.string, postId: postId).map { ShownMark($0, in: text) }
+        onChange(shown)
+        for range in before + shown.map(\.range) {
+            textStorage.edited(.editedAttributes, range: range, changeInLength: 0)
         }
-        super.processEditing(for: textStorage, edited: editMask, range: newCharRange, changeInLength: delta, invalidatedRange: invalidated)
     }
 
-    /// 占着 index 这个字的标记
-    func mark(at index: Int) -> ShownMark? {
-        shown.first { NSLocationInRange(index, $0.range) }
-    }
-
-    /// 盖在标记上的视图在文字框里的位置（不含文字框的内边距）：胶囊放在它那个字的位置、那一行的正中，卡片占满宽、放在那一行留出的空里
-    func frame(of mark: ShownMark, size: CGSize, lineHeight: CGFloat, in container: NSTextContainer) -> CGRect {
-        let glyph = glyphIndexForCharacter(at: mark.range.location)
-        let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        if mark.isQuote { return CGRect(x: 0, y: line.minY + cardGap, width: container.size.width, height: size.height) }
-        let box = boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
-        return CGRect(x: box.minX, y: line.minY + (lineHeight - size.height) / 2, width: size.width, height: size.height)
-    }
-
-    // MARK: 排版代理
-
-    /// 标记里的字：第一个字当作控制字（怎么排由 `shouldUse` 定），别的字不画；引用块里的换行照常
-    func layoutManager(_ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties props: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes charIndexes: UnsafePointer<Int>, font aFont: UIFont, forGlyphRange glyphRange: NSRange) -> Int {
-        guard !shown.isEmpty, let text = textStorage?.string as NSString? else { return 0 }
-        let count = glyphRange.length
-        var properties = Array(UnsafeBufferPointer(start: props, count: count))
-        var changed = false
-        for slot in 0..<count {
-            let index = charIndexes[slot]
-            guard let mark = mark(at: index) else { continue }
-            if mark.isQuote, text.character(at: index) == newline { continue }
-            properties[slot] = index == mark.range.location ? .controlCharacter : .null
-            changed = true
+    func textContentStorage(_ textContentStorage: NSTextContentStorage, textParagraphWith range: NSRange) -> NSTextParagraph? {
+        let marks = shown.filter { NSIntersectionRange($0.range, range).length > 0 }
+        guard !marks.isEmpty, let storage = textContentStorage.textStorage else { return nil }
+        let paragraph = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
+        for mark in marks {
+            let part = NSIntersectionRange(mark.range, range)
+            let local = NSRange(location: part.location - range.location, length: part.length)
+            if mark.isQuote {
+                dressQuote(paragraph, local: local, head: range.location == mark.range.location, mark: mark)
+            } else {
+                dressReply(paragraph, local: local, mark: mark)
+            }
         }
-        guard changed else { return 0 }
-        properties.withUnsafeBufferPointer { setGlyphs(glyphs, properties: $0.baseAddress!, characterIndexes: charIndexes, font: aFont, forGlyphRange: glyphRange) }
-        return count
+        return NSTextParagraph(attributedString: paragraph)
     }
 
-    /// 标记的第一个字：回复标记占胶囊那么宽，引用块宽度为 0
-    func layoutManager(_ layoutManager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction, forControlCharacterAt charIndex: Int) -> NSLayoutManager.ControlCharacterAction {
-        guard let mark = mark(at: charIndex), charIndex == mark.range.location else { return action }
-        return mark.isQuote ? .zeroAdvancement : .whitespace
+    /// 引用块里的一段：字缩到几乎看不见；第一行的高度是卡片上下加空，后面几行高度几乎为 0
+    private func dressQuote(_ paragraph: NSMutableAttributedString, local: NSRange, head: Bool, mark: ShownMark) {
+        paragraph.addAttributes(hidden, range: local)
+        let style = NSMutableParagraphStyle()
+        if head {
+            let height = size(mark).height + cardGap * 2
+            style.minimumLineHeight = height
+            style.maximumLineHeight = height
+        } else {
+            style.maximumLineHeight = hiddenSize
+        }
+        paragraph.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: paragraph.length))
     }
 
-    /// 回复标记的第一个字占胶囊那么宽
-    func layoutManager(_ layoutManager: NSLayoutManager, boundingBoxForControlGlyphAt glyphIndex: Int, for textContainer: NSTextContainer, proposedLineFragment proposedRect: CGRect, glyphPosition: CGPoint, characterIndex charIndex: Int) -> CGRect {
-        guard let mark = mark(at: charIndex) else { return .zero }
-        return CGRect(origin: glyphPosition, size: CGSize(width: size(mark, textContainer.size.width).width, height: proposedRect.height))
+    /// 回复标记：第一个字透明、后面空出胶囊那么宽，其余的字缩到几乎看不见
+    private func dressReply(_ paragraph: NSMutableAttributedString, local: NSRange, mark: ShownMark) {
+        let first = NSRange(location: local.location, length: 1)
+        let advance = paragraph.attributedSubstring(from: first).size().width
+        paragraph.addAttributes([.foregroundColor: UIColor.clear, .kern: max(size(mark).width - advance, 0)], range: first)
+        paragraph.addAttributes(hidden, range: NSRange(location: local.location + 1, length: local.length - 1))
     }
 
-    /// 回复标记中间不换行，放不下时整个挪到下一行
-    func layoutManager(_ layoutManager: NSLayoutManager, shouldBreakLineByWordBeforeCharacterAt charIndex: Int) -> Bool {
-        guard let mark = mark(at: charIndex), !mark.isQuote else { return true }
-        return charIndex == mark.range.location
+    /// 藏起来的字：透明，字号几乎为 0
+    private var hidden: [NSAttributedString.Key: Any] {
+        [.foregroundColor: UIColor.clear, .font: UIFont.systemFont(ofSize: hiddenSize)]
     }
 
-    /// 引用块第一行的高度换成卡片的高度（上下各留一点空），后面几行高度为 0
-    func layoutManager(_ layoutManager: NSLayoutManager, shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<CGRect>, lineFragmentUsedRect: UnsafeMutablePointer<CGRect>, baselineOffset: UnsafeMutablePointer<CGFloat>, in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange) -> Bool {
-        let first = characterIndexForGlyph(at: glyphRange.location)
-        guard let mark = mark(at: first), mark.isQuote else { return false }
-        let height = first == mark.range.location ? size(mark, textContainer.size.width).height + cardGap * 2 : 0
-        lineFragmentRect.pointee.size.height = height
-        lineFragmentUsedRect.pointee.size.height = height
-        return true
+    /// 盖在标记上的视图在文字框里的位置（不含文字框的内边距）：胶囊放在它那个字的位置、那一行的正中，卡片占满宽、放在那一行留出的空里；
+    /// 那一段还没排时先排好
+    func frame(of mark: ShownMark, size: CGSize, width: CGFloat, in layout: NSTextLayoutManager) -> CGRect? {
+        guard let content = layout.textContentManager,
+              let start = content.location(content.documentRange.location, offsetBy: mark.range.location),
+              let end = content.location(start, offsetBy: mark.range.length),
+              let range = NSTextRange(location: start, end: end) else { return nil }
+        layout.ensureLayout(for: range)
+        if mark.isQuote {
+            guard let fragment = layout.textLayoutFragment(for: start) else { return nil }
+            return CGRect(x: 0, y: fragment.layoutFragmentFrame.minY + cardGap, width: width, height: size.height)
+        }
+        guard let firstEnd = content.location(start, offsetBy: 1), let first = NSTextRange(location: start, end: firstEnd) else { return nil }
+        var line: CGRect?
+        layout.enumerateTextSegments(in: first, type: .standard, options: []) { _, segment, _, _ in
+            line = segment
+            return false
+        }
+        guard let line else { return nil }
+        return CGRect(x: line.minX, y: line.midY - size.height / 2, width: size.width, height: size.height)
     }
 }
 

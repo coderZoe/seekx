@@ -21,7 +21,7 @@ private enum InputSizing: Equatable {
 }
 
 /// 编辑器的输入区：系统的文字框；scrolls 为 true 时超出了自己上下滚动，为 false 时按内容长高、最矮 minHeight，放进外面的滚动里。
-/// 草稿里指向帖子 postId 的回复标记显示成胶囊、引用块显示成卡片（`DraftMarkLayout`），存的还是原文；people 是名字对应的 uid（头像用）。
+/// 草稿里指向帖子 postId 的回复标记显示成胶囊、引用块显示成卡片（`DraftMarkDisplay`），存的还是原文；people 是名字对应的 uid（头像用）。
 /// focused 是要不要键盘，用户点了框、键盘被系统收起时跟着改；没写字时框里写 placeholder（网页输入框里的原话）
 struct EditorInput: View {
     let buffer: EditorBuffer
@@ -220,6 +220,13 @@ private struct EditorTextField: UIViewRepresentable {
             return false
         }
 
+        /// 写作工具不改写标记：回复标记、引用块是站点规则认的格式，改了就不是标记了
+        @available(iOS 18.0, *)
+        func textView(_ textView: UITextView, writingToolsIgnoredRangesInEnclosingRange enclosingRange: NSRange) -> [NSValue] {
+            guard let view = textView as? EditorTextView else { return [] }
+            return view.markRanges.filter { NSIntersectionRange($0, enclosingRange).length > 0 }.map { NSValue(range: $0) }
+        }
+
         func textViewDidBeginEditing(_ textView: UITextView) {
             if !focused.wrappedValue { focused.wrappedValue = true }
         }
@@ -244,7 +251,7 @@ private struct EditorTextField: UIViewRepresentable {
     }
 }
 
-/// 编辑器的文字框（TextKit 1，排版见 `DraftMarkLayout`）：放进窗口时还要键盘就要过来；字体和行距跟着系统的文字大小。
+/// 编辑器的文字框（新一代排版 TextKit 2，标记怎么显示见 `DraftMarkDisplay`）：放进窗口时还要键盘就要过来；字体和行距跟着系统的文字大小。
 /// 草稿里的回复标记、引用块显示成盖在上面的胶囊和卡片（`MarkOverlay`）；光标不停在标记中间，删字碰到标记时整个删掉
 final class EditorTextView: UITextView {
     var wantsFocus = false
@@ -252,26 +259,30 @@ final class EditorTextView: UITextView {
     var look = MarkLook()
     private var scale: CGFloat = 0
     private var attributes: [NSAttributedString.Key: Any] = [:]
-    private let layout: DraftMarkLayout
-    /// 文字框不留着排版用的字，由它留着
-    private let storage = NSTextStorage()
-    /// 盖在标记上的视图，和 `layout.shown` 一一对应
+    /// 框里的字和每一段的显示样子；文字框不留着它，由这里留着
+    private let content: NSTextContentStorage
+    private let display: DraftMarkDisplay
+    /// 盖在标记上的视图，和 `display.shown` 一一对应
     private var overlays: [MarkOverlay] = []
 
     /// 一行字有多高
     var lineHeight: CGFloat { TextStyle.bodyLarge.lineHeight * scale }
 
     init(postId: Int?) {
-        layout = DraftMarkLayout()
-        layout.postId = postId
-        storage.addLayoutManager(layout)
+        content = NSTextContentStorage()
+        display = DraftMarkDisplay()
+        display.postId = postId
+        let layout = NSTextLayoutManager()
+        content.addTextLayoutManager(layout)
         let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
-        layout.addTextContainer(container)
+        layout.textContainer = container
         super.init(frame: .zero, textContainer: container)
+        content.delegate = display
+        content.textStorage?.delegate = display
         // 排版在主线程上做，回调都在主线程上
-        layout.onChange = { [unowned self] shown in MainActor.assumeIsolated { showMarks(shown) } }
-        layout.size = { [unowned self] mark, width in MainActor.assumeIsolated { overlay(of: mark)?.size(width: width) ?? .zero } }
+        display.onChange = { [unowned self] shown in MainActor.assumeIsolated { showMarks(shown) } }
+        display.size = { [unowned self] mark in MainActor.assumeIsolated { overlay(of: mark)?.size(width: textContainer.size.width) ?? .zero } }
     }
 
     required init?(coder: NSCoder) {
@@ -283,14 +294,18 @@ final class EditorTextView: UITextView {
         if window != nil, wantsFocus, !isFirstResponder { becomeFirstResponder() }
     }
 
-    /// 胶囊、卡片的大小变了的，它们那几段字重排，按内容长高时外面重新量高度；排好后把它们放到位置上
+    /// 胶囊、卡片的大小变了的，它们那几段重新生成显示样子再排，按内容长高时外面重新量高度；排好后把它们放到位置上
     override func layoutSubviews() {
         let resized = overlays.filter(\.resized)
-        for overlay in resized {
-            overlay.resized = false
-            layout.invalidateLayout(forCharacterRange: overlay.mark.range, actualCharacterRange: nil)
+        if !resized.isEmpty, let storage = content.textStorage {
+            storage.beginEditing()
+            for overlay in resized {
+                overlay.resized = false
+                storage.edited(.editedAttributes, range: overlay.mark.range, changeInLength: 0)
+            }
+            storage.endEditing()
+            invalidateIntrinsicContentSize()
         }
-        if !resized.isEmpty { invalidateIntrinsicContentSize() }
         super.layoutSubviews()
         placeMarks()
     }
@@ -307,8 +322,8 @@ final class EditorTextView: UITextView {
     }
 
     /// 标记在编辑框里占着的那几段
-    private var markRanges: [NSRange] {
-        layout.shown.map(\.range)
+    var markRanges: [NSRange] {
+        display.shown.map(\.range)
     }
 
     /// 光标不停在标记中间：从标记后面往回移进来的停在标记前面，别的停在后面；选中的范围碰到标记就把整个标记包进去。previous 是变之前的选中范围
@@ -368,9 +383,11 @@ final class EditorTextView: UITextView {
 
     /// 胶囊和卡片放到排好的位置上
     private func placeMarks() {
+        guard !overlays.isEmpty, let layout = textLayoutManager else { return }
+        let width = textContainer.size.width
         for overlay in overlays {
-            let size = overlay.size(width: textContainer.size.width)
-            let frame = layout.frame(of: overlay.mark, size: size, lineHeight: lineHeight, in: textContainer)
+            let size = overlay.size(width: width)
+            guard let frame = display.frame(of: overlay.mark, size: size, width: width, in: layout) else { continue }
             overlay.view.frame = frame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
         }
     }
