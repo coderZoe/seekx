@@ -16,7 +16,7 @@ public struct QuickToolsScreen: View {
     }
 
     public var body: some View {
-        let tools = QuickTool.available(loggedIn: forum.login.session.user != nil)
+        let tools = QuickTool.available(in: forum)
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("快捷功能").textStyle(.titleLarge)

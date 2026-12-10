@@ -12,7 +12,7 @@ private let tabFade = Animation.linear(duration: 0.2)
 /// 底部栏最矮的高度
 private let barHeight: CGFloat = 52
 
-/// 主页面：底部栏和标签切换，每个标签看过以后一直留着，保留自己的滚动位置；底部栏中间一直是发帖按钮，没登录时提示先登录
+/// 主页面：底部栏和标签切换，每个标签看过以后一直留着，保留自己的滚动位置；首页右边那一格按设置放推荐阅读或邮箱；底部栏中间一直是发帖按钮，没登录时提示先登录
 struct MainTabs: View {
     let forum: Forum
     let nav: Navigator
@@ -46,7 +46,7 @@ struct MainTabs: View {
             .animation(tabFade, value: nav.tab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay { ToastHost(toasts) }
-            BottomBar(current: nav.tab, second: .award, unread: forum.inboxUnread) { selected in
+            BottomBar(current: nav.tab, second: forum.settings.secondTab, unread: forum.inboxUnread) { selected in
                 if selected == nav.tab {
                     reselects[selected, default: 0] += 1
                 } else {
@@ -114,9 +114,14 @@ struct MainTabs: View {
             } onOpenPost: { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
-        case .award:
-            AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.award, default: 0]) { post in
-                nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
+        case .second:
+            switch forum.settings.secondTab {
+            case .award:
+                AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.second, default: 0]) { post in
+                    nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
+                }
+            case .mail:
+                Placeholder(text: "邮箱之后做")
             }
         case .messages:
             MessagesScreen(forum: forum, active: nav.tab == .messages) {
@@ -132,7 +137,6 @@ struct MainTabs: View {
             AccountScreen(forum: forum, toasts: toasts, active: nav.tab == .account, focus: meFocus, onOpen: open) {
                 withAnimation(SettingsSearch.fade) { searchingSettings = true }
             }
-        default: Placeholder(text: "\(tab.label)之后做")
         }
     }
 
@@ -152,10 +156,10 @@ private struct Composing: Identifiable {
     let category: String?
 }
 
-/// 底部栏，second 是首页右边那一格，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变
+/// 底部栏，second 是首页右边那一格放什么，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变
 private struct BottomBar: View {
     let current: Tab
-    let second: Tab
+    let second: SecondTab
     let unread: Int
     let onSelect: (Tab) -> Void
     let onCompose: () -> Void
@@ -164,7 +168,7 @@ private struct BottomBar: View {
     var body: some View {
         HStack(spacing: 0) {
             item(.home)
-            item(second)
+            item(.second)
             Button(action: onCompose) {
                 Image(icon: .add)
                     .foregroundStyle(Theme.onPrimary)
@@ -186,7 +190,7 @@ private struct BottomBar: View {
     private func item(_ tab: Tab, unread: Int = 0) -> some View {
         let selected = tab == current
         return Button { onSelect(tab) } label: {
-            Text(tab.label)
+            Text(label(tab))
                 .textStyle(.titleLarge)
                 .fontWeight(selected ? .bold : .regular)
                 .foregroundStyle(selected ? Theme.onSurface : Theme.unselected)
@@ -199,6 +203,19 @@ private struct BottomBar: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityShowsLargeContentViewer()
+    }
+
+    private func label(_ tab: Tab) -> String {
+        switch tab {
+        case .home: "首页"
+        case .second:
+            switch second {
+            case .award: "推荐"
+            case .mail: "邮箱"
+            }
+        case .messages: "消息"
+        case .account: "我"
+        }
     }
 }
 

@@ -13,10 +13,20 @@ private func blockedRepliesLabel(_ choice: BlockedReplies) -> String {
     }
 }
 
+/// 底部栏首页右边那一格的两种选择，先推荐阅读（默认）再邮箱
+private let secondTabChoices: [SecondTab] = [.award, .mail]
+
+private func secondTabLabel(_ choice: SecondTab) -> String {
+    switch choice {
+    case .award: "推荐阅读"
+    case .mail: "邮箱"
+    }
+}
+
 /// 第一组的小标题比别的组再往下一点，离标题栏远一些
 private let topGap: CGFloat = 2
 
-/// 通用设置：app 怎么显示、处理论坛内容的开关，按首页显示的版块（登录后才有）、显示、过滤（屏蔽的人的回复登录后才有）分组；
+/// 通用设置：app 怎么显示、处理论坛内容的开关，按首页显示的版块（登录后才有）、显示（最后是底部栏首页右边那一格放推荐阅读还是邮箱）、过滤（屏蔽的人的回复登录后才有）、编辑分组；
 /// 首页版块存在站点上，别的只存在这台手机上。focus 是设置搜索要闪一下的那一行
 public struct GeneralSettingsScreen: View {
     private let forum: Forum
@@ -53,6 +63,10 @@ public struct GeneralSettingsScreen: View {
                         SwitchRow("楼层作者的等级", isOn: $settings.showLevels)
                         SettingDivider()
                         SwitchRow("楼层签名", isOn: $settings.showSignatures)
+                        SettingDivider()
+                        SettingRow("底部栏") {
+                            Segmented(secondTabChoices, selected: $settings.secondTab, label: { secondTabLabel($0) })
+                        }
                     }
                     GroupTitle("过滤")
                     GroupCard {

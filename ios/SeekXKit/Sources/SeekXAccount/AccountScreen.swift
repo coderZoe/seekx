@@ -280,7 +280,7 @@ public struct AccountScreen: View {
     private func settings(loggedIn: Bool) -> some View {
         VStack(spacing: groupCardGap) {
             GroupCard {
-                if !QuickTool.available(loggedIn: forum.login.session.user != nil).isEmpty {
+                if !QuickTool.available(in: forum).isEmpty {
                     ValueRow("快捷功能", value: nil, action: { onOpen(.quickTools) }) { SettingGroup.tools.tile }
                     SettingDivider(indented: true)
                 }

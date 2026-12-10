@@ -80,6 +80,7 @@ let settingItems: [SettingItem] = [
     .page("标出看过的帖子", "通用设置 › 显示", .general, .generalSettings(focus: "标出看过的帖子"), "已读", "看过"),
     .page("楼层作者的等级", "通用设置 › 显示", .general, .generalSettings(focus: "楼层作者的等级"), "等级", "Lv"),
     .page("楼层签名", "通用设置 › 显示", .general, .generalSettings(focus: "楼层签名"), "签名"),
+    .page("底部栏", "通用设置 › 显示", .general, .generalSettings(focus: "底部栏"), "推荐阅读", "邮箱", "标签"),
     .page("隐藏高权限帖", "通用设置 › 过滤", .general, .generalSettings(focus: "隐藏高权限帖"), "阅读等级", "权限"),
     .page("不显示置顶帖", "通用设置 › 过滤", .general, .generalSettings(focus: "不显示置顶帖"), "置顶"),
     .page("屏蔽的人的回复", "通用设置 › 过滤", .general, .generalSettings(focus: "屏蔽的人的回复"), "屏蔽", "回复", needsLogin: true),

@@ -36,27 +36,44 @@ final class AwardModel {
     }
 }
 
-/// 推荐阅读：站点的精品帖，和首页一样的帖子列表，能换排序、左滑屏蔽；放在底部栏里，reselected 在又点了这一格时变，列表回到顶部并刷新
+/// 推荐阅读：站点的精品帖，和首页一样的帖子列表，能换排序、左滑屏蔽。平时放在底部栏首页右边那一格；那一格放了邮箱时从快捷功能打开，是带返回键的一页
 public struct AwardScreen: View {
     private let forum: Forum
-    private let toasts: ToastState
+    /// 放在底部栏里时提示交给外面显示（挨着底部栏）；为 nil 时（单独一页）显示在这一页上
+    private let outerToasts: ToastState?
     private let reselected: Int
+    private let onBack: (() -> Void)?
     private let onOpenPost: (PostSummary) -> Void
     @State private var model: AwardModel
+    @State private var ownToasts = ToastState()
     @State private var scrolled = false
 
+    /// 放在底部栏里：reselected 在又点了这一格时变，列表回到顶部并刷新
     public init(forum: Forum, toasts: ToastState, reselected: Int, onOpenPost: @escaping (PostSummary) -> Void) {
+        self.init(forum: forum, outerToasts: toasts, reselected: reselected, onBack: nil, onOpenPost: onOpenPost)
+    }
+
+    /// 从快捷功能打开的一页
+    public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (PostSummary) -> Void) {
+        self.init(forum: forum, outerToasts: nil, reselected: 0, onBack: onBack, onOpenPost: onOpenPost)
+    }
+
+    private init(forum: Forum, outerToasts: ToastState?, reselected: Int, onBack: (() -> Void)?, onOpenPost: @escaping (PostSummary) -> Void) {
         self.forum = forum
-        self.toasts = toasts
+        self.outerToasts = outerToasts
         self.reselected = reselected
+        self.onBack = onBack
         self.onOpenPost = onOpenPost
         _model = State(initialValue: AwardModel(forum: forum))
     }
 
     public var body: some View {
+        let toasts = outerToasts ?? ownToasts
         VStack(spacing: 0) {
             TopBar(centered: false, lined: scrolled) {
-                SortedTitle(title: "推荐阅读", sort: model.sort, afterButton: false, onSelect: model.selectSort)
+                SortedTitle(title: "推荐阅读", sort: model.sort, afterButton: onBack != nil, onSelect: model.selectSort)
+            } navigation: {
+                if let onBack { BackButton(action: onBack) }
             }
             PostList(
                 posts: model.posts,
@@ -71,6 +88,9 @@ public struct AwardScreen: View {
             .id(model.sort)
         }
         .background(Theme.surface)
+        .overlay {
+            if outerToasts == nil { ToastHost(ownToasts) }
+        }
         .retriesBlockList(forum.blocks)
     }
 }
