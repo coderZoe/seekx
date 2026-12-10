@@ -213,7 +213,7 @@ private struct PanelBar: View {
     var body: some View {
         TopBar(centered: false, lined: true, color: Theme.sheetSurface, height: panelBarHeight) {
             HStack(spacing: 8) {
-                Text(session.title).textStyle(.titleMedium).lineLimit(1).fixedSize().padding(.leading, 4)
+                Text(session.title).textStyle(.titleMedium).lineLimit(1).padding(.leading, 4).layoutPriority(1)
                 if let strip { strip }
             }
         } navigation: {
