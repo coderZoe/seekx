@@ -1,12 +1,8 @@
 import SeekXData
 import SwiftUI
 
-/// "我"页上的入口和设置搜索能打开的页；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有
+/// "我"页上的入口和设置搜索能打开的页（登录页和主页别处也打开，另有入口）；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有
 public enum AccountEntry: Hashable, Sendable {
-    /// 登录页：uid 是要重新登录的账号，添加账号时为 nil；note 是打开时要告诉用户的话
-    case login(uid: Int?, note: String?)
-    /// 自己的主页
-    case profile(uid: Int, name: String?)
     case collections
     case history
     case blocks

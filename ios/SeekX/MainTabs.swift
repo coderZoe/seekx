@@ -98,11 +98,7 @@ struct MainTabs: View {
 
     /// "我"页上的入口和设置搜索打开的页
     private func open(_ entry: AccountEntry) {
-        switch entry {
-        case .login(let uid, let note): nav.open(.login(uid: uid, note: note), from: column)
-        case .profile(let uid, let name): nav.open(.profile(uid: uid, name: name), from: column)
-        default: nav.open(.account(entry), from: column)
-        }
+        nav.open(.account(entry), from: column)
     }
 
     @ViewBuilder
@@ -134,7 +130,11 @@ struct MainTabs: View {
                 nav.open(.memberSearch, from: column)
             }
         case .account:
-            AccountScreen(forum: forum, toasts: toasts, active: nav.tab == .account, focus: meFocus, onOpen: open) {
+            AccountScreen(forum: forum, toasts: toasts, active: nav.tab == .account, focus: meFocus, onOpen: open) { uid, note in
+                nav.open(.login(uid: uid, note: note), from: column)
+            } onOpenProfile: { uid, name in
+                nav.open(.profile(uid: uid, name: name), from: column)
+            } onSearch: {
                 withAnimation(SettingsSearch.fade) { searchingSettings = true }
             }
         }

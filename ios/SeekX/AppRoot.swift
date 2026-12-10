@@ -355,8 +355,6 @@ private struct AccountPage: View {
             ProxyServerScreen(forum: forum) { nav.close() }
         case .siteCheck(let site):
             SiteCheckScreen(forum: forum, site: site) { nav.close() }
-        default:
-            Placeholder(text: "这一页之后做")
         }
     }
 }

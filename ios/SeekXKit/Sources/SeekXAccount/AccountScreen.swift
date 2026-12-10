@@ -119,13 +119,16 @@ final class AccountModel {
 /// "我"页：我的信息和今天的四项，下面收藏、浏览历史、屏蔽，快捷功能、通用设置、账号与安全，外观、关于，切换账号和退出登录；
 /// 登录已失效时照登录着的样子，最上面多一条提示重新登录；没登录时是登录按钮和本机能用的几项。
 /// active 是底部栏正停在这一格；页面重新出现（切到这一格、从后面的页面回来）时重新取我的资料和今天的进度。
-/// focus 是设置搜索要闪一下的这一页上的那一行，右上角的搜索交给 onSearch，由外壳盖上搜索层
+/// focus 是设置搜索要闪一下的这一页上的那一行，右上角的搜索交给 onSearch，由外壳盖上搜索层。
+/// onLogin 打开登录页：uid 是要重新登录的账号，添加账号时为 nil；note 是打开时要告诉用户的话
 public struct AccountScreen: View {
     private let forum: Forum
     private let toasts: ToastState
     private let active: Bool
     private let focus: SettingFocusRequest?
     private let onOpen: (AccountEntry) -> Void
+    private let onLogin: (_ uid: Int?, _ note: String?) -> Void
+    private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onSearch: () -> Void
     @State private var model: AccountModel
     @State private var scrolled = false
@@ -140,6 +143,8 @@ public struct AccountScreen: View {
         active: Bool,
         focus: SettingFocusRequest?,
         onOpen: @escaping (AccountEntry) -> Void,
+        onLogin: @escaping (_ uid: Int?, _ note: String?) -> Void,
+        onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void,
         onSearch: @escaping () -> Void
     ) {
         self.forum = forum
@@ -147,6 +152,8 @@ public struct AccountScreen: View {
         self.active = active
         self.focus = focus
         self.onOpen = onOpen
+        self.onLogin = onLogin
+        self.onOpenProfile = onOpenProfile
         self.onSearch = onSearch
         _model = State(initialValue: AccountModel(forum: forum, toasts: toasts))
     }
@@ -174,7 +181,7 @@ public struct AccountScreen: View {
                     if let account {
                         if case .expired = session {
                             ExpiredBanner(working: model.relogging) {
-                                model.relogin(account.uid) { note in onOpen(.login(uid: account.uid, note: note)) }
+                                model.relogin(account.uid) { note in onLogin(account.uid, note) }
                             }
                         }
                         loggedIn(account, reachable: session.user != nil)
@@ -196,9 +203,9 @@ public struct AccountScreen: View {
         }
         .modal(isPresented: $switching) {
             AccountSwitcher(login: forum.login) { uid, note in
-                onOpen(.login(uid: uid, note: note))
+                onLogin(uid, note)
             } onAdd: {
-                onOpen(.login(uid: nil, note: nil))
+                onLogin(nil, nil)
             }
         }
         .modal(isPresented: $confirmingLogout) {
@@ -211,7 +218,7 @@ public struct AccountScreen: View {
 
     private func loggedIn(_ user: CurrentUser, reachable: Bool) -> some View {
         VStack(spacing: 0) {
-            Header(user: user, coin: forum.wallet.balance?.coin) { onOpen(.profile(uid: user.uid, name: user.name)) }
+            Header(user: user, coin: forum.wallet.balance?.coin) { onOpenProfile(user.uid, user.name) }
             TodayRow(progress: forum.attendance.today, loading: model.todayLoading, reachable: reachable) { onOpen(.checkIn(focus: nil)) }
             GroupCard {
                 ValueRow("收藏", value: forum.collections.count.map(String.init), action: { onOpen(.collections) }) { SettingGroup.collections.tile }
@@ -233,7 +240,7 @@ public struct AccountScreen: View {
     /// 没登录时：顶上那块点了去登录，下面是本机能用的几项，最下面一张卡是登录，和登录着时退出登录同一个位置；手机上还记着账号时登录上面多一行切换账号
     private var loggedOut: some View {
         VStack(spacing: 0) {
-            Button { onOpen(.login(uid: nil, note: nil)) } label: {
+            Button { onLogin(nil, nil) } label: {
                 HStack(spacing: avatarGap) {
                     Image(icon: .personFilled)
                         .sized(noAvatarIcon)
@@ -262,7 +269,7 @@ public struct AccountScreen: View {
                     ActionRow("切换账号", color: Theme.primary) { switching = true }
                     SettingDivider()
                 }
-                ActionRow("登录", color: Theme.primary) { onOpen(.login(uid: nil, note: nil)) }
+                ActionRow("登录", color: Theme.primary) { onLogin(nil, nil) }
             }
             .padding(.top, groupCardGap)
         }
