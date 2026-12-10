@@ -40,6 +40,8 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     var onDrag: ((DragGesture.Value) -> Void)?
     var onDragEnd: ((DragGesture.Value) -> Void)?
     @State private var headerHeight: CGFloat = 0
+    /// 有 header 时正文和 header 一起滚动的那一块多高
+    @State private var textHeight: CGFloat = 0
     @State private var inserting: InsertTool?
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -76,21 +78,23 @@ struct EditorPanel<Header: View, Accessory: View>: View {
         inserting = tool
     }
 
-    /// 输入或预览，提示排在它下沿上面；有 header 时一起上下滚动，正文最矮占满 header 下面剩下的地方
+    /// 输入或预览，提示排在它下沿上面；有 header 时一起上下滚动，正文最矮占满 header 下面剩下的地方。
+    /// 不放进 GeometryReader：iOS 17 上键盘收起、GeometryReader 变大时，里面的滚动区不跟着重排，预览停在键盘弹着时的位置
+    @ViewBuilder
     private var text: some View {
-        GeometryReader { proxy in
-            if let header {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        header.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { headerHeight = $0 }
-                        writing(scrolls: false, minHeight: max(proxy.size.height - headerHeight, 0))
-                    }
+        if let header {
+            ScrollView {
+                VStack(spacing: 0) {
+                    header.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { headerHeight = $0 }
+                    writing(scrolls: false, minHeight: max(textHeight - headerHeight, 0))
                 }
-            } else {
-                writing(scrolls: true, minHeight: 0)
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { textHeight = $0 }
+            .overlay { ToastHost(toasts) }
+        } else {
+            writing(scrolls: true, minHeight: 0)
+                .overlay { ToastHost(toasts) }
         }
-        .overlay { ToastHost(toasts) }
     }
 
     /// 输入框最矮 minHeight，正文下面空着的地方点了也是在框里打字；预览最矮也是这么高
