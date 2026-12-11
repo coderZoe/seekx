@@ -13,12 +13,14 @@ public struct HorizontalScroll<Content: View>: View {
 
     public var body: some View {
         if #available(iOS 16.4, *) {
-            ScrollView(.horizontal, showsIndicators: false) { content }
+            ScrollView(.horizontal) { content }
+                .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 content.onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { contentWidth = $0 }
             }
+            .scrollIndicators(.hidden)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { visibleWidth = $0 }
             .scrollDisabled(contentWidth <= visibleWidth + fitTolerance)
         }
