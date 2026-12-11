@@ -1,5 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
-import Observation
+import Combine
 
 /// 一处界面要显示等级的人，各自按从上到下排：onScreen 在屏幕上，用户正看着；ahead 在下面快要看到，不和 onScreen 重复
 public struct LevelRange: Equatable, Sendable {
@@ -14,25 +14,24 @@ public struct LevelRange: Equatable, Sendable {
 
 /// 用户的等级，照 NodeSeek X 的等级标签：按 uid 一个个查用户信息，记在内存里，最多 `maxLevelsKept` 个人，查到超过 `levelFreshTime` 的再看到时先给旧的、
 /// 在后台重查；屏幕上的算用户在等的请求，快要看到的算提前取的
-@Observable
-public final class MemberLevels {
+public final class MemberLevels: ObservableObject {
     /// 查到的等级，uid 对应等级，查到或者变了时更新
-    public private(set) var known: [Int: Int] = [:]
+    @Published public private(set) var known: [Int: Int] = [:]
 
-    @ObservationIgnored private let site: SiteClient
+    private let site: SiteClient
 
     /// 每个人的等级是什么时候查到的
-    @ObservationIgnored private var checkedAt: [Int: ContinuousClock.Instant] = [:]
+    private var checkedAt: [Int: ContinuousClock.Instant] = [:]
 
     /// 每个人最近一次被看到是第几次（`seen` 每看到一次加一），满了先丢数最小、最久没看到的
-    @ObservationIgnored private var lastSeen: [Int: Int] = [:]
-    @ObservationIgnored private var seen = 0
+    private var lastSeen: [Int: Int] = [:]
+    private var seen = 0
 
     /// 现在有几处要这个人的等级：界面上显示的范围，或者等着楼主等级的风险提醒
-    @ObservationIgnored private var wanted: [Int: Int] = [:]
+    private var wanted: [Int: Int] = [:]
 
     /// 正在查的人
-    @ObservationIgnored private var asking: [Int: Lookup] = [:]
+    private var asking: [Int: Lookup] = [:]
 
     /// 正在查一个人：task 是这次的请求，按 work 那一类排队；改成更急的一类时换一个请求，等着的照样拿到结果
     private final class Lookup {

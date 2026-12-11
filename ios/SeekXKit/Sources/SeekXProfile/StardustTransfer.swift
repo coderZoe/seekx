@@ -101,6 +101,8 @@ final class TransferModel {
 /// 给一个人转星辰的面板，放在 `.modal` 里：收款人、数额、常用数额、我的余额和转账按钮，数额框打开就拿到焦点；转出后收起
 struct TransferPanel: View {
     let model: TransferModel
+    /// 能转多少跟着我的星辰
+    @ObservedObject var wallet: Wallet
     let name: String
     @EnvironmentObject private var modal: ModalPresentation
 

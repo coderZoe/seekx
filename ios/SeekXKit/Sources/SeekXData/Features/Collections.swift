@@ -1,14 +1,13 @@
 @_spi(SiteAccess) import SeekXCore
-import Observation
+import Combine
 
 /// 我的收藏：收藏的帖子，收藏和取消收藏帖子，收藏数。收藏数跟着站点页面和收藏操作更新，只放在内存里，换了账号或退出时回到不知道
-@Observable
-public final class Collections {
+public final class Collections: ObservableObject {
     /// 收藏了多少个帖子，没登录或还不知道时为 nil
-    public private(set) var count: Int?
+    @Published public private(set) var count: Int?
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
+    private let site: SiteClient
+    private let sessionStore: SessionStore
 
     init(site: SiteClient, sessionStore: SessionStore) {
         self.site = site

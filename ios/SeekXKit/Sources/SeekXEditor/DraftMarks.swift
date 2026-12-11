@@ -152,7 +152,7 @@ private enum MarkContent: Equatable {
 struct MarkLook {
     var people: [String: Int] = [:]
     var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
-    var siteImageVersion: @MainActor @Sendable (String) -> Int = { _ in 0 }
+    var siteImageVersions: [String: Int] = [:]
 }
 
 /// 盖在一个标记上的视图：回复标记是胶囊（不接点按，点了落到文字上），引用块是卡片（右上角的叉去掉这段引用）
@@ -196,7 +196,7 @@ final class MarkOverlay {
                     onResize()
                 }
                 .environment(\.siteImage, look.siteImage)
-                .environment(\.siteImageVersion, look.siteImageVersion)
+                .environment(\.siteImageVersions, look.siteImageVersions)
         )
     }
 

@@ -2,7 +2,6 @@
 import AVFoundation
 import CoreImage
 import ImageIO
-import Observation
 import SwiftDraw
 import UIKit
 import UniformTypeIdentifiers
@@ -10,8 +9,7 @@ import UniformTypeIdentifiers
 /// 显示站点图片用的加载：和页面请求一样带网页的浏览器标识和当前账号的 Cookie，照网页带上来源，http 的地址改用 https 去取，照现在走的路连。
 /// 下载的图存进磁盘（`ImageCache`），头像和表情、别的图各存一份：头像照站点给的有效期，别的图存下就一直用；解好的图在内存里留一些。
 /// 动图（多帧的 GIF、APNG）除了解好的第一帧，还交出原始数据，由显示的地方一帧帧播放；视频表情（带透明背景的视频）编成 APNG 交出去
-@Observable
-public final class SiteImages {
+public final class SiteImages: ObservableObject {
     /// 解好的一张图：still 是静态的样子（动图是第一帧），animation 是动图的原始数据，不是动图时为 nil
     public typealias Picture = (still: UIImage, animation: Data?)
 
@@ -25,7 +23,7 @@ public final class SiteImages {
     }
 
     /// 每个地址向站点核对出换了几次图（`refresh`）；显示的地方看着它，换了一次就重新取一次
-    public private(set) var versions: [String: Int] = [:]
+    @Published public private(set) var versions: [String: Int] = [:]
 
     private let site: SiteClient
     private let webViews: WebViews

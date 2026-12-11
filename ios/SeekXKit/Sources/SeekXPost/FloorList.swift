@@ -515,6 +515,17 @@ private struct FloorListRow: View {
 }
 
 /// 一层楼里的一行，左右留出页边；是楼层最后一行时下面画贯穿屏幕的分隔线
+/// 盯着查到的用户等级，把 uid 的等级交给 content，还没查到时是 nil：等级查到了，这一层的头部跟着换上
+private struct KnownLevel<Content: View>: View {
+    @ObservedObject var levels: MemberLevels
+    let uid: Int?
+    @ViewBuilder let content: (Int?) -> Content
+
+    var body: some View {
+        content(uid.flatMap { levels.known[$0] })
+    }
+}
+
 private struct FloorRowView: View {
     let row: FloorRow
     let feed: PostFeed
@@ -541,7 +552,13 @@ private struct FloorRowView: View {
     private var part: some View {
         switch row.part {
         case .head(let comment):
-            FloorHead(comment: comment, context: floorContext, hot: row.id.hot && comment.hot, levels: levels)
+            if let levels {
+                KnownLevel(levels: levels, uid: comment.author.user.uid) { level in
+                    FloorHead(comment: comment, context: floorContext, hot: row.id.hot && comment.hot, level: level)
+                }
+            } else {
+                FloorHead(comment: comment, context: floorContext, hot: row.id.hot && comment.hot, level: nil)
+            }
         case .folded(let open):
             FoldedFloor(floor: row.id.floor, open: open) { feed.toggleFolded(row.id.floor) }
         case .content(let block, let targets, let first, let last):

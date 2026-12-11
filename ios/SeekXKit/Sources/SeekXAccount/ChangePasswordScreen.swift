@@ -128,12 +128,14 @@ final class PasswordForm {
 /// 修改密码页，照网页设置页的"修改密码"：选密码验证或邮箱验证，新密码填两遍，交不了的原因写在确定上面
 public struct ChangePasswordScreen: View {
     private let forum: Forum
+    @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
     @State private var form: PasswordForm
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        accountSecurity = forum.accountSecurity
         self.onBack = onBack
         _form = State(initialValue: PasswordForm(forum: forum))
     }
@@ -152,7 +154,7 @@ public struct ChangePasswordScreen: View {
                     Spacer().frame(height: fieldGap)
                     switch form.proof {
                     case .password: PasswordField(text: $form.oldPassword, placeholder: "原密码")
-                    case .email: EmailProof(form: form, email: forum.accountSecurity.email)
+                    case .email: EmailProof(form: form, email: accountSecurity.email)
                     }
                     FormCaption(text: "新密码").padding(.top, 20)
                     PasswordField(text: $form.password, placeholder: "新密码")

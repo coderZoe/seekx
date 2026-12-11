@@ -70,6 +70,7 @@ final class HomeModel {
 public struct HomeScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var categories: Categories
     @ObservedObject private var history: History
     private let toasts: ToastState
     private let onCategory: (String?) -> Void
@@ -90,6 +91,7 @@ public struct HomeScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        categories = forum.categories
         history = forum.history
         self.toasts = toasts
         self.onCategory = onCategory
@@ -124,7 +126,7 @@ public struct HomeScreen: View {
         }
         .background(Theme.surface)
         .modal(isPresented: $drawerOpen) {
-            CategoryDrawer(categories: forum.categories.all, selected: model.view.category, onSelect: model.selectCategory)
+            CategoryDrawer(categories: categories.all, selected: model.view.category, onSelect: model.selectCategory)
         }
         .retriesBlockList(forum.blocks)
         .onAppear { onCategory(model.view.category?.key) }

@@ -83,12 +83,14 @@ final class EmailForm {
 /// 邮箱页，照网页设置页"联系方式"的改邮箱：上面写打了码的现在绑定的邮箱，下面填新邮箱、发到新邮箱的验证码和账户密码，交不了的原因写在确定上面
 public struct EmailScreen: View {
     private let forum: Forum
+    @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
     @State private var form: EmailForm
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        accountSecurity = forum.accountSecurity
         self.onBack = onBack
         _form = State(initialValue: EmailForm(forum: forum))
     }
@@ -102,7 +104,7 @@ public struct EmailScreen: View {
             }
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
-                    switch forum.accountSecurity.email {
+                    switch accountSecurity.email {
                     case .unknown:
                         ListLoading().padding(.top, 24)
                     case .failed(let reason):

@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 private let autoKey = "attendance.auto"
 private let randomKey = "attendance.random"
@@ -13,24 +12,23 @@ public struct AutoCheckIn: Hashable, Sendable {
 
 /// 签到、今天的进度和今天的签到排行榜，和网页一致：进度和排行榜第一页一起取，只放在内存里，换了账号或退出时回到还没取。
 /// 开着自动签到时，每次取到进度发现还没签就在后台签一次；打开 app、登录、重新登录时，开着自动签到就取一次进度
-@Observable
-public final class Attendance {
+public final class Attendance: ObservableObject {
     /// 今天的进度，没登录或还没取到时为 nil
-    public private(set) var today: TodayProgress?
+    @Published public private(set) var today: TodayProgress?
 
     /// 今天签到排行榜的第一页，和今天的进度一起取；没登录或还没取到时为 nil。后面的页见 `boardPage`
-    public private(set) var board: CheckInBoard?
+    @Published public private(set) var board: CheckInBoard?
 
     /// 当前账号的自动签到设置，没登录时为 nil
-    public private(set) var autoCheckIn: AutoCheckIn?
+    @Published public private(set) var autoCheckIn: AutoCheckIn?
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let wallet: Wallet
-    @ObservationIgnored private let defaults = UserDefaults.standard
+    private let site: SiteClient
+    private let sessionStore: SessionStore
+    private let wallet: Wallet
+    private let defaults = UserDefaults.standard
 
     /// 正在后台自动签到，同一时间只签一份
-    @ObservationIgnored private var autoSigning = false
+    private var autoSigning = false
 
     init(site: SiteClient, sessionStore: SessionStore, wallet: Wallet) {
         self.site = site

@@ -65,6 +65,7 @@ final class CheckInModel {
 /// 签到页，照网页的排行榜页：上面签到，中间自动签到，下面今日签到鸡腿排行榜；focus 是设置搜索要闪一下的那一行
 public struct CheckInScreen: View {
     private let forum: Forum
+    @ObservedObject private var attendance: Attendance
     private let focus: String?
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
@@ -73,6 +74,7 @@ public struct CheckInScreen: View {
 
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void) {
         self.forum = forum
+        attendance = forum.attendance
         self.focus = focus
         self.onBack = onBack
         self.onOpenProfile = onOpenProfile
@@ -88,8 +90,8 @@ public struct CheckInScreen: View {
             }
             RefreshScroll(scrolled: $scrolled, refresh: model.list.refresh) { proxy in
                 LazyVStack(spacing: 0) {
-                    Status(board: forum.attendance.board, busy: model.busy, onCheckIn: model.checkIn)
-                    if let auto = forum.attendance.autoCheckIn {
+                    Status(board: attendance.board, busy: model.busy, onCheckIn: model.checkIn)
+                    if let auto = attendance.autoCheckIn {
                         GroupCard {
                             SettingRow("签到方式") {
                                 // 写入不直接传 model.setWay：Xcode 26 的编译器给这个方法生成转换代码时会崩溃

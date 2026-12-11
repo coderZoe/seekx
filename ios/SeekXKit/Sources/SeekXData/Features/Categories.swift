@@ -1,14 +1,12 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 /// 站点的分区：记住最近一个站点页面带的分区
-@Observable
-public final class Categories {
-    @ObservationIgnored private let site: SiteClient
+public final class Categories: ObservableObject {
+    private let site: SiteClient
 
     /// 全部分区，和网页的分区列表一样；还没读到过站点页面时是空的
-    public private(set) var all: [SeekXCore.Category] = []
+    @Published public private(set) var all: [SeekXCore.Category] = []
 
     init(site: SiteClient) {
         self.site = site

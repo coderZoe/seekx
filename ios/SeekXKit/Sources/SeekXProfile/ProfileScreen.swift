@@ -152,6 +152,7 @@ final class ProfileScroll {
 public struct ProfileScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var myProfile: MyProfile
     @ObservedObject private var blocks: Blocks
     @ObservedObject private var history: History
     private let uid: Int
@@ -171,7 +172,7 @@ public struct ProfileScreen: View {
     @State private var viewing: String?
     @State private var confirmingBlock = false
     @Environment(\.siteImage) private var loadImage
-    @Environment(\.siteImageVersion) private var imageVersion
+    @Environment(\.siteImageVersions) private var imageVersions
     @Environment(\.openURL) private var openURL
 
     public init(
@@ -190,6 +191,7 @@ public struct ProfileScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        myProfile = forum.myProfile
         blocks = forum.blocks
         history = forum.history
         self.uid = uid
@@ -289,13 +291,13 @@ public struct ProfileScreen: View {
         .modal(item: $viewing) { url in ImageViewer(url: url) }
         .modal(isPresented: $confirmingBlock) { BlockConfirm(buttons: blocking, blocks: blocks, uid: uid, name: shownName) }
         .modal(item: Binding(get: { model.transfer }, set: { if $0 == nil { model.closeTransfer() } })) { transfer in
-            TransferPanel(model: transfer, name: shownName ?? "uid \(uid)")
+            TransferPanel(model: transfer, wallet: forum.wallet, name: shownName ?? "uid \(uid)")
         }
         .task { model.open() }
-        .onChange(of: forum.myProfile.revision) { _ in
+        .onChange(of: myProfile.revision) { _ in
             if sessionStore.session.isMe(uid) { model.profileChanged() }
         }
-        .task(id: imageVersion(NodeSeek.avatarUrl(uid))) {
+        .task(id: imageVersions[NodeSeek.avatarUrl(uid)] ?? 0) {
             guard let avatar = await loadImage(NodeSeek.avatarUrl(uid), nil) else { return }
             let found = await avatarTone(avatar.still)
             withAnimation(toneFade) { tone = found }

@@ -94,11 +94,11 @@ private struct ModalModifier<Layer: View>: ViewModifier {
     let layer: () -> Layer
     @Environment(\.siteImage) private var siteImage
     @Environment(\.siteImageFile) private var siteImageFile
-    @Environment(\.siteImageVersion) private var siteImageVersion
+    @Environment(\.siteImageVersions) private var siteImageVersions
 
     func body(content: Content) -> some View {
         content.background {
-            ModalHost(isPresented: $isPresented, images: ModalImages(load: siteImage, file: siteImageFile, version: siteImageVersion), enter: enter, exit: exit, layer: layer)
+            ModalHost(isPresented: $isPresented, images: ModalImages(load: siteImage, file: siteImageFile, versions: siteImageVersions), enter: enter, exit: exit, layer: layer)
         }
     }
 }
@@ -201,7 +201,7 @@ private final class ModalHostController<Layer: View>: UIViewController {
 private struct ModalImages {
     let load: @MainActor @Sendable (String, Int?) async -> LoadedImage?
     let file: @MainActor @Sendable (String) async -> Data?
-    let version: @MainActor @Sendable (String) -> Int
+    let versions: [String: Int]
 }
 
 /// 这一层 UIKit 页面里的根：带上取图片的办法，底字色和 app 最外层一样
@@ -216,7 +216,7 @@ private struct ModalScene<Layer: View>: View {
         ModalRoot(presentation: ModalPresentation(close: close, enter: enter, exit: exit), content: layer)
             .environment(\.siteImage, images.load)
             .environment(\.siteImageFile, images.file)
-            .environment(\.siteImageVersion, images.version)
+            .environment(\.siteImageVersions, images.versions)
             .foregroundStyle(Theme.onSurface)
     }
 }

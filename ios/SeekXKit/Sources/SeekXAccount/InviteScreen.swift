@@ -105,6 +105,7 @@ final class InviteModel {
 /// 邀请好友，照网页的邀请页：上面用鸡腿或星辰买邀请码，下面是我的邀请码，没用过的点了复制
 public struct InviteScreen: View {
     private let forum: Forum
+    @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     @State private var model: InviteModel
     @State private var confirming: PendingPurchase?
@@ -112,6 +113,7 @@ public struct InviteScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        wallet = forum.wallet
         self.onBack = onBack
         _model = State(initialValue: InviteModel(invites: forum.invites))
     }
@@ -125,7 +127,7 @@ public struct InviteScreen: View {
             }
             RefreshScroll(scrolled: $scrolled, refresh: model.refresh) { _ in
                 LazyVStack(spacing: 0) {
-                    Purchase(prices: model.prices, error: model.pricesError, buying: model.buying, balance: forum.wallet.balance, onRetry: model.loadPrices) {
+                    Purchase(prices: model.prices, error: model.pricesError, buying: model.buying, balance: wallet.balance, onRetry: model.loadPrices) {
                         confirming = $0
                     }
                     CodeList(codes: model.codes) { Clipboard.copy($0.code, toasts: model.toasts) }

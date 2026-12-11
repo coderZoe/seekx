@@ -1,14 +1,13 @@
 @_spi(SiteAccess) import SeekXCore
-import Observation
+import Combine
 
 /// 我的鸡腿和星辰：余额只放在内存里，跟着站点页面、自己的资料、表态和付款更新，换了账号或退出时回到不知道；从新到旧的鸡腿流水和星辰流水
-@Observable
-public final class Wallet {
+public final class Wallet: ObservableObject {
     /// 现在的余额，没登录或还不知道时为 nil
-    public private(set) var balance: Balance?
+    @Published public private(set) var balance: Balance?
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
+    private let site: SiteClient
+    private let sessionStore: SessionStore
 
     init(site: SiteClient, sessionStore: SessionStore) {
         self.site = site

@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 import UIKit
 
 /// 钥匙串里放图床密钥的那一组，一个账号的密钥的名字是 `keyEntryPrefix` 加上 uid
@@ -16,15 +15,14 @@ private let keyMissing = "没有取到 NodeImage 的密钥"
 
 /// NodeImage 图床：用 NodeSeek 账号授权登录后取到这个账号的密钥，按 NodeSeek 账号分开存在钥匙串，上传、列出和删除图片时带上；
 /// 上传的图片格式图床不收时转成 JPEG，超过大小上限时先压缩
-@Observable
-public final class ImageHost {
+public final class ImageHost: ObservableObject {
     /// 当前 NodeSeek 账号授权过没有：授权成功、密钥用不了、换账号和退出时跟着变
-    public private(set) var authorized: Bool
+    @Published public private(set) var authorized: Bool
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
+    private let site: SiteClient
+    private let sessionStore: SessionStore
     /// 第一次用到时才从钥匙串读出来；值为 nil 表示这个账号还没授权
-    @ObservationIgnored private var keys: [Int: String?] = [:]
+    private var keys: [Int: String?] = [:]
 
     init(site: SiteClient, sessionStore: SessionStore) {
         self.site = site

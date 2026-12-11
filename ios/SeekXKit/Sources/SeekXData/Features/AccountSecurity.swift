@@ -1,5 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
-import Observation
+import Combine
 import WebKit
 
 private let loginMessage = "登录后才能管理账号与安全"
@@ -37,25 +37,24 @@ public enum BoundTelegram: Equatable, Sendable {
 
 /// 账号与安全，照网页设置页的"安全""联系方式""双因素验证"三栏：最近登录的地址，改密码，绑定的邮箱和改邮箱，
 /// Telegram 提醒的绑定和解绑，两步验证开没开和开关。开没开、绑了什么属于登录的账号，只放在内存里，换了账号或退出时回到还不知道
-@Observable
-public final class AccountSecurity {
+public final class AccountSecurity: ObservableObject {
     /// 两步验证开没开
-    public private(set) var twoFactor: TwoFactor = .unknown
+    @Published public private(set) var twoFactor: TwoFactor = .unknown
 
     /// 绑定的邮箱
-    public private(set) var email: BoundEmail = .unknown
+    @Published public private(set) var email: BoundEmail = .unknown
 
     /// 绑没绑 Telegram 和绑定的账号
-    public private(set) var telegram: BoundTelegram = .unknown
+    @Published public private(set) var telegram: BoundTelegram = .unknown
 
     /// 绑定 Telegram 时要给用户看的 Telegram 授权页，没在绑定时为 nil
-    public private(set) var telegramAuthPage: WKWebView?
+    @Published public private(set) var telegramAuthPage: WKWebView?
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let telegramAuth: TelegramAuthorization
-    @ObservationIgnored private let twoFactorLoading = AsyncLock()
-    @ObservationIgnored private let contactLoading = AsyncLock()
+    private let site: SiteClient
+    private let sessionStore: SessionStore
+    private let telegramAuth: TelegramAuthorization
+    private let twoFactorLoading = AsyncLock()
+    private let contactLoading = AsyncLock()
 
     init(site: SiteClient, sessionStore: SessionStore, webViews: WebViews, pacer: RequestPacer) {
         self.site = site

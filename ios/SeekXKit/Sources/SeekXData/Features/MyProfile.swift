@@ -2,7 +2,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import Observation
 import UIKit
 
 private let loginMessage = "登录后才能编辑资料"
@@ -32,13 +31,12 @@ nonisolated public struct AvatarCrop: Hashable, Sendable {
 }
 
 /// 我的资料，照网页设置页的"个人信息"：Bio、签名、Readme 三项一起存，头像单独上传；存好或换了头像后 revision 加一，我的主页看到后重新取
-@Observable
-public final class MyProfile {
-    public private(set) var revision = 0
+public final class MyProfile: ObservableObject {
+    @Published public private(set) var revision = 0
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let images: SiteImages
+    private let site: SiteClient
+    private let sessionStore: SessionStore
+    private let images: SiteImages
 
     init(site: SiteClient, sessionStore: SessionStore, images: SiteImages) {
         self.site = site

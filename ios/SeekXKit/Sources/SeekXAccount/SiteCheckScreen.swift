@@ -8,18 +8,20 @@ private let markGlyph: CGFloat = 16
 /// 一个站点上次测出来的每一步：每个域名一组，组名是域名，下面是走到的每一步，通的打绿勾、卡住的打红叉
 public struct SiteCheckScreen: View {
     private let forum: Forum
+    @ObservedObject private var network: NetworkConfig
     private let site: CheckedSite
     private let onBack: () -> Void
     @State private var scrolled = false
 
     public init(forum: Forum, site: CheckedSite, onBack: @escaping () -> Void) {
         self.forum = forum
+        network = forum.network
         self.site = site
         self.onBack = onBack
     }
 
     public var body: some View {
-        let hosts = if case .checked(let hosts) = forum.network.sites[site] { hosts } else { [HostCheck]() }
+        let hosts = if case .checked(let hosts) = network.sites[site] { hosts } else { [HostCheck]() }
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text(site.label).textStyle(.titleLarge)

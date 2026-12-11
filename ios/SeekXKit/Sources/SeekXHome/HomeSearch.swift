@@ -17,6 +17,7 @@ public struct HomeSearch: View {
     public static let fade = Animation.easeInOut(duration: 0.2)
 
     private let forum: Forum
+    @ObservedObject private var categories: Categories
     @ObservedObject private var searchHistory: SearchHistory
     @ObservedObject private var history: History
     private let toasts: ToastState
@@ -34,6 +35,7 @@ public struct HomeSearch: View {
         onClose: @escaping () -> Void
     ) {
         self.forum = forum
+        categories = forum.categories
         searchHistory = forum.searchHistory
         history = forum.history
         self.toasts = toasts
@@ -47,7 +49,7 @@ public struct HomeSearch: View {
         VStack(spacing: 0) {
             TopBar(centered: false) {
                 SearchField(query: Binding(get: { model.input }, set: { model.edit($0) }), placeholder: "搜索", focused: $focused, onSearch: model.submit) {
-                    ScopeSwitch(scope: model.scope, categories: forum.categories.all, searchable: forum.categories.searchable, onChoose: model.choose)
+                    ScopeSwitch(scope: model.scope, categories: categories.all, searchable: categories.searchable, onChoose: model.choose)
                 }
             } navigation: {
                 BackButton(label: "退出搜索", action: back)
@@ -76,7 +78,7 @@ public struct HomeSearch: View {
         case nil:
             SearchHistoryPanel(
                 entries: searchHistory.entries,
-                categories: forum.categories.all,
+                categories: categories.all,
                 editing: $model.editingHistory,
                 onPick: model.pick,
                 onRemove: model.removeHistory,

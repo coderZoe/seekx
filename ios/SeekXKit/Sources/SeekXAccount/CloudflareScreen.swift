@@ -16,6 +16,8 @@ private let pickGap: CGFloat = 16
 /// 多选时左上角的返回是退出多选，这时不能从左边缘滑回上一页
 public struct CloudflareScreen: View {
     private let forum: Forum
+    @ObservedObject private var scanProgress: NodeScanProgress
+    @ObservedObject private var network: NetworkConfig
     private let onBack: () -> Void
     @State private var toasts = ToastState()
     @State private var swipes = SwipeGroup()
@@ -26,16 +28,17 @@ public struct CloudflareScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        scanProgress = forum.network.scanProgress
+        network = forum.network
         self.onBack = onBack
     }
 
     public var body: some View {
-        let network = forum.network
         let nodes = network.nodes
         let addresses = nodes.map(\.address)
         let pickedCount = picked.filter(addresses.contains).count
         let fixed = if case .fixed(let address) = network.cloudflare { address } else { String?.none }
-        let busy = network.measuringNodes || network.nodeScan != nil
+        let busy = network.measuringNodes || scanProgress.scan != nil
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("Cloudflare 地址").textStyle(.titleLarge)
@@ -76,13 +79,13 @@ public struct CloudflareScreen: View {
                     if !picking {
                         VStack(spacing: 0) {
                             SettingDivider()
-                            ActionRow(network.measuringNodes && network.nodeScan == nil ? "正在测速…" : "重新测速", color: Theme.primary, enabled: !busy, action: network.measureCloudflare)
+                            ActionRow(network.measuringNodes && scanProgress.scan == nil ? "正在测速…" : "重新测速", color: Theme.primary, enabled: !busy, action: network.measureCloudflare)
                         }
                         .background(Theme.groupedCard, in: groupRowShape(first: false, last: true))
                         .padding(.horizontal, groupCardMargin)
                         .pageWidth()
                         GroupCard {
-                            ScanRow(scan: network.nodeScan, enabled: !busy, action: findFaster)
+                            ScanRow(scan: scanProgress.scan, enabled: !busy, action: findFaster)
                             SettingDivider()
                             ValueRow("添加地址", value: nil, action: { adding = true })
                         }
@@ -132,7 +135,6 @@ public struct CloudflareScreen: View {
 
     /// 删掉这几个，提示里能撤销
     private func remove(_ targets: Set<String>) {
-        let network = forum.network
         let removed = withAnimation { network.removeNodes(targets) }
         guard let removal = removed else { return }
         let message = removal.count == 1 ? "已删除这个地址" : "已删除 \(removal.count) 个地址"
@@ -141,7 +143,7 @@ public struct CloudflareScreen: View {
 
     private func findFaster() {
         Task {
-            guard let added = await forum.network.findFasterNodes() else { return }
+            guard let added = await network.findFasterNodes() else { return }
             toasts.show(added > 0 ? .done("加了 \(added) 个更快的地址") : .hint("没找到比现在更快的地址"))
         }
     }

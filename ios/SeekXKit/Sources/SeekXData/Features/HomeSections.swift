@@ -1,5 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
-import Observation
+import Combine
 
 private let loginMessage = "登录后才能选首页显示的版块"
 
@@ -21,16 +21,15 @@ public enum ChosenSections: Equatable, Sendable {
 
 /// 自定义首页版块，照网页设置页的同名一栏：站点允许自己选的分区在不在首页"全部"里显示，存在站点上，拨一下开关就发一次。
 /// 取到的放在内存里，属于登录的账号：进"我"页时 `refresh` 一遍，通用设置页直接用；改的时候先照改的样子记下，发完再 `refresh`
-@Observable
-public final class HomeSections {
+public final class HomeSections: ObservableObject {
     /// 首页显示的版块，只放在内存里，换了账号或退出时回到还不知道
-    public private(set) var sections: ChosenSections = .unknown
+    @Published public private(set) var sections: ChosenSections = .unknown
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let categories: Categories
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let loading = AsyncLock()
-    @ObservationIgnored private let changed = Signal()
+    private let site: SiteClient
+    private let categories: Categories
+    private let sessionStore: SessionStore
+    private let loading = AsyncLock()
+    private let changed = Signal()
 
     init(site: SiteClient, categories: Categories, sessionStore: SessionStore) {
         self.site = site

@@ -20,6 +20,7 @@ struct AppRoot: View {
     @ObservedObject private var notifications: MessageNotifications
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
+    @ObservedObject private var images: SiteImages
     @State private var nav = Navigator()
     /// 不属于哪一页的提示，只交给最前面的那一页显示：没有打开的页面时是主页面，不然是最上面那一页（分两栏时是右栏最上面那一页）
     @State private var appToasts = ToastState()
@@ -31,6 +32,7 @@ struct AppRoot: View {
         self.notifications = notifications
         sessionStore = forum.sessionStore
         settings = forum.settings
+        images = forum.images
     }
 
     var body: some View {
@@ -60,7 +62,7 @@ struct AppRoot: View {
             await images.image($0, maxPixelWidth: $1).map { LoadedImage(still: $0.still, animation: $0.animation) }
         }
         .environment(\.siteImageFile) { [images = forum.images] in await images.original($0) }
-        .environment(\.siteImageVersion) { [images = forum.images] in images.versions[$0] ?? 0 }
+        .environment(\.siteImageVersions, images.versions)
         .onAppear { nav.split = sizeClass == .regular }
         .onChange(of: sizeClass) { nav.split = $0 == .regular }
         // 换了账号（登录、退出、切换）时，旧账号下打开的页面和用户卡片都关掉：手机上换账号时本来就没有打开的页面，分两栏时右栏可能还开着

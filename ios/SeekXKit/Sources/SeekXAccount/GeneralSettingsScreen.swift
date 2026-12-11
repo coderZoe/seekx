@@ -32,6 +32,7 @@ public struct GeneralSettingsScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
+    @ObservedObject private var homeSections: HomeSections
     private let focus: String?
     private let onBack: () -> Void
     @State private var toasts = ToastState()
@@ -41,6 +42,7 @@ public struct GeneralSettingsScreen: View {
         self.forum = forum
         sessionStore = forum.sessionStore
         settings = forum.settings
+        homeSections = forum.homeSections
         self.focus = focus
         self.onBack = onBack
     }
@@ -57,7 +59,7 @@ public struct GeneralSettingsScreen: View {
                 VStack(spacing: 0) {
                     if loggedIn {
                         GroupTitle("首页显示的版块")
-                        HomeSectionsCard(sections: forum.homeSections.sections, onToggle: toggle, onRetry: retry)
+                        HomeSectionsCard(sections: homeSections.sections, onToggle: toggle, onRetry: retry)
                     }
                     GroupTitle("显示")
                     GroupCard {

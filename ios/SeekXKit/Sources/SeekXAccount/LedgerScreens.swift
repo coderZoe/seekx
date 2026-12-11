@@ -17,11 +17,13 @@ private let boneRows = 6
 /// 我的鸡腿记录：每条前面是鸡腿图标，标题是站点写的原因，原样显示
 public struct CoinRecordsScreen: View {
     private let forum: Forum
+    @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     @State private var list: PagedList<CoinRecord, Int>
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        wallet = forum.wallet
         self.onBack = onBack
         _list = State(initialValue: PagedList(id: \.self, errorText: { $0.userMessage }) { [wallet = forum.wallet] page in
             let records = try await wallet.coins(page)
@@ -30,7 +32,7 @@ public struct CoinRecordsScreen: View {
     }
 
     public var body: some View {
-        LedgerPage(title: "鸡腿记录", amount: forum.wallet.balance?.coin, unit: "个鸡腿", list: list, time: \.time, change: \.change, onBack: onBack) { record in
+        LedgerPage(title: "鸡腿记录", amount: wallet.balance?.coin, unit: "个鸡腿", list: list, time: \.time, change: \.change, onBack: onBack) { record in
             RecordRow(title: record.reason, time: record.time, change: record.change, balance: record.balance) {
                 RecordBadge(icon: Image(icon: .chicken), accent: Theme.amberAccent)
             }
@@ -41,12 +43,14 @@ public struct CoinRecordsScreen: View {
 /// 我的星辰记录：有对方时前面是对方的头像，点了打开这个人，没有对方时是星辰图标
 public struct StardustRecordsScreen: View {
     private let forum: Forum
+    @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     private let onOpenUser: OpenUser
     @State private var list: PagedList<StardustRecord, Int>
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenUser: @escaping OpenUser) {
         self.forum = forum
+        wallet = forum.wallet
         self.onBack = onBack
         self.onOpenUser = onOpenUser
         _list = State(initialValue: PagedList(id: \.id, errorText: { $0.userMessage }) { [wallet = forum.wallet] before in
@@ -56,7 +60,7 @@ public struct StardustRecordsScreen: View {
     }
 
     public var body: some View {
-        LedgerPage(title: "星辰记录", amount: forum.wallet.balance?.stardust, unit: "个星辰", list: list, time: \.time, change: \.change, onBack: onBack) { record in
+        LedgerPage(title: "星辰记录", amount: wallet.balance?.stardust, unit: "个星辰", list: list, time: \.time, change: \.change, onBack: onBack) { record in
             RecordRow(title: stardustTitle(record), time: record.time, change: record.change, balance: record.balance) {
                 if let peer = record.peer {
                     UserButton(uid: peer, name: nil, open: onOpenUser) {

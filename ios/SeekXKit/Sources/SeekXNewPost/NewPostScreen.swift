@@ -95,6 +95,7 @@ final class NewPostModel {
 public struct NewPostScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var categories: Categories
     private let onPublished: (_ postId: Int, _ title: String) -> Void
     @State private var model: NewPostModel
     @State private var picking = false
@@ -103,6 +104,7 @@ public struct NewPostScreen: View {
     public init(forum: Forum, category: String?, onPublished: @escaping (_ postId: Int, _ title: String) -> Void) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        categories = forum.categories
         self.onPublished = onPublished
         _model = State(initialValue: NewPostModel(forum: forum, categoryKey: category))
     }

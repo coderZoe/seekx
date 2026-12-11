@@ -174,16 +174,15 @@ extension View {
 private let levelFade = Animation.easeOut(duration: 0.2)
 
 /// 楼层头部：左边是头像、作者、等级、标签、时间，右边是回复标签和楼层号；hot 为 true 时名字后面加"热门"标签。
-/// levels 不为 nil 时名字后面写作者的等级，查到了才有
+/// level 是作者的等级，不显示等级或者还没查到时为 nil
 struct FloorHead: View {
     let comment: Comment
     let context: ContentContext
     let hot: Bool
-    let levels: MemberLevels?
+    let level: Int?
 
     var body: some View {
         let user = comment.author.user
-        let level = user.uid.flatMap { levels?.known[$0] }
         FloorHeadLayout {
             UserButton(uid: user.uid, name: user.name, open: context.openUser) {
                 Avatar(uid: user.uid, size: floorAvatar)

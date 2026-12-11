@@ -10,6 +10,7 @@ private let topGap: CGFloat = 12
 public struct NotificationSettingsScreen: View {
     private let forum: Forum
     @ObservedObject private var settings: Settings
+    @ObservedObject private var accountSecurity: AccountSecurity
     private let focus: String?
     private let onBack: () -> Void
     private let onOpenTelegram: () -> Void
@@ -20,6 +21,7 @@ public struct NotificationSettingsScreen: View {
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpenTelegram: @escaping () -> Void) {
         self.forum = forum
         settings = forum.settings
+        accountSecurity = forum.accountSecurity
         self.focus = focus
         self.onBack = onBack
         self.onOpenTelegram = onOpenTelegram
@@ -64,7 +66,7 @@ public struct NotificationSettingsScreen: View {
     }
 
     private var telegramLabel: String? {
-        switch forum.accountSecurity.telegram {
+        switch accountSecurity.telegram {
         case .bound: "已绑定"
         case .unbound: "未绑定"
         case .unknown, .failed: nil

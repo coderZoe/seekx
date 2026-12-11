@@ -77,6 +77,7 @@ final class TwoFactorModel {
 /// 两步验证页，照网页设置页的"双因素验证"：输账户密码启用或关闭，刚启用时显示加进验证器的两步
 public struct TwoFactorScreen: View {
     private let forum: Forum
+    @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
     @State private var model: TwoFactorModel
     @State private var confirmingOff = false
@@ -84,6 +85,7 @@ public struct TwoFactorScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        accountSecurity = forum.accountSecurity
         self.onBack = onBack
         _model = State(initialValue: TwoFactorModel(security: forum.accountSecurity))
     }
@@ -97,7 +99,7 @@ public struct TwoFactorScreen: View {
             }
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
-                    switch forum.accountSecurity.twoFactor {
+                    switch accountSecurity.twoFactor {
                     case .unknown:
                         ListLoading().padding(.top, 24)
                     case .failed(let reason):

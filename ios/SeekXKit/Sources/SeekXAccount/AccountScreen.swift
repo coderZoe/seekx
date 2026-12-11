@@ -125,6 +125,10 @@ public struct AccountScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
+    @ObservedObject private var network: NetworkConfig
+    @ObservedObject private var collections: Collections
+    @ObservedObject private var attendance: Attendance
+    @ObservedObject private var wallet: Wallet
     @ObservedObject private var history: History
     private let toasts: ToastState
     private let active: Bool
@@ -153,6 +157,10 @@ public struct AccountScreen: View {
         self.forum = forum
         sessionStore = forum.sessionStore
         settings = forum.settings
+        network = forum.network
+        collections = forum.collections
+        attendance = forum.attendance
+        wallet = forum.wallet
         history = forum.history
         self.toasts = toasts
         self.active = active
@@ -224,10 +232,10 @@ public struct AccountScreen: View {
 
     private func loggedIn(_ user: CurrentUser, reachable: Bool) -> some View {
         VStack(spacing: 0) {
-            Header(user: user, coin: forum.wallet.balance?.coin) { onOpenProfile(user.uid, user.name) }
-            TodayRow(progress: forum.attendance.today, loading: model.todayLoading, reachable: reachable) { onOpen(.checkIn(focus: nil)) }
+            Header(user: user, coin: wallet.balance?.coin) { onOpenProfile(user.uid, user.name) }
+            TodayRow(progress: attendance.today, loading: model.todayLoading, reachable: reachable) { onOpen(.checkIn(focus: nil)) }
             GroupCard {
-                ValueRow("收藏", value: forum.collections.count.map(String.init), action: { onOpen(.collections) }) { SettingGroup.collections.tile }
+                ValueRow("收藏", value: collections.count.map(String.init), action: { onOpen(.collections) }) { SettingGroup.collections.tile }
                 SettingDivider(indented: true)
                 historyRow
                 SettingDivider(indented: true)
@@ -312,7 +320,7 @@ public struct AccountScreen: View {
                     Segmented(appearances, selected: Binding(get: { settings.appearance }, set: { settings.appearance = $0 }), label: \.label)
                 }
                 SettingDivider(indented: true)
-                ValueRow("网络配置", value: forum.network.inEffect.short, action: { onOpen(.network(focus: nil)) }) { SettingGroup.network.tile }
+                ValueRow("网络配置", value: network.inEffect.short, action: { onOpen(.network(focus: nil)) }) { SettingGroup.network.tile }
                 SettingDivider(indented: true)
                 ValueRow("清空缓存", value: model.cacheBytes.map(sizeText), action: { confirmingClear = true }) { SettingGroup.cache.tile }
                 SettingDivider(indented: true)

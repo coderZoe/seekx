@@ -184,7 +184,7 @@ private struct EditorTextField: UIViewRepresentable {
 
     /// 胶囊和卡片要的东西：头像对应的 uid，取站点图片用外面环境里的
     private func look(_ environment: EnvironmentValues) -> MarkLook {
-        MarkLook(people: people, siteImage: environment.siteImage, siteImageVersion: environment.siteImageVersion)
+        MarkLook(people: people, siteImage: environment.siteImage, siteImageVersions: environment.siteImageVersions)
     }
 
     /// 接管文字框的改动：字、选中范围、撤销记录交给 buffer，拿到或丢了键盘交给 focused

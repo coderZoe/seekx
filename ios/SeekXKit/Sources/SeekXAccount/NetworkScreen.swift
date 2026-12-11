@@ -13,6 +13,7 @@ private let spinnerSize: CGFloat = 18
 /// 每个站点一行写它的域名，测完右边写用时或卡在哪，点进去看每一步；最下面测试连接（几个站点同时测）。focus 是设置搜索点进来时要闪的那一行
 public struct NetworkScreen: View {
     private let forum: Forum
+    @ObservedObject private var network: NetworkConfig
     private let focus: String?
     private let onBack: () -> Void
     private let onOpen: (AccountEntry) -> Void
@@ -22,13 +23,13 @@ public struct NetworkScreen: View {
 
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpen: @escaping (AccountEntry) -> Void) {
         self.forum = forum
+        network = forum.network
         self.focus = focus
         self.onBack = onBack
         self.onOpen = onOpen
     }
 
     public var body: some View {
-        let network = forum.network
         let checking = network.sites.values.contains { if case .checking = $0 { true } else { false } }
         let checked = network.sites.values.contains { if case .checked = $0 { true } else { false } }
         VStack(spacing: 0) {

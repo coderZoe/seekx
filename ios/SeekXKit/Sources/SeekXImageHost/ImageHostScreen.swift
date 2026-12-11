@@ -128,6 +128,7 @@ private struct Doomed: Identifiable {
 /// 长按格子里的一张进入选择并选中它；选择时点一张选一张，横着划过几张连着选（系统"照片"那样），下面是全选、复制链接、删除。没授权时先授权
 public struct ImageHostScreen: View {
     private let onBack: () -> Void
+    @ObservedObject private var imageHost: ImageHost
     @State private var model: ImageHostModel
     @State private var asking = false
     @State private var picking = false
@@ -138,6 +139,7 @@ public struct ImageHostScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.onBack = onBack
+        imageHost = forum.imageHost
         _model = State(initialValue: ImageHostModel(host: forum.imageHost))
     }
 

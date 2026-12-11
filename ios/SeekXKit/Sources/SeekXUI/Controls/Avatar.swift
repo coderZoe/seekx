@@ -10,7 +10,7 @@ extension EnvironmentValues {
     @Entry public var siteImageFile: @MainActor @Sendable (String) async -> Data? = { _ in nil }
 
     /// 这个地址向站点核对出换了几次图，换了一次显示着的就重新取一次；app 最外层从数据层接过来
-    @Entry public var siteImageVersion: @MainActor @Sendable (String) -> Int = { _ in 0 }
+    @Entry public var siteImageVersions: [String: Int] = [:]
 }
 
 /// 一个人的头像：圆形，取到之前是浅灰的圆；uid 为 nil 时只有浅灰的圆
@@ -36,7 +36,7 @@ public struct Avatar: View {
 public struct SiteImage: View {
     private let url: String?
     @Environment(\.siteImage) private var load
-    @Environment(\.siteImageVersion) private var version
+    @Environment(\.siteImageVersions) private var versions
     @State private var picture: LoadedImage?
     @State private var shownUrl: String?
 
@@ -52,7 +52,7 @@ public struct SiteImage: View {
                 }
             }
             .clipped()
-            .task(id: Shown(url: url, version: url.map(version) ?? 0)) {
+            .task(id: Shown(url: url, version: url.flatMap { versions[$0] } ?? 0)) {
                 if shownUrl != url {
                     picture = nil
                     shownUrl = url

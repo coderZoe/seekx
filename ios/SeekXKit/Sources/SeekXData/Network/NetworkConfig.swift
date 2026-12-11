@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 private let modeKey = "network.mode"
 private let nodesKey = "network.cloudflare.nodes"
@@ -84,6 +83,12 @@ public struct NodeScan: Equatable, Sendable {
     public let total: Int
 }
 
+/// 找更快的节点时的进度：每测完一个地址就变，单独放在这里，只有节点页盯着，别的页面不跟着重画
+public final class NodeScanProgress: ObservableObject {
+    /// 现在测到哪了，没在找时为 nil
+    @Published public fileprivate(set) var scan: NodeScan?
+}
+
 /// 删掉的几个节点，交给 `restoreNodes` 能撤销；removed 是删前的位置和地址，fixed 是删前固定用的、也被删了的那个
 public struct NodeRemoval: Sendable {
     let removed: [(offset: Int, element: String)]
@@ -95,55 +100,54 @@ public struct NodeRemoval: Sendable {
 /// 网络配置：选的连法（免代理直连、App 代理、系统网络）、手机设没设系统代理、存着的 App 代理、直连用的 Cloudflare 节点（列表、测速、自动优选或固定一个），
 /// 以及测几个站点连不连得上。由这些算出 app 现在走的路，交给 `Connections`；自动优选又正在直连时，打开 app、换了网络、选了直连、手机关掉系统代理、
 /// 直连的请求连不上时在后台测速换节点
-@Observable
-public final class NetworkConfig {
+public final class NetworkConfig: ObservableObject {
     /// 选的连法，默认免代理直连
-    public private(set) var mode: ConnectionMode {
+    @Published public private(set) var mode: ConnectionMode {
         didSet { apply() }
     }
 
     /// 手机给站点设了系统代理：选了直连时这时暂停，照系统网络连
-    public private(set) var proxied: Bool {
+    @Published public private(set) var proxied: Bool {
         didSet { apply() }
     }
 
     /// 存着的 App 代理，还没设过为 nil
-    public private(set) var proxyServer: ProxyServer? {
+    @Published public private(set) var proxyServer: ProxyServer? {
         didSet { apply() }
     }
 
     /// 直连用哪个节点
-    public private(set) var cloudflare: CloudflareChoice {
+    @Published public private(set) var cloudflare: CloudflareChoice {
         didSet { apply() }
     }
 
     /// 节点列表，按加进来的先后
-    private var addresses: [String] {
+    @Published private var addresses: [String] {
         didSet { apply() }
     }
 
     /// 测得最快的能用的节点
-    private var best: String? {
+    @Published private var best: String? {
         didSet { apply() }
     }
 
-    private var results: [String: StepResult] = [:]
-    private var measuring: Set<String> = []
+    @Published private var results: [String: StepResult] = [:]
+    @Published private var measuring: Set<String> = []
 
     /// 每个站点测出来的样子
-    public private(set) var sites: [CheckedSite: SiteStatus] = Dictionary(uniqueKeysWithValues: CheckedSite.allCases.map { ($0, .untested) })
+    @Published public private(set) var sites: [CheckedSite: SiteStatus] = Dictionary(uniqueKeysWithValues: CheckedSite.allCases.map { ($0, .untested) })
 
-    /// 正在找更快的节点时的进度，没在找时为 nil
-    public private(set) var nodeScan: NodeScan?
+    /// 找更快的节点时的进度
+    public let scanProgress = NodeScanProgress()
 
-    @ObservationIgnored private let connections: Connections
-    @ObservationIgnored private let watch: NetworkWatch
-    @ObservationIgnored private let probe: SiteProbe
-    @ObservationIgnored private let proxySettings: ProxySettings
-    @ObservationIgnored private let defaults = UserDefaults.standard
+    private let connections: Connections
+    private let watch: NetworkWatch
+    private let probe: SiteProbe
+    private let proxySettings: ProxySettings
+    private let defaults = UserDefaults.standard
     /// 正在给节点测速或者找更快的节点，这时不再开始另一次
-    @ObservationIgnored private var busy = false
-    @ObservationIgnored private var measuredAt: ContinuousClock.Instant?
+    private var busy = false
+    private var measuredAt: ContinuousClock.Instant?
 
     init(connections: Connections, watch: NetworkWatch, probe: SiteProbe, proxySettings: ProxySettings) {
         self.connections = connections
@@ -264,19 +268,19 @@ public final class NetworkConfig {
         busy = true
         defer {
             busy = false
-            nodeScan = nil
+            scanProgress.scan = nil
         }
         let candidates = CloudflareRanges.spread()
         let total = candidates.count + scanHandshakes
         var done = 0
-        nodeScan = NodeScan(done: 0, total: total)
+        scanProgress.scan = NodeScan(done: 0, total: total)
         let reached = await connectAll(candidates) {
             done += 1
-            self.nodeScan = NodeScan(done: done, total: total)
+            self.scanProgress.scan = NodeScan(done: done, total: total)
         }
         let shortlist = reached.sorted { $0.ms < $1.ms }.prefix(scanHandshakes).map(\.address)
         done = candidates.count + scanHandshakes - shortlist.count
-        nodeScan = NodeScan(done: done, total: total)
+        scanProgress.scan = NodeScan(done: done, total: total)
         async let listed: Void = measure(addresses)
         var shaken: [(address: String, result: StepResult)] = []
         await withTaskGroup(of: (String, StepResult).self) { group in
@@ -285,7 +289,7 @@ public final class NetworkConfig {
             }
             for await (address, result) in group {
                 done += 1
-                nodeScan = NodeScan(done: done, total: total)
+                scanProgress.scan = NodeScan(done: done, total: total)
                 if result.handshakeMs != nil { shaken.append((address, result)) }
             }
         }
