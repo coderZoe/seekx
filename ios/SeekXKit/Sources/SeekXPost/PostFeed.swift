@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -49,29 +49,28 @@ struct PostContent: Equatable {
 }
 
 /// 帖子的楼层数据：列表始终是连续的若干页，向上向下按需取，跳得太远时换成目标所在的页
-@Observable
-final class PostFeed {
+final class PostFeed: ObservableObject {
     private enum Placement { case replace, append, prepend }
 
-    private(set) var content: PostContent
-    private(set) var loading = false
+    @Published private(set) var content: PostContent
+    @Published private(set) var loading = false
     /// 用户下拉刷新、第一页还没取回来；后台接着补的页不算
-    private(set) var refreshing = false
-    private(set) var error: LoadError?
-    private(set) var jump: Jump?
+    @Published private(set) var refreshing = false
+    @Published private(set) var error: LoadError?
+    @Published private(set) var jump: Jump?
     /// 正在取目标所在的页时的目标楼层
-    private(set) var pendingFloor: Int?
+    @Published private(set) var pendingFloor: Int?
     /// 用户名对应的 uid，由看过的楼层累积，回复标签和引用卡片的头像用它
-    private(set) var uids: [String: Int] = [:]
+    @Published private(set) var uids: [String: Int] = [:]
 
-    @ObservationIgnored private let pages: PostPages
-    @ObservationIgnored private let listedCount: Int?
-    @ObservationIgnored private let notify: (Toast) -> Void
+    private let pages: PostPages
+    private let listedCount: Int?
+    private let notify: (Toast) -> Void
     /// 用户在等的那几页，取到了为 true。取页的任务不抓着这份数据：页面关掉时它随即释放，没取完的页跟着停下
-    @ObservationIgnored private var requested: Task<Bool, Never>?
+    private var requested: Task<Bool, Never>?
     /// 用户在等的那几页取完后，接着在后台补后面的页
-    @ObservationIgnored private var ahead: Task<Void, Never>?
-    @ObservationIgnored private var jumpSequence = 0
+    private var ahead: Task<Void, Never>?
+    private var jumpSequence = 0
 
     init(posts: Posts, postId: Int, title: String?, listedCount: Int?, notify: @escaping (Toast) -> Void) {
         pages = PostPages(posts: posts, postId: postId)

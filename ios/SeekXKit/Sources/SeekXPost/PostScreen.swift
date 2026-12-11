@@ -18,8 +18,8 @@ public struct PostScreen: View {
     private let onOpenUser: OpenUser
     private let onOpenChat: (_ uid: Int) -> Void
     private let onOpenLottery: (LotteryDraw) -> Void
-    @State private var model: PostModel
-    @State private var list = FloorListState()
+    @StateObject private var model: PostModel
+    @StateObject private var list = FloorListState()
     @State private var sharing: SharedLink?
     @State private var viewing: ImageAt?
     @Environment(\.openURL) private var openURL
@@ -47,7 +47,7 @@ public struct PostScreen: View {
         self.onOpenUser = onOpenUser
         self.onOpenChat = onOpenChat
         self.onOpenLottery = onOpenLottery
-        _model = State(initialValue: PostModel(forum: forum, postId: postId, title: title, commentCount: commentCount))
+        _model = StateObject(wrappedValue: PostModel(forum: forum, postId: postId, title: title, commentCount: commentCount))
     }
 
     public var body: some View {

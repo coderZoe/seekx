@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -18,17 +18,16 @@ enum ComposerTarget {
 }
 
 /// 回复和编辑楼层（主楼的编辑是整页）：回复用这个帖子的回复草稿，编辑按那一层存草稿。回复草稿第一次打开面板时才从本机读出来
-@Observable
-final class ReplyComposer {
-    private(set) var target: ComposerTarget?
-    private(set) var submitting = false
+final class ReplyComposer: ObservableObject {
+    @Published private(set) var target: ComposerTarget?
+    @Published private(set) var submitting = false
 
-    @ObservationIgnored private let replies: Replies
-    @ObservationIgnored private let drafts: Drafts
-    @ObservationIgnored private let postId: Int
-    @ObservationIgnored private let feed: PostFeed
-    @ObservationIgnored private let actions: Work
-    @ObservationIgnored private var replyDraft: ReplyDraft?
+    private let replies: Replies
+    private let drafts: Drafts
+    private let postId: Int
+    private let feed: PostFeed
+    private let actions: Work
+    private var replyDraft: ReplyDraft?
 
     init(replies: Replies, drafts: Drafts, postId: Int, feed: PostFeed, actions: Work) {
         self.replies = replies

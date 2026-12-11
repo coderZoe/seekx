@@ -12,7 +12,7 @@ struct ImageAt: Identifiable {
 /// 帖子里看图：显示着的楼层里的图片左右滑着看，停在最后一张时往后取楼层，连着 `galleryEmptyPages` 页没有新图时停下。
 /// 点的图不在楼层正文里（比如签名里的）时只看这一张
 struct PostGallery: View {
-    let feed: PostFeed
+    @ObservedObject var feed: PostFeed
     let visibility: FloorVisibility
     let onlyOp: Bool
     let at: ImageAt

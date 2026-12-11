@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -10,13 +9,12 @@ private let closeIcon: CGFloat = 16
 private let closeSize: CGFloat = 36
 
 /// 一楼正文下面的交易风险提醒，照网页：内容第一次取到后按楼主现在的等级查一次，关掉以后这次打开不再显示
-@Observable
-final class PostRiskAlert {
+final class PostRiskAlert: ObservableObject {
     /// 要显示的提醒，不用提醒或者关掉了时为 nil
-    private(set) var text: String?
+    @Published private(set) var text: String?
 
-    @ObservationIgnored private let levels: MemberLevels
-    @ObservationIgnored private var checked = false
+    private let levels: MemberLevels
+    private var checked = false
 
     init(levels: MemberLevels) {
         self.levels = levels

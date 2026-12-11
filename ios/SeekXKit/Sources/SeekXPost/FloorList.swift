@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -33,24 +32,27 @@ private let floorBones: [[CGFloat]] = [
 ]
 
 /// 楼层列表滚到了哪：scrolled 是往上滚过了，顶栏画分界线；titleHidden 是标题区不在屏幕上，顶栏显示标题；
-/// shownFloor 是看到了哪一层，以屏幕最下面那一行为准，只有底部的楼层胶囊读它；
+/// shown 是看到了哪一层，以屏幕最下面那一行为准，滑动时一直在变，单独放着、只有底部的楼层胶囊盯它；
 /// topFloor 是屏幕最上面那一行算在哪一层（打开只看楼主时记下，关掉时回到这里），只在用的时候读，不跟着刷新界面；
 /// controlsHeight 是底部浮着的楼层胶囊和回复按钮连同离底边的距离一共多高，页面的提示排在它上面
-@Observable
-final class FloorListState {
-    fileprivate(set) var scrolled = false
-    fileprivate(set) var titleHidden = false
-    fileprivate(set) var shownFloor = 0
-    fileprivate(set) var controlsHeight: CGFloat = 0
-    @ObservationIgnored fileprivate(set) var topFloor = 0
+final class FloorListState: ObservableObject {
+    @Published fileprivate(set) var scrolled = false
+    @Published fileprivate(set) var titleHidden = false
+    let shown = ShownFloor()
+    @Published fileprivate(set) var controlsHeight: CGFloat = 0
+    fileprivate(set) var topFloor = 0
+}
+
+/// 看到了哪一层
+final class ShownFloor: ObservableObject {
+    @Published fileprivate(set) var floor = 0
 }
 
 /// 跳到一层楼后让它闪一下：floor 是正在闪的那一层，startedAt 是开始的时候；亮度只看过了多久（`level(at:)`），
 /// 闪的途中才建出来的行（跳过去时才排出来的楼层）也按当时的亮度画。闪完 floor 变回 nil
-@Observable
-private final class FloorFlash {
-    private(set) var floor: Int?
-    private(set) var startedAt = Date.distantPast
+private final class FloorFlash: ObservableObject {
+    @Published private(set) var floor: Int?
+    @Published private(set) var startedAt = Date.distantPast
 
     func play(_ floor: Int) {
         let now = Date.now
@@ -74,7 +76,7 @@ private final class FloorFlash {
 /// 列表移到某一层或回到最上面都在这里做（`PostFeed.jump`）；能下拉刷新。屏幕上出现的楼层每变一次交给 onFloorsSeen 一次。
 /// onCompose 不为 nil 时右下角有回复按钮；bottomSpace 是页面底部被盖住多高（回复面板和键盘），列表能往上滚出这么多
 struct FloorList: View {
-    let feed: PostFeed
+    @ObservedObject var feed: PostFeed
     let onlyOp: OnlyOp
     let riskAlert: PostRiskAlert
     let rows: [PostRow]
@@ -116,7 +118,7 @@ struct FloorList: View {
             if onCompose != nil {
                 Color.clear.frame(width: replyButtonSize, height: 0)
             }
-            FloorControls(feed: feed, onlyOp: onlyOp, state: state)
+            FloorControls(feed: feed, onlyOp: onlyOp, shown: state.shown)
                 .frame(maxWidth: .infinity)
             if let onCompose {
                 ReplyButton(action: onCompose)
@@ -406,7 +408,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         reportLevels(shown)
         guard let first = shown.min(), let last = shown.max() else { return }
         if positions.indices.contains(first) { state.topFloor = positions[first] }
-        if positions.indices.contains(last), state.shownFloor != positions[last] { state.shownFloor = positions[last] }
+        if positions.indices.contains(last), state.shown.floor != positions[last] { state.shown.floor = positions[last] }
         guard !onlyOp.paused, !onlyOp.switching else { return }
         if first < floorLoadThreshold { feed.loadPrevious() }
         if last >= collection.numberOfItems(inSection: 0) - floorLoadThreshold { feed.loadNext() }
@@ -484,7 +486,7 @@ private struct FloorListRow: View {
     let context: ContentContext
     let actions: FloorActions?
     let levels: MemberLevels?
-    let flash: FloorFlash
+    @ObservedObject var flash: FloorFlash
 
     var body: some View {
         switch row {
@@ -581,13 +583,13 @@ private struct FloorRowView: View {
 
 /// 底部正中：正在取跳转目标所在的页时写正在跳到第几层，下面是看到的楼层和总楼层，点了选要跳到哪一层；只看楼主时不能跳
 private struct FloorControls: View {
-    let feed: PostFeed
-    let onlyOp: OnlyOp
-    let state: FloorListState
+    @ObservedObject var feed: PostFeed
+    @ObservedObject var onlyOp: OnlyOp
+    @ObservedObject var shown: ShownFloor
     @State private var choosing = false
 
     var body: some View {
-        let shown = state.shownFloor
+        let shown = shown.floor
         let total = feed.content.floorCount
         VStack(spacing: 8) {
             if let pending = feed.pendingFloor {
@@ -654,8 +656,8 @@ private struct FloorPicker: View {
 /// 列表末尾：加载中、失败，或者到底了。点"已经到底了"重新取最后一页，看有没有新回复。
 /// 只看楼主时往后找写正在找第几页，停下了写后面还有几页没找和"继续找"
 private struct EndStatus: View {
-    let feed: PostFeed
-    let onlyOp: OnlyOp
+    @ObservedObject var feed: PostFeed
+    @ObservedObject var onlyOp: OnlyOp
 
     var body: some View {
         let content = feed.content
@@ -681,7 +683,7 @@ private struct EndStatus: View {
 /// 还没有内容时占满页面的状态：正在取时是楼层的占位，帖子不存在时只能返回，网络出错时可以重试。
 /// opensAtStart 是从第 1 页打开，占位里画标题区；title 是打开前已经知道的标题
 struct PageStatus: View {
-    let feed: PostFeed
+    @ObservedObject var feed: PostFeed
     let title: String?
     let opensAtStart: Bool
     /// 登录着：占位的楼层底部画上引用和回复两个按钮

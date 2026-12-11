@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -25,14 +24,13 @@ struct Payment: Identifiable {
 private let paidMessage = "转账已完成，点击关闭转账窗口"
 
 /// 帖子里的收款码：卡片第一次显示时查付款情况；点"付款"后先向站点确认收款人，用户确认后付款，付款面板关掉后重新查那张卡的付款情况
-@Observable
-final class PostPayments {
-    private var stats: [ReceiveCode: ReceiveStats] = [:]
+final class PostPayments: ObservableObject {
+    @Published private var stats: [ReceiveCode: ReceiveStats] = [:]
     /// 打开着的付款面板，没打开时为 nil
-    private(set) var current: Payment?
+    @Published private(set) var current: Payment?
 
-    @ObservationIgnored private let payments: Payments
-    @ObservationIgnored private var loading: Set<ReceiveCode> = []
+    private let payments: Payments
+    private var loading: Set<ReceiveCode> = []
 
     init(payments: Payments) {
         self.payments = payments
@@ -99,7 +97,7 @@ final class PostPayments {
 /// 帖子正文里的收款码：登录后第一次显示时查付款情况、有"付款"按钮；没登录时只有收款码自带的内容
 struct PostReceiveCard: View {
     let code: ReceiveCode
-    let payments: PostPayments
+    @ObservedObject var payments: PostPayments
     let loggedIn: Bool
 
     var body: some View {

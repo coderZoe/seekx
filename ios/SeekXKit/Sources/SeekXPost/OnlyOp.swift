@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXUI
 import SwiftUI
@@ -12,17 +11,16 @@ private let closeSize: CGFloat = 36
 private let closeFade = Animation.linear(duration: 0.15)
 
 /// 只看楼主：从主楼看起，只留楼主的楼层，连着 `opSearchPages` 页没有楼主的楼层就先停下，等用户点"继续找"；关掉时回到打开前看的那一层
-@Observable
-final class OnlyOp {
-    private(set) var on = false
+final class OnlyOp: ObservableObject {
+    @Published private(set) var on = false
     /// 刚打开或关掉，占位至少还要显示一会儿（`opSwitchTime`）
-    private var holding = false
+    @Published private var holding = false
     /// 从哪一页往后算"连着几页没有楼主"：打开时从头算，点"继续找"后从那时取到的最后一页算
-    private var searchedFrom = 0
+    @Published private var searchedFrom = 0
 
-    @ObservationIgnored private let feed: PostFeed
-    @ObservationIgnored private var returnFloor: Int?
-    @ObservationIgnored private var hold: Task<Void, Never>?
+    private let feed: PostFeed
+    private var returnFloor: Int?
+    private var hold: Task<Void, Never>?
 
     init(feed: PostFeed) {
         self.feed = feed

@@ -11,7 +11,7 @@ private let voterAvatar: CGFloat = 20
 /// 公开投票还显示投了的人；canVote 为 false（没登录）时只列出选项和结果
 struct VoteCard: View {
     let id: Int
-    let votes: PostVotes
+    @ObservedObject var votes: PostVotes
     let canVote: Bool
 
     var body: some View {

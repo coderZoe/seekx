@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -6,8 +6,7 @@ import SeekXUI
 
 /// 帖子页：楼层数据、只看楼主、表态和收藏、投票、收款码和付款、回复和编辑、交易风险提醒、页面自己的提示、正文图片的尺寸和块的展开选中；
 /// 第一次取到内容时记进浏览历史、查要不要风险提醒
-@Observable
-final class PostModel {
+final class PostModel: ObservableObject {
     let feed: PostFeed
     let onlyOp: OnlyOp
     let reactions: PostReactions
@@ -22,11 +21,14 @@ final class PostModel {
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
-    @ObservationIgnored private let forum: Forum
-    @ObservationIgnored private let actions: Work
-    @ObservationIgnored private let postId: Int
-    @ObservationIgnored private var opened = false
-    @ObservationIgnored private var recorded = false
+    private let forum: Forum
+    private let actions: Work
+    private let postId: Int
+    private var opened = false
+    private var recorded = false
+
+    /// 帖子页读这几部分：楼层、只看楼主、表态、投票、付款、风险提示、回复、编辑主楼，哪一部分变了这里跟着通知
+    private var parts: AnyCancellable?
 
     init(forum: Forum, postId: Int, title: String?, commentCount: Int?) {
         self.forum = forum
@@ -46,6 +48,11 @@ final class PostModel {
         postEditor = PostEditor(replies: forum.replies, drafts: forum.drafts, newPosts: forum.newPosts, postId: postId, feed: feed)
         privacy = PostPrivacy(replies: forum.replies, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
         editorTools = EditorTools(forum: forum)
+        parts = Publishers.MergeMany(
+            feed.objectWillChange, onlyOp.objectWillChange, reactions.objectWillChange, votes.objectWillChange,
+            payments.objectWillChange, riskAlert.objectWillChange, composer.objectWillChange, postEditor.objectWillChange
+        )
+        .sink { [weak self] in self?.objectWillChange.send() }
     }
 
 

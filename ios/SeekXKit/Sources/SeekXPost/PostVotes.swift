@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -12,15 +12,14 @@ struct VoteState {
 }
 
 /// 帖子里的投票：第一次显示时取内容，选好后确认一次再提交，提交后显示结果
-@Observable
-final class PostVotes {
-    private var states: [Int: VoteState] = [:]
+final class PostVotes: ObservableObject {
+    @Published private var states: [Int: VoteState] = [:]
     /// 在问要不要提交的那个投票
-    private(set) var confirming: Int?
+    @Published private(set) var confirming: Int?
 
-    @ObservationIgnored private let votes: Votes
-    @ObservationIgnored private let actions: Work
-    @ObservationIgnored private var loading: Set<Int> = []
+    private let votes: Votes
+    private let actions: Work
+    private var loading: Set<Int> = []
 
     init(votes: Votes, actions: Work) {
         self.votes = votes

@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -11,16 +11,15 @@ struct PendingReaction {
 }
 
 /// 楼层的表态和帖子的收藏
-@Observable
-final class PostReactions {
-    private(set) var pending: PendingReaction?
+final class PostReactions: ObservableObject {
+    @Published private(set) var pending: PendingReaction?
 
-    @ObservationIgnored private let reactions: Reactions
-    @ObservationIgnored private let collections: Collections
-    @ObservationIgnored private let postId: Int
-    @ObservationIgnored private let feed: PostFeed
-    @ObservationIgnored private let actions: Work
-    @ObservationIgnored private let notify: (Toast) -> Void
+    private let reactions: Reactions
+    private let collections: Collections
+    private let postId: Int
+    private let feed: PostFeed
+    private let actions: Work
+    private let notify: (Toast) -> Void
 
     init(reactions: Reactions, collections: Collections, postId: Int, feed: PostFeed, actions: Work, notify: @escaping (Toast) -> Void) {
         self.reactions = reactions

@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -6,15 +5,14 @@ import SeekXUI
 import SwiftUI
 
 /// 一次编辑主楼：标题、正文和阅读限制，originalLimit 是打开时的阅读限制；sent 是已经发出去了，编辑页自己收起
-@Observable
-final class PostEditing {
+final class PostEditing: ObservableObject {
     let comment: Comment
     let title: EditorBuffer
     let session: EditorSession
     let originalLimit: ReadLimit?
-    var readLimit: ReadLimit?
-    fileprivate(set) var sent = false
-    @ObservationIgnored let keeper: DraftKeeper
+    @Published var readLimit: ReadLimit?
+    @Published fileprivate(set) var sent = false
+    let keeper: DraftKeeper
 
     init(comment: Comment, title: EditorBuffer, session: EditorSession, originalLimit: ReadLimit?, keeper: DraftKeeper) {
         self.comment = comment
@@ -27,19 +25,18 @@ final class PostEditing {
 }
 
 /// 编辑主楼的整页，照网页能改标题、正文和阅读限制（选项跟着我的等级）；草稿按这一层存，标题一起存；改成私有前先确认扣费
-@Observable
-final class PostEditor {
-    private(set) var editing: PostEditing?
-    private(set) var submitting = false
+final class PostEditor: ObservableObject {
+    @Published private(set) var editing: PostEditing?
+    @Published private(set) var submitting = false
     let fee = FeeConfirm()
     let toasts: ToastState
 
-    @ObservationIgnored private let replies: Replies
-    @ObservationIgnored private let drafts: Drafts
-    @ObservationIgnored private let newPosts: NewPosts
-    @ObservationIgnored private let postId: Int
-    @ObservationIgnored private let feed: PostFeed
-    @ObservationIgnored private let sending: Work
+    private let replies: Replies
+    private let drafts: Drafts
+    private let newPosts: NewPosts
+    private let postId: Int
+    private let feed: PostFeed
+    private let sending: Work
 
     init(replies: Replies, drafts: Drafts, newPosts: NewPosts, postId: Int, feed: PostFeed) {
         self.replies = replies
@@ -97,8 +94,8 @@ final class PostEditor {
 
 /// 编辑主楼的整页：标题填好原来的，光标在正文末尾，工具栏上方是阅读限制的胶囊
 struct PostEditPage: View {
-    let editor: PostEditor
-    let editing: PostEditing
+    @ObservedObject var editor: PostEditor
+    @ObservedObject var editing: PostEditing
     let tools: EditorTools
     /// 能选的阅读限制跟着登录的账号的等级
     @ObservedObject var sessionStore: SessionStore
