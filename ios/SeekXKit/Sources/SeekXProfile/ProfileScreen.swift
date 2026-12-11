@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -28,25 +28,27 @@ private enum ProfileTab: CaseIterable {
 }
 
 /// 用户主页的数据：用户信息，主题帖和评论两个列表，屏蔽和解除屏蔽；页面第一次出现时取用户信息、在后台向站点核对一次他的头像
-@Observable
-final class ProfileModel {
+final class ProfileModel: ObservableObject {
     let toasts: ToastState
     let member: MemberState
     let blocking: BlockButtons
 
     /// 正在给这个人转账，面板开着时不为 nil
-    private(set) var transfer: TransferModel?
+    @Published private(set) var transfer: TransferModel?
     let posts: PagedList<MemberPost, Int>
     let comments: PagedList<MemberComment, Int>
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
-    @ObservationIgnored private let members: Members
-    @ObservationIgnored private let blocks: Blocks
-    @ObservationIgnored private let wallet: Wallet
-    @ObservationIgnored private let uid: Int
-    @ObservationIgnored private var opened = false
-    @ObservationIgnored private var readme: (markdown: String?, blocks: [Block]) = (nil, [])
+    private let members: Members
+    private let blocks: Blocks
+    private let wallet: Wallet
+    private let uid: Int
+    private var opened = false
+    private var readme: (markdown: String?, blocks: [Block]) = (nil, [])
+
+    /// 页面读这个人的资料和屏蔽按钮，这两部分变了跟着通知
+    private var parts: AnyCancellable?
 
     init(members: Members, blocks: Blocks, wallet: Wallet, uid: Int, name: String?) {
         let toasts = ToastState()
@@ -65,6 +67,7 @@ final class ProfileModel {
             let result = try await members.comments(uid, page: page)
             return (result.items, result.next)
         }
+        parts = member.objectWillChange.merge(with: blocking.objectWillChange).sink { [weak self] in self?.objectWillChange.send() }
     }
 
     func open() {
@@ -120,10 +123,9 @@ private struct CommentKey: Hashable {
 }
 
 /// 主页滚到了哪：头部在滚动区里的上沿和它的高度。只有跟着滚动变的几块（顶栏、标签栏、头部的裁切）看着它，滚动时整页不用重画
-@Observable
-final class ProfileScroll {
-    var headerTop: CGFloat = 0
-    var headerHeight: CGFloat = 0
+final class ProfileScroll: ObservableObject {
+    @Published var headerTop: CGFloat = 0
+    @Published var headerHeight: CGFloat = 0
 
     /// 头部最多能往上推多少：推完时标签栏的上沿贴着顶栏下沿（barBottom）
     func range(_ barBottom: CGFloat) -> CGFloat {
@@ -164,7 +166,7 @@ public struct ProfileScreen: View {
     private let own: OwnPages
     private let onEditProfile: () -> Void
     private let onOpenLottery: (LotteryDraw) -> Void
-    @State private var model: ProfileModel
+    @StateObject private var model: ProfileModel
     @State private var scroll = ProfileScroll()
     @State private var tab = ProfileTab.readme
     @State private var tone: UIColor?
@@ -203,7 +205,7 @@ public struct ProfileScreen: View {
         own = OwnPages(onOpenFollows: onOpenFollows, onOpenCoins: onOpenCoins, onOpenStardust: onOpenStardust)
         self.onEditProfile = onEditProfile
         self.onOpenLottery = onOpenLottery
-        _model = State(initialValue: ProfileModel(members: forum.members, blocks: forum.blocks, wallet: forum.wallet, uid: uid, name: name))
+        _model = StateObject(wrappedValue: ProfileModel(members: forum.members, blocks: forum.blocks, wallet: forum.wallet, uid: uid, name: name))
     }
 
     public var body: some View {
@@ -348,7 +350,7 @@ private let sheetAnchor = "sheet"
 
 /// 头部里离上沿一个收起距离的一个点，标签有它的 id：滚到它在最上面时，标签栏正好贴着顶栏
 private struct SheetAnchor: View {
-    let scroll: ProfileScroll
+    @ObservedObject var scroll: ProfileScroll
     let barBottom: CGFloat
 
     var body: some View {
@@ -363,7 +365,7 @@ private struct SheetAnchor: View {
 
 /// 头部的内容滚到顶栏后面的部分不画：顶栏的底色是渐渐变实的，没变实时不让字和头像从后面透出来
 private struct HiddenUnderBar: ViewModifier {
-    let scroll: ProfileScroll
+    @ObservedObject var scroll: ProfileScroll
     let barBottom: CGFloat
 
     func body(content: Content) -> some View {
@@ -378,7 +380,7 @@ private struct ProfileBar<Actions: View>: View {
     let uid: Int
     let name: String
     let color: ThemeColor
-    let scroll: ProfileScroll
+    @ObservedObject var scroll: ProfileScroll
     let barBottom: CGFloat
     let onBack: () -> Void
     @ViewBuilder let actions: () -> Actions
@@ -408,7 +410,7 @@ private struct SheetTabs: View {
     let posts: Int?
     let comments: Int?
     let behind: ThemeColor
-    let scroll: ProfileScroll
+    @ObservedObject var scroll: ProfileScroll
     let barBottom: CGFloat
     let onSelect: (ProfileTab) -> Void
     @Namespace private var indicator

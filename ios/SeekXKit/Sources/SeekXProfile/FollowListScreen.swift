@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -24,15 +23,14 @@ public enum FollowTab: Hashable, Sendable {
 }
 
 /// 一份名单：页面第一次出现时取，members 为 nil 是还没取到
-@Observable
-final class FollowListModel {
-    private(set) var members: [MemberSummary]?
-    private(set) var error: String?
-    private(set) var loading = false
+final class FollowListModel: ObservableObject {
+    @Published private(set) var members: [MemberSummary]?
+    @Published private(set) var error: String?
+    @Published private(set) var loading = false
 
-    @ObservationIgnored private let fetch: () async throws -> [MemberSummary]
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var opened = false
+    private let fetch: () async throws -> [MemberSummary]
+    private var task: Task<Void, Never>?
+    private var opened = false
 
     init(members: Members, tab: FollowTab) {
         fetch = switch tab {
@@ -81,14 +79,14 @@ public struct FollowListScreen: View {
     private let tab: FollowTab
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
-    @State private var model: FollowListModel
+    @StateObject private var model: FollowListModel
     @State private var scrolled = false
 
     public init(forum: Forum, tab: FollowTab, onBack: @escaping () -> Void, onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void) {
         self.tab = tab
         self.onBack = onBack
         self.onOpenProfile = onOpenProfile
-        _model = State(initialValue: FollowListModel(members: forum.members, tab: tab))
+        _model = StateObject(wrappedValue: FollowListModel(members: forum.members, tab: tab))
     }
 
     public var body: some View {

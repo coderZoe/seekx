@@ -1,19 +1,17 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
 import SwiftUI
 
 /// 找人的结果：members 为 nil 是还没搜过；搜新名字时换掉还没回来的那次
-@Observable
-final class MemberSearchModel {
-    private(set) var members: [MemberSummary]?
-    private(set) var error: String?
-    private(set) var loading = false
+final class MemberSearchModel: ObservableObject {
+    @Published private(set) var members: [MemberSummary]?
+    @Published private(set) var error: String?
+    @Published private(set) var loading = false
 
-    @ObservationIgnored private let source: Members
-    @ObservationIgnored private var name = ""
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private let source: Members
+    private var name = ""
+    private var task: Task<Void, Never>?
 
     init(source: Members) {
         self.source = source
@@ -71,7 +69,7 @@ public struct BlockSearchScreen: View {
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     @State private var toasts: ToastState
-    @State private var buttons: BlockButtons
+    @StateObject private var buttons: BlockButtons
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void) {
         self.forum = forum
@@ -80,7 +78,7 @@ public struct BlockSearchScreen: View {
         self.onOpenProfile = onOpenProfile
         let toasts = ToastState()
         _toasts = State(initialValue: toasts)
-        _buttons = State(initialValue: BlockButtons(blocks: forum.blocks) { toasts.show(.failed($0)) })
+        _buttons = StateObject(wrappedValue: BlockButtons(blocks: forum.blocks) { toasts.show(.failed($0)) })
     }
 
     public var body: some View {
@@ -103,7 +101,7 @@ private struct MemberSearchPage<Trailing: View>: View {
     let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     let placeholder: String
     @ViewBuilder let trailing: (MemberSummary) -> Trailing
-    @State private var model: MemberSearchModel
+    @StateObject private var model: MemberSearchModel
     @State private var scrolled = false
 
     init(
@@ -117,7 +115,7 @@ private struct MemberSearchPage<Trailing: View>: View {
         self.onOpenProfile = onOpenProfile
         self.placeholder = placeholder
         self.trailing = trailing
-        _model = State(initialValue: MemberSearchModel(source: members))
+        _model = StateObject(wrappedValue: MemberSearchModel(source: members))
     }
 
     var body: some View {

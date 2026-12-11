@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -26,15 +26,18 @@ private let levelBone: CGFloat = 32
 private let joinedBone: CGFloat = 0.7
 
 /// 卡片上的数据：这个人的信息和关注操作，已经有信息时再取失败、关注失败的原因写在卡片最下面
-@Observable
-final class UserCardModel {
+final class UserCardModel: ObservableObject {
     let toasts = ToastState()
-    private(set) var failure: String?
-    @ObservationIgnored private(set) var member: MemberState!
-    @ObservationIgnored private var opened = false
+    @Published private(set) var failure: String?
+    private(set) var member: MemberState!
+    private var opened = false
+
+    /// 卡片读这个人的资料，资料变了跟着通知
+    private var memberChanges: AnyCancellable?
 
     init(members: Members, uid: Int?, name: String?) {
         member = MemberState(members: members, uid: uid, name: name) { [weak self] in self?.failure = $0 }
+        memberChanges = member.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
     }
 
     func open() {
@@ -52,7 +55,7 @@ public struct UserCard: View {
     private let anchor: CardAnchor?
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onMessage: (_ uid: Int, _ name: String?) -> Void
-    @State private var model: UserCardModel
+    @StateObject private var model: UserCardModel
     @EnvironmentObject private var modal: ModalPresentation
 
     public init(
@@ -68,7 +71,7 @@ public struct UserCard: View {
         self.anchor = anchor
         self.onOpenProfile = onOpenProfile
         self.onMessage = onMessage
-        _model = State(initialValue: UserCardModel(members: forum.members, uid: uid, name: name))
+        _model = StateObject(wrappedValue: UserCardModel(members: forum.members, uid: uid, name: name))
     }
 
     public var body: some View {
@@ -196,7 +199,7 @@ private struct CardPlacement: Layout {
 
 /// 卡片里面：放得下时按内容的高度，放不下时上下滚动。actionsShown 为 false 时没有下面的关注和私信
 private struct CardContent: View {
-    let state: MemberState
+    @ObservedObject var state: MemberState
     let failure: String?
     let actionsShown: Bool
     let onOpenProfile: () -> Void
@@ -273,7 +276,7 @@ private struct CardContent: View {
 
 /// 头像和名字那一行：点了进主页，长按弹出复制；还不知道 uid 时只显示
 private struct Identity: View {
-    let state: MemberState
+    @ObservedObject var state: MemberState
     let onOpenProfile: () -> Void
     let onCopy: (String) -> Void
 

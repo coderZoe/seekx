@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 import SeekXCore
 import SeekXData
 
@@ -21,22 +20,21 @@ enum MemberLookup: Equatable {
 
 /// 一个用户的信息和关注操作，卡片和主页共用：uid 为 nil 时先按名字找人，name 为 nil 时只知道 uid；
 /// 已经有信息时再取失败、关注失败的原因交给 onFailure
-@Observable
-final class MemberState {
-    private(set) var uid: Int?
+final class MemberState: ObservableObject {
+    @Published private(set) var uid: Int?
     let name: String?
-    private(set) var lookup = MemberLookup.waiting
+    @Published private(set) var lookup = MemberLookup.waiting
 
     /// 正在取用户信息，下拉刷新时也是
-    private(set) var loading = false
+    @Published private(set) var loading = false
 
     /// 正在等站点回应关注或取消关注
-    private(set) var following = false
+    @Published private(set) var following = false
 
-    @ObservationIgnored private let members: Members
-    @ObservationIgnored private let onFailure: (String) -> Void
-    @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var round = 0
+    private let members: Members
+    private let onFailure: (String) -> Void
+    private var loadTask: Task<Void, Never>?
+    private var round = 0
 
     init(members: Members, uid: Int?, name: String?, onFailure: @escaping (String) -> Void) {
         self.members = members

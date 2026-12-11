@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -29,13 +28,12 @@ private enum BlockTab: CaseIterable {
 }
 
 /// 屏蔽页的操作：重新取名单，解除屏蔽的人和帖子；已经有名单时再取失败、解除失败都提示一次
-@Observable
-final class BlocksModel {
+final class BlocksModel: ObservableObject {
     let toasts: ToastState
     let buttons: BlockButtons
 
-    @ObservationIgnored private let blocks: Blocks
-    @ObservationIgnored private let blockedPosts: BlockedPosts
+    private let blocks: Blocks
+    private let blockedPosts: BlockedPosts
 
     init(blocks: Blocks, blockedPosts: BlockedPosts) {
         let toasts = ToastState()
@@ -70,7 +68,7 @@ public struct BlocksScreen: View {
     private let onAdd: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?) -> Void
-    @State private var model: BlocksModel
+    @StateObject private var model: BlocksModel
     @State private var chosen = BlockTab.users
     @State private var scrolled = false
 
@@ -89,7 +87,7 @@ public struct BlocksScreen: View {
         self.onAdd = onAdd
         self.onOpenProfile = onOpenProfile
         self.onOpenPost = onOpenPost
-        _model = State(initialValue: BlocksModel(blocks: forum.blocks, blockedPosts: forum.blockedPosts))
+        _model = StateObject(wrappedValue: BlocksModel(blocks: forum.blocks, blockedPosts: forum.blockedPosts))
     }
 
     public var body: some View {
@@ -135,7 +133,7 @@ public struct BlocksScreen: View {
 /// 用户一栏：名单没到时是占位，取不到时写原因和重试，没有时写一句，有时一人一行
 private struct Users: View {
     let list: BlockList
-    let buttons: BlockButtons
+    @ObservedObject var buttons: BlockButtons
     let onRetry: () -> Void
     let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
 

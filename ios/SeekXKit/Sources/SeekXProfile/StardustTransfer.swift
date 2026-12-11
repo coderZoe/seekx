@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -14,26 +13,25 @@ private let chipRadius: CGFloat = 10
 
 /// 一次转账：填好数额先向站点确认收款人，用户在确认框里同意后才转出；打开时让钱包重新读一次余额。
 /// 转出是用户自己点的，面板关掉时已经发出的照样做完
-@Observable
-final class TransferModel {
+final class TransferModel: ObservableObject {
     let uid: Int
 
     /// 输入框里的文字，只有数字
-    private(set) var input = ""
+    @Published private(set) var input = ""
 
     /// 正在向站点确认收款人或转出，这时面板不能关
-    private(set) var busy = false
+    @Published private(set) var busy = false
 
-    private(set) var error: String?
+    @Published private(set) var error: String?
 
     /// 站点确认的收款人名字，有它时显示确认框
-    var receiver: String?
+    @Published var receiver: String?
 
     /// 转出去了，面板收起
-    private(set) var sent = false
+    @Published private(set) var sent = false
 
-    @ObservationIgnored private let wallet: Wallet
-    @ObservationIgnored private let onSent: (Int) -> Void
+    private let wallet: Wallet
+    private let onSent: (Int) -> Void
 
     init(wallet: Wallet, uid: Int, onSent: @escaping (Int) -> Void) {
         self.wallet = wallet
@@ -100,7 +98,7 @@ final class TransferModel {
 
 /// 给一个人转星辰的面板，放在 `.modal` 里：收款人、数额、常用数额、我的余额和转账按钮，数额框打开就拿到焦点；转出后收起
 struct TransferPanel: View {
-    let model: TransferModel
+    @ObservedObject var model: TransferModel
     /// 能转多少跟着我的星辰
     @ObservedObject var wallet: Wallet
     let name: String

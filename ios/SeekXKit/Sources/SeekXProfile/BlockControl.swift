@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -11,13 +10,12 @@ enum Blocked {
 
 /// 页面上屏蔽和解除屏蔽的按钮：看着 `Blocks` 的名单；同一时间只改一个人，失败的原因交给 onError。
 /// 是用户自己点的，页面关掉时已经发出的照样做完
-@Observable
-final class BlockButtons {
+final class BlockButtons: ObservableObject {
     /// 正在改的那个人，没在改时为 nil
-    private(set) var target: Int?
+    @Published private(set) var target: Int?
 
-    @ObservationIgnored private let blocks: Blocks
-    @ObservationIgnored private let onError: (String) -> Void
+    private let blocks: Blocks
+    private let onError: (String) -> Void
 
     init(blocks: Blocks, onError: @escaping (String) -> Void) {
         self.blocks = blocks
