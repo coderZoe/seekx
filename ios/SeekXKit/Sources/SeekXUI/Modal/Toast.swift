@@ -37,7 +37,7 @@ public final class ToastState {
 }
 
 extension EnvironmentValues {
-    /// 不属于哪一页的提示（比如登录刚失效），由 app 最外层提供，显示在当前页面自己的提示位置上
+    /// 不属于哪一页的提示（比如登录刚失效），由 app 最外层只交给最前面的那一页，显示在那一页自己的提示位置上
     @Entry public var appToasts: ToastState?
 }
 

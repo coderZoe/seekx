@@ -19,6 +19,8 @@ struct AppRoot: View {
     let forum: Forum
     let notifications: MessageNotifications
     @State private var nav = Navigator()
+    /// 不属于哪一页的提示，只交给最前面的那一页显示：没有打开的页面时是主页面，不然是最上面那一页（分两栏时是右栏最上面那一页）
+    @State private var appToasts = ToastState()
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
 
@@ -53,6 +55,10 @@ struct AppRoot: View {
         .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
         // 换了账号（登录、退出、切换）时，旧账号下打开的页面和用户卡片都关掉：手机上换账号时本来就没有打开的页面，分两栏时右栏可能还开着
         .onChange(of: forum.login.session.account?.uid) { nav.closeAll() }
+        // 登录着的账号刚失效时提示一声
+        .task {
+            for await _ in forum.login.expirations() { appToasts.show(.hint(SessionState.expiredMessage)) }
+        }
         .preferredColorScheme(forum.settings.appearance.colorScheme)
         // app 在前台时定时查未读数，退到后台就停
         .task(id: scenePhase == .active) {
@@ -77,8 +83,9 @@ struct AppRoot: View {
     private var stacked: some View {
         NavigationStack(path: $nav.path) {
             MainTabs(forum: forum, nav: nav)
+                .environment(\.appToasts, nav.path.isEmpty ? appToasts : nil)
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { RoutePage(route: $0, forum: forum, nav: nav) }
+                .navigationDestination(for: Route.self) { RoutePage(route: $0, forum: forum, nav: nav, appToasts: appToasts) }
         }
         .environment(\.column, .list)
     }
@@ -89,13 +96,14 @@ struct AppRoot: View {
             let listWidth = min(max(proxy.size.width * listShare, listWidthRange.lowerBound), listWidthRange.upperBound)
             HStack(spacing: 0) {
                 MainTabs(forum: forum, nav: nav)
+                    .environment(\.appToasts, nav.path.isEmpty ? appToasts : nil)
                     .frame(width: listWidth)
                     .environment(\.column, .list)
                 Rectangle().fill(Theme.hairline).frame(width: 1).ignoresSafeArea()
                 NavigationStack(path: $nav.path) {
                     Rectangle().fill(Theme.surface).ignoresSafeArea()
                         .toolbar(.hidden, for: .navigationBar)
-                        .navigationDestination(for: Route.self) { RoutePage(route: $0, forum: forum, nav: nav) }
+                        .navigationDestination(for: Route.self) { RoutePage(route: $0, forum: forum, nav: nav, appToasts: appToasts) }
                 }
                 .environment(\.column, .detail)
             }
@@ -104,11 +112,12 @@ struct AppRoot: View {
 
 }
 
-/// 压在主页面上的一页；从这一页再打开的页面开在它所在的那一栏
+/// 压在主页面上的一页；从这一页再打开的页面开在它所在的那一栏，在最上面时显示 app 最外层的提示
 private struct RoutePage: View {
     let route: Route
     let forum: Forum
     let nav: Navigator
+    let appToasts: ToastState
     @Environment(\.column) private var column
 
     var body: some View {
@@ -197,6 +206,7 @@ private struct RoutePage: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .environment(\.appToasts, route == nav.path.last ? appToasts : nil)
     }
 }
 
