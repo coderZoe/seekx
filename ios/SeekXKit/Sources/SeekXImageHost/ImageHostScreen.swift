@@ -19,7 +19,6 @@ final class ImageHostModel {
     private(set) var selected: Set<String>?
     private(set) var uploading = false
     /// 长按进入选择的次数，每次轻震一下
-    private(set) var longPresses = 0
 
     @ObservationIgnored private let host: ImageHost
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -66,7 +65,6 @@ final class ImageHostModel {
 
     /// 长按一张：进入选择并选中它
     func longPress(_ id: String) {
-        longPresses += 1
         selected = [id]
     }
 
@@ -171,7 +169,7 @@ public struct ImageHostScreen: View {
             content
                 .frame(maxHeight: .infinity, alignment: .top)
             if let selected, let images = model.images {
-                SelectionBar(allSelected: selected.count == images.count, count: selected.count, onSelectAll: model.toggleAll) {
+                SelectionBar(allSelected: selected.count == images.count, count: selected.count, onSelectAll: selectAll) {
                     let urls = images.filter { selected.contains($0.id) }.map(\.url)
                     Clipboard.copy(urls.joined(separator: "\n"), toasts: model.toasts)
                 } onDelete: {
@@ -182,8 +180,6 @@ public struct ImageHostScreen: View {
         .navigationBarBackButtonHidden(selected != nil)
         .background(Theme.surface)
         .overlay { ToastHost(model.toasts) }
-        .sensoryFeedback(Haptic.selectionChanged, trigger: model.selected) { old, new in old != nil && new != nil }
-        .sensoryFeedback(Haptic.longPress, trigger: model.longPresses)
         .photosPicker(isPresented: $picking, selection: $picked, selectionBehavior: .ordered, matching: .images)
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
@@ -219,8 +215,14 @@ public struct ImageHostScreen: View {
                     uploading: model.uploading,
                     scrolled: $scrolled,
                     onOpen: { viewing = Viewing(index: $0) },
-                    onSelect: model.select,
-                    onLongPress: model.longPress
+                    onSelect: { ids in
+                        Haptic.selectionChanged.play()
+                        model.select(ids)
+                    },
+                    onLongPress: { id in
+                        Haptic.longPress.play()
+                        model.longPress(id)
+                    }
                 )
                 .ignoresSafeArea(.container, edges: model.selected == nil ? .bottom : [])
             }
@@ -229,6 +231,12 @@ public struct ImageHostScreen: View {
         } else {
             ListLoading().padding(.top, 24)
         }
+    }
+
+    /// 全选或全部取消：选中的变了，和点选一张一样震一下
+    private func selectAll() {
+        Haptic.selectionChanged.play()
+        model.toggleAll()
     }
 }
 

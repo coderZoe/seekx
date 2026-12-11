@@ -14,7 +14,6 @@ public struct AvatarViewer: View {
     /// 往下拖了多远
     @State private var dragged: CGFloat = 0
     @State private var saving: String?
-    @State private var presses = 0
     @State private var toasts = ToastState()
     @Environment(ModalPresentation.self) private var modal
 
@@ -40,7 +39,7 @@ public struct AvatarViewer: View {
             .contentShape(Rectangle())
             .onTapGesture { modal.dismiss() }
             .onLongPressGesture {
-                presses += 1
+                Haptic.longPress.play()
                 saving = NodeSeek.avatarUrl(uid)
             }
             .gesture(
@@ -59,7 +58,6 @@ public struct AvatarViewer: View {
         .opacity(modal.isShown ? 1 : 0)
         .statusBarHidden()
         .accessibilityAction(.escape) { modal.dismiss() }
-        .sensoryFeedback(Haptic.longPress, trigger: presses)
         .photoSaving($saving, toasts: toasts)
     }
 }

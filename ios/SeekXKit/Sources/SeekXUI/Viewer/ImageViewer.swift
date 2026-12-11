@@ -21,7 +21,6 @@ public struct ImageViewer: View {
     /// 往下拖了多远（0 到 1），黑底和顶栏跟着变淡
     @State private var dragged: CGFloat = 0
     @State private var saving: String?
-    @State private var presses = 0
     @State private var toasts = ToastState()
     @Environment(ModalPresentation.self) private var modal
 
@@ -75,7 +74,6 @@ public struct ImageViewer: View {
         .opacity(modal.isShown ? 1 : 0)
         .statusBarHidden()
         .accessibilityAction(.escape) { modal.dismiss() }
-        .sensoryFeedback(Haptic.longPress, trigger: presses)
         .onChange(of: ReachState(page: settled, count: urls.count, loading: loadingMore), initial: true) { _, now in
             if !now.loading, now.page == now.count - 1 { onReachEnd() }
         }
@@ -94,7 +92,7 @@ public struct ImageViewer: View {
             tap: { modal.dismiss() },
             longPress: { page in
                 guard urls.indices.contains(page) else { return }
-                presses += 1
+                Haptic.longPress.play()
                 saving = urls[page]
             },
             drag: { progress in

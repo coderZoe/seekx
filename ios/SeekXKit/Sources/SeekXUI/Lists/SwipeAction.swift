@@ -112,7 +112,6 @@ public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
             .clipShape(shape)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { rowWidth = $0 }
             .closesSwipe(in: group, except: AnyHashable(id))
-            .sensoryFeedback(Haptic.threshold, trigger: beyond)
             .onReach(rowWidth, of: offset, perform: execute)
             .onChange(of: group.open) { _, open in
                 if open != AnyHashable(id), offset > 0 { withAnimation(slide) { offset = 0 } }
@@ -128,11 +127,13 @@ public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
         group.open = AnyHashable(id)
     }
 
-    /// 手指从开始拖的地方横着走了 moved（往右是正）：内容跟着走，往右拉过合上的位置时有阻力，往左最多整个出去
+    /// 手指从开始拖的地方横着走了 moved（往右是正）：内容跟着走，往右拉过合上的位置时有阻力，往左最多整个出去；拉过执行线或退回线内时震一下
     private func dragged(_ moved: CGFloat) {
         guard let start = dragStart, rowWidth > 0 else { return }
         let shift = start - moved
+        let wasBeyond = beyond
         offset = shift < 0 ? DragSettle.resisted(shift, dimension: rowWidth) : min(shift, rowWidth)
+        if beyond != wasBeyond { Haptic.threshold.play() }
     }
 
     /// 松手时手指的横向速度是 velocity（往右是正）

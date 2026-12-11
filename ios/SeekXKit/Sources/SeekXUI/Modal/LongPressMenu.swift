@@ -60,16 +60,20 @@ public struct LongPressMenu<Content: View>: View {
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { self.bounds = $0 }
             .onTapGesture { onTap?() }
-            .onLongPressGesture {
-                if !actions.isEmpty { shown = true }
-            } onPressingChanged: { pressing = $0 }
-            .sensoryFeedback(Haptic.longPress, trigger: shown) { _, now in now }
+            .onLongPressGesture(perform: open) { pressing = $0 }
             .accessibilityAddTraits(onTap != nil ? .isButton : [])
             .accessibilityAction { onTap?() }
-            .accessibilityAction(named: longPressLabel) { if !actions.isEmpty { shown = true } }
+            .accessibilityAction(named: longPressLabel, open)
             .modal(isPresented: $shown, enter: barMotion, exit: barMotion) {
                 PressBarLayer(bounds: bounds, actions: actions)
             }
+    }
+
+    /// 长按生效：有操作时震一下，弹出操作
+    private func open() {
+        guard !actions.isEmpty else { return }
+        Haptic.longPress.play()
+        shown = true
     }
 }
 
