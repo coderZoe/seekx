@@ -89,7 +89,7 @@ public struct CloudflareScreen: View {
                         .padding(.top, groupCardGap)
                     }
                 }
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).minY }) { _ in swipes.close() }
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .refreshScroll).minY }) { _ in swipes.close() }
                 .padding(.bottom, 16)
             }
         }

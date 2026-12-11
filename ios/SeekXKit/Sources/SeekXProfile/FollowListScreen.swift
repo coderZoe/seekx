@@ -100,13 +100,13 @@ public struct FollowListScreen: View {
             }
             RefreshScroll(scrolled: $scrolled, refresh: model.refresh) { _ in
                 if model.members?.isEmpty ?? true, model.loading {
-                    MemberListBone().containerRelativeFrame(.vertical)
+                    MemberListBone().fillsScrollViewport()
                 } else if let error = model.error {
                     StatusView(icon: Image(icon: .warning), title: "名单读取失败", detail: error, action: StatusAction("重试", action: model.load))
-                        .containerRelativeFrame(.vertical)
+                        .fillsScrollViewport()
                 } else if let members = model.members {
                     if members.isEmpty {
-                        StatusView(icon: Image(icon: .person), title: tab.emptyText).containerRelativeFrame(.vertical)
+                        StatusView(icon: Image(icon: .person), title: tab.emptyText).fillsScrollViewport()
                     } else {
                         MemberList(members) { onOpenProfile($0.uid, $0.name) }
                     }

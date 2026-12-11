@@ -44,7 +44,7 @@ struct TextPage: View {
                         .textStyle(.headlineSmall)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
-                        .onGeometryChange(for: Bool.self, of: { $0.frame(in: .scrollView).maxY <= 0 }) { titleHidden = $0 }
+                        .onGeometryChange(for: Bool.self, of: { $0.frame(in: .refreshScroll).maxY <= 0 }) { titleHidden = $0 }
                     if let blocks {
                         ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                             if block.heading {

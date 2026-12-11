@@ -180,7 +180,7 @@ private struct VisitList: View {
                 }
                 ListEnd("没有更多了").padding(.vertical, 18)
             }
-            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).minY }) { _ in swipes.close() }
+            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .refreshScroll).minY }) { _ in swipes.close() }
             .padding(.bottom, 16)
         }
     }

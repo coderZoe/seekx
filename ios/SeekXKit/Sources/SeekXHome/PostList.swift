@@ -87,7 +87,7 @@ struct PostList: View {
                     PagingStatus(posts).padding(20)
                 }
                 // 列表一滚动、从头重新取，露着的"屏蔽"就合上
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).minY }) { _ in swipes.close() }
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .refreshScroll).minY }) { _ in swipes.close() }
                 .onChange(of: posts.refreshing) { refreshing in
                     if refreshing { swipes.close() }
                 }
@@ -213,13 +213,15 @@ private struct AuthorLayout: Layout {
     }
 }
 
-/// 帖子卡片的占位，和真卡片用同一个排版，换成真卡片时位置不变
+/// 帖子卡片的占位，和真卡片用同一个排版，换成真卡片时位置不变；标题第二行宽 tailWidth
 private struct PostCardBone: View {
+    let tailWidth: CGFloat
+
     var body: some View {
         CardLayout {
             VStack(alignment: .leading, spacing: 0) {
                 TextBone(.titleMedium)
-                TextBone(.titleMedium).containerRelativeFrame(.horizontal) { width, _ in width * titleTail }
+                TextBone(.titleMedium).frame(width: tailWidth)
             }
         } author: {
             AvatarBone(size: cardAvatar)
@@ -247,18 +249,17 @@ private struct PageStatus: View {
             StatusView(icon: Image(icon: .post), title: "没有帖子")
         } else {
             // 占位卡片比屏幕高：铺在一块和页面一样大的底上，多出来的裁掉，不把页面撑高
-            Color.clear
-                .overlay(alignment: .top) {
-                    Skeleton {
-                        VStack(spacing: 0) {
-                            ForEach(0..<boneCards, id: \.self) { _ in PostCardBone() }
-                        }
-                        .padding(.vertical, 6)
-                        .foregroundStyle(Theme.onSurface)
+            GeometryReader { page in
+                Skeleton {
+                    VStack(spacing: 0) {
+                        ForEach(0..<boneCards, id: \.self) { _ in PostCardBone(tailWidth: page.size.width * titleTail) }
                     }
+                    .padding(.vertical, 6)
+                    .foregroundStyle(Theme.onSurface)
                 }
-                .clipped()
-                .loadsMoreWhenShown(posts)
+            }
+            .clipped()
+            .loadsMoreWhenShown(posts)
         }
     }
 }

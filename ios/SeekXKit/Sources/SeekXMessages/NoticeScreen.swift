@@ -231,7 +231,7 @@ public struct NoticeScreen: View {
         RefreshScroll(scrolled: $scrolled, refresh: model.pull) { _ in
             if let shown = model.shown {
                 if shown.isEmpty {
-                    StatusView(icon: Image(icon: .notifications), title: "还没有通知").containerRelativeFrame(.vertical)
+                    StatusView(icon: Image(icon: .notifications), title: "还没有通知").fillsScrollViewport()
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.element.key) { index, notice in

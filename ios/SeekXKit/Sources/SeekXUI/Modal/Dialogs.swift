@@ -166,16 +166,18 @@ public struct PagePanel<Content: View>: View {
     }
 
     public var body: some View {
-        ModalLayer(dismissible: true, alignment: .bottom, transition: ModalMotion.sheet) {
-            VStack(spacing: 0) { content }
-                .containerRelativeFrame(.vertical) { length, _ in length * heightFraction }
-                .pageWidth()
-                .background {
-                    // 底色铺到屏幕底边，底部横条那一截也是面板；不再裁形状，裁了会连铺出去的这截一起裁掉
-                    UnevenRoundedRectangle(topLeadingRadius: panelRadius, topTrailingRadius: panelRadius)
-                        .fill(Theme.dialogSurface)
-                        .ignoresSafeArea(edges: .bottom)
-                }
+        GeometryReader { layer in
+            ModalLayer(dismissible: true, alignment: .bottom, transition: ModalMotion.sheet) {
+                VStack(spacing: 0) { content }
+                    .frame(height: layer.size.height * heightFraction)
+                    .pageWidth()
+                    .background {
+                        // 底色铺到屏幕底边，底部横条那一截也是面板；不再裁形状，裁了会连铺出去的这截一起裁掉
+                        UnevenRoundedRectangle(topLeadingRadius: panelRadius, topTrailingRadius: panelRadius)
+                            .fill(Theme.dialogSurface)
+                            .ignoresSafeArea(edges: .bottom)
+                    }
+            }
         }
     }
 }

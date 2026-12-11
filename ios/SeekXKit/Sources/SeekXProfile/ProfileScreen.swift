@@ -228,7 +228,7 @@ public struct ProfileScreen: View {
                         )
                         .modifier(HiddenUnderBar(scroll: scroll, barBottom: barBottom))
                         .background(LinearGradient(colors: colors.map(\.color), startPoint: .top, endPoint: .bottom))
-                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .scrollView) }) { frame in
+                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .refreshScroll) }) { frame in
                             scroll.headerTop = frame.minY
                             scroll.headerHeight = frame.height
                         }
