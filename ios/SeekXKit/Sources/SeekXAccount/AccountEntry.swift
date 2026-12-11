@@ -81,8 +81,7 @@ public enum QuickTool: Hashable, CaseIterable, Sendable {
     }
 
     /// 现在能用的快捷功能：没登录时去掉要登录的，底部栏首页右边那一格放着的也去掉
-    static func available(in forum: Forum) -> [QuickTool] {
-        let loggedIn = forum.login.session.user != nil
-        return allCases.filter { (loggedIn || !$0.needsLogin) && $0.tab != forum.settings.secondTab }
+    static func available(loggedIn: Bool, secondTab: SecondTab) -> [QuickTool] {
+        allCases.filter { (loggedIn || !$0.needsLogin) && $0.tab != secondTab }
     }
 }

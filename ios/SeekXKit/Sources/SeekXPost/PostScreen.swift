@@ -8,6 +8,7 @@ import SwiftUI
 /// onOpenPost 打开别的帖子，onOpenUser 打开一个人（uid 不知道时为 nil，带着被点的那一块），onOpenChat 打开和这个 uid 的私信
 public struct PostScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let postId: Int
     private let floor: Int?
     private let onBack: () -> Void
@@ -34,6 +35,7 @@ public struct PostScreen: View {
         onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.postId = postId
         self.floor = floor
         self.onBack = onBack
@@ -72,8 +74,8 @@ public struct PostScreen: View {
         .modal(item: confirmingVote) { [votes = model.votes] id in
             AlertDialog(title: "确认提交投票？", message: "提交后不可修改", actions: [DialogAction("不同意"), DialogAction("同意") { votes.submit(id) }])
         }
-        .risingPage(item: postEditing) { [model] editing in
-            PostEditPage(editor: model.postEditor, editing: editing, tools: model.editorTools)
+        .risingPage(item: postEditing) { [model, sessionStore] editing in
+            PostEditPage(editor: model.postEditor, editing: editing, tools: model.editorTools, sessionStore: sessionStore)
         }
         .feeAlert(model.privacy.fee)
         .task { model.open(floor: floor) }
@@ -169,7 +171,7 @@ public struct PostScreen: View {
 
     /// 登录着：表态、收藏这些要登录的操作才显示
     private var loggedIn: Bool {
-        if case .loggedIn = forum.login.session { true } else { false }
+        if case .loggedIn = sessionStore.session { true } else { false }
     }
 
     private var floorActions: FloorActions? {

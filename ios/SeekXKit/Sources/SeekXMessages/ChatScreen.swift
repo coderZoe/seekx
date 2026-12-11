@@ -109,6 +109,7 @@ private struct FailedMessage: Identifiable {
 /// 没登录时只有去登录
 public struct ChatScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let name: String?
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
@@ -138,6 +139,7 @@ public struct ChatScreen: View {
         onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.name = name
         self.onBack = onBack
         self.onOpenPost = onOpenPost
@@ -149,7 +151,7 @@ public struct ChatScreen: View {
     }
 
     public var body: some View {
-        let session = forum.login.session
+        let session = sessionStore.session
         let uid = model.uid
         let peerName = name ?? model.chat?.peer?.user.name
         let watching = visible && scenePhase == .active && session.user != nil

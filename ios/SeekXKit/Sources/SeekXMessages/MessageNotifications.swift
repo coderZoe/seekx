@@ -71,7 +71,7 @@ public final class MessageNotifications: NSObject, UNUserNotificationCenterDeleg
 
     /// 排上下一次后台查看：登录着时退到后台、每次查完调；系统决定什么时候真的运行
     public func schedule() {
-        guard forum.login.session.user != nil else { return }
+        guard forum.sessionStore.session.user != nil else { return }
         let request = BGAppRefreshTaskRequest(identifier: inboxCheckTask)
         request.earliestBeginDate = .now.addingTimeInterval(backgroundCheckInterval)
         do {
@@ -174,13 +174,14 @@ public final class MessageNotifications: NSObject, UNUserNotificationCenterDeleg
 extension View {
     /// 外壳挂上系统通知：app 在前台时看到的记成见过、看过的和关掉的那几种收掉通知，换账号时全部收掉，退到后台时排上后台查看
     public func messageNotifications(_ notifications: MessageNotifications, forum: Forum) -> some View {
-        modifier(NotificationsWatch(notifications: notifications, forum: forum))
+        modifier(NotificationsWatch(notifications: notifications, forum: forum, sessionStore: forum.sessionStore))
     }
 }
 
 private struct NotificationsWatch: ViewModifier {
     let notifications: MessageNotifications
     let forum: Forum
+    @ObservedObject var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
@@ -193,7 +194,7 @@ private struct NotificationsWatch: ViewModifier {
             .onChange(of: scenePhase) { phase in
                 if phase == .background { notifications.schedule() }
             }
-            .onChange(of: forum.login.session.account?.uid) { _ in notifications.accountChanged() }
+            .onChange(of: sessionStore.session.account?.uid) { _ in notifications.accountChanged() }
             .onAppear {
                 notifications.clear(forum.inboxAlerts.allRead)
                 notifications.clear(forum.settings.mutedKinds)

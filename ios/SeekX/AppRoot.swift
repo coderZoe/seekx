@@ -18,11 +18,18 @@ private let listWidthRange: ClosedRange<CGFloat> = 320...400
 struct AppRoot: View {
     let forum: Forum
     let notifications: MessageNotifications
+    @ObservedObject private var sessionStore: SessionStore
     @State private var nav = Navigator()
     /// 不属于哪一页的提示，只交给最前面的那一页显示：没有打开的页面时是主页面，不然是最上面那一页（分两栏时是右栏最上面那一页）
     @State private var appToasts = ToastState()
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+
+    init(forum: Forum, notifications: MessageNotifications) {
+        self.forum = forum
+        self.notifications = notifications
+        sessionStore = forum.sessionStore
+    }
 
     var body: some View {
         ZStack {
@@ -55,7 +62,7 @@ struct AppRoot: View {
         .onAppear { nav.split = sizeClass == .regular }
         .onChange(of: sizeClass) { nav.split = $0 == .regular }
         // 换了账号（登录、退出、切换）时，旧账号下打开的页面和用户卡片都关掉：手机上换账号时本来就没有打开的页面，分两栏时右栏可能还开着
-        .onChange(of: forum.login.session.account?.uid) { _ in nav.closeAll() }
+        .onChange(of: sessionStore.session.account?.uid) { _ in nav.closeAll() }
         // 登录着的账号刚失效时提示一声
         .task {
             for await _ in forum.login.expirations() { appToasts.show(.hint(SessionState.expiredMessage)) }
@@ -188,7 +195,7 @@ private struct RoutePage: View {
                 } onOpenProfile: { uid, name in
                     nav.open(.profile(uid: uid, name: name), from: column)
                 } onLogin: {
-                    nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
+                    nav.open(.login(uid: forum.sessionStore.session.account?.uid, note: nil), from: column)
                 } onOpenLottery: { draw in
                     nav.open(.lottery(draw), from: column)
                 }

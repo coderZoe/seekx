@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 /// 本机记账号的键
 private let accountsKey = "session.accounts"
@@ -94,29 +93,28 @@ public enum SessionState: Hashable, Sendable {
 }
 
 /// 登录状态：手机上记着的账号和当前是哪一个，由 app 自己记在本机，登录成功时加进来或换上新的登录、退出时去掉，打开 app 时读出来；
-/// 站点页面说的登录用户只用来更新当前账号的资料，对不上时当前账号的登录已失效
-@Observable
-final class SessionStore {
-    @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private var stored: Accounts
+/// 站点页面说的登录用户只用来更新当前账号的资料，对不上时当前账号的登录已失效。要显示登录状态的界面盯着它
+public final class SessionStore: ObservableObject {
+    private let defaults = UserDefaults.standard
+    private var stored: Accounts
 
     /// 现在的登录状态
-    private(set) var session: SessionState
+    @Published public private(set) var session: SessionState
 
     /// 手机上记着的账号，按加进来的先后
-    private(set) var accounts: [SavedAccount]
+    @Published public private(set) var accounts: [SavedAccount]
 
     /// 登录、退出、换账号了几次：请求发出前记下，回来时还是这个数，才说明这期间用的 Cookie 没换过
-    @ObservationIgnored private(set) var logins = 0
+    private(set) var logins = 0
 
     /// 登录着的账号刚失效时发出
-    @ObservationIgnored let expired = Signal()
+    let expired = Signal()
 
     /// 登录、退出、换账号时发出
-    @ObservationIgnored let loginChanged = Signal()
+    let loginChanged = Signal()
 
-    @ObservationIgnored private var identityFollowers: [(Identity) -> Void] = []
-    @ObservationIgnored private var loginFollowers: [(Int?) -> Void] = []
+    private var identityFollowers: [(Identity) -> Void] = []
+    private var loginFollowers: [(Int?) -> Void] = []
 
     init() {
         let saved = Self.read(UserDefaults.standard)

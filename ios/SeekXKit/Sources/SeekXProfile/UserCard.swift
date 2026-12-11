@@ -48,6 +48,7 @@ final class UserCardModel {
 /// uid 为 nil 时先按名字找人；没登录、看自己的卡片时没有按钮。挨着 anchor 放（遮罩在它那里留空，被点的东西照样亮着），没有 anchor 时停在顶部；放不下时里面上下滚动
 public struct UserCard: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let anchor: CardAnchor?
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onMessage: (_ uid: Int, _ name: String?) -> Void
@@ -63,6 +64,7 @@ public struct UserCard: View {
         onMessage: @escaping (_ uid: Int, _ name: String?) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.anchor = anchor
         self.onOpenProfile = onOpenProfile
         self.onMessage = onMessage
@@ -72,7 +74,7 @@ public struct UserCard: View {
     public var body: some View {
         let state = model.member!
         let shownName = state.member?.name ?? state.name
-        let session = forum.login.session
+        let session = sessionStore.session
         ZStack {
             if modal.isShown {
                 // 遮罩铺满整个屏幕

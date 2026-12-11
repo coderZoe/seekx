@@ -34,19 +34,21 @@ final class EditProfileModel {
 /// 编辑资料页：上面是大头像，下面 Bio、签名、Readme 各一行，点一行升起这一项的编辑层；Readme 用整页编辑器
 public struct EditProfileScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let onBack: () -> Void
     @State private var model: EditProfileModel
     @State private var picking = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.onBack = onBack
         _model = State(initialValue: EditProfileModel(forum: forum))
     }
 
     public var body: some View {
         let introduction = model.introduction
-        let user = forum.login.session.user
+        let user = sessionStore.session.user
         VStack(spacing: 0) {
             TopBar(color: Theme.groupedBackground) {
                 Text("编辑资料").textStyle(.titleLarge)

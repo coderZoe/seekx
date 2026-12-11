@@ -55,9 +55,6 @@ final class NewPostModel {
     /// 选中的板块
     var category: SeekXCore.Category? { postable.first { $0.key == categoryKey } }
 
-    /// 能选的阅读限制，跟着登录的账号的等级
-    var readLimits: [ReadLimit?] { newPosts.readLimits }
-
     /// 页面出现时调：还不知道有哪些板块时取一页
     func prepare() {
         work.launch { [newPosts] in try await newPosts.prepare() }
@@ -97,6 +94,7 @@ final class NewPostModel {
 /// 发出去以后落下去，认得出新帖的 ID 时调 onPublished 打开它
 public struct NewPostScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let onPublished: (_ postId: Int, _ title: String) -> Void
     @State private var model: NewPostModel
     @State private var picking = false
@@ -104,6 +102,7 @@ public struct NewPostScreen: View {
     /// category 是先选好的板块（首页正在看的分区），没有时为 nil
     public init(forum: Forum, category: String?, onPublished: @escaping (_ postId: Int, _ title: String) -> Void) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.onPublished = onPublished
         _model = State(initialValue: NewPostModel(forum: forum, categoryKey: category))
     }
@@ -126,7 +125,7 @@ public struct NewPostScreen: View {
             PostOptions(
                 category: model.category,
                 readLimit: model.readLimit,
-                readLimits: model.readLimits,
+                readLimits: NodeSeek.readLimitChoices(myLevel: sessionStore.session.level),
                 onPickCategory: { picking = true },
                 onReadLimit: { model.readLimit = $0 }
             )

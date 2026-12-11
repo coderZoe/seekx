@@ -63,6 +63,7 @@ final class BlocksModel {
 /// 屏蔽页：登录后切换用户和帖子，没登录时只有帖子；用户是站点的屏蔽名单，进来时重新取，帖子是在首页、推荐阅读左滑屏蔽、存在本机的
 public struct BlocksScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let onBack: () -> Void
     private let onAdd: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
@@ -79,6 +80,7 @@ public struct BlocksScreen: View {
         onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.onBack = onBack
         self.onAdd = onAdd
         self.onOpenProfile = onOpenProfile
@@ -87,7 +89,7 @@ public struct BlocksScreen: View {
     }
 
     public var body: some View {
-        let loggedIn = forum.login.session.user != nil
+        let loggedIn = sessionStore.session.user != nil
         let tab = loggedIn ? chosen : .posts
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {

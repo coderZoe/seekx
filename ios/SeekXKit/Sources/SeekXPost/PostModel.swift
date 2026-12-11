@@ -51,17 +51,17 @@ final class PostModel {
 
     /// 能不能回复、引用、编辑：照网页，锁了的帖子只有管理员能
     var writable: Bool {
-        !feed.content.locked || forum.login.session.user?.admin == true
+        !feed.content.locked || forum.sessionStore.session.user?.admin == true
     }
 
     /// 帖子是我发的，并且还能编辑
     var ownPost: Bool {
-        writable && forum.login.session.isMe(feed.content.op?.uid)
+        writable && forum.sessionStore.session.isMe(feed.content.op?.uid)
     }
 
     /// 这一层是不是现在登录的账号发的，是的话能编辑，不能回复
     func isMine(_ comment: Comment) -> Bool {
-        forum.login.session.isMe(comment.author.user.uid)
+        forum.sessionStore.session.isMe(comment.author.user.uid)
     }
 
     func quote(_ comment: Comment) {

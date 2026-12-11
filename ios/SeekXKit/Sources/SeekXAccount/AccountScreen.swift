@@ -59,7 +59,7 @@ final class AccountModel {
                 self?.failed(error)
             }
         }
-        guard forum.login.session.user != nil else { return }
+        guard forum.sessionStore.session.user != nil else { return }
         Task { [homeSections = forum.homeSections] in
             await SiteWork.run(.prefetch("首页版块")) { await homeSections.refresh() }
         }
@@ -123,6 +123,7 @@ final class AccountModel {
 /// onLogin 打开登录页：uid 是要重新登录的账号，添加账号时为 nil；note 是打开时要告诉用户的话
 public struct AccountScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let toasts: ToastState
     private let active: Bool
     private let focus: SettingFocusRequest?
@@ -148,6 +149,7 @@ public struct AccountScreen: View {
         onSearch: @escaping () -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.toasts = toasts
         self.active = active
         self.focus = focus
@@ -159,9 +161,9 @@ public struct AccountScreen: View {
     }
 
     public var body: some View {
-        let session = forum.login.session
+        let session = sessionStore.session
         let account = session.account
-        let canSwitch = account != nil || !forum.login.accounts.isEmpty
+        let canSwitch = account != nil || !sessionStore.accounts.isEmpty
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground, height: meBarHeight) {
                 EmptyView()
@@ -202,7 +204,7 @@ public struct AccountScreen: View {
             if let account { model.load(account.uid) }
         }
         .modal(isPresented: $switching) {
-            AccountSwitcher(login: forum.login) { uid, note in
+            AccountSwitcher(login: forum.login, sessionStore: forum.sessionStore) { uid, note in
                 onLogin(uid, note)
             } onAdd: {
                 onLogin(nil, nil)
@@ -265,7 +267,7 @@ public struct AccountScreen: View {
             }
             settings(loggedIn: false)
             GroupCard {
-                if !forum.login.accounts.isEmpty {
+                if !sessionStore.accounts.isEmpty {
                     ActionRow("切换账号", color: Theme.primary) { switching = true }
                     SettingDivider()
                 }
@@ -287,7 +289,7 @@ public struct AccountScreen: View {
     private func settings(loggedIn: Bool) -> some View {
         VStack(spacing: groupCardGap) {
             GroupCard {
-                if !QuickTool.available(in: forum).isEmpty {
+                if !QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: forum.settings.secondTab).isEmpty {
                     ValueRow("快捷功能", value: nil, action: { onOpen(.quickTools) }) { SettingGroup.tools.tile }
                     SettingDivider(indented: true)
                 }

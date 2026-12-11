@@ -5,18 +5,20 @@ import SwiftUI
 /// 快捷功能：一张卡，能用的一项一行
 public struct QuickToolsScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let onBack: () -> Void
     private let onOpen: (QuickTool) -> Void
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpen: @escaping (QuickTool) -> Void) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.onBack = onBack
         self.onOpen = onOpen
     }
 
     public var body: some View {
-        let tools = QuickTool.available(in: forum)
+        let tools = QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: forum.settings.secondTab)
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("快捷功能").textStyle(.titleLarge)

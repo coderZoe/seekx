@@ -19,6 +19,7 @@ private struct Removal: Identifiable {
 /// 标题右边"管理"：管理时每个账号后面一个"移除"，点了先确认再移除，添加账号先藏起来；移除当前账号等于退出登录，移除后收起面板
 struct AccountSwitcher: View {
     let login: Login
+    @ObservedObject var sessionStore: SessionStore
     let onNeedsLogin: (_ uid: Int, _ note: String?) -> Void
     let onAdd: () -> Void
     @State private var switching: Int?
@@ -27,8 +28,8 @@ struct AccountSwitcher: View {
     @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
-        let accounts = login.accounts
-        let current = login.session.account?.uid
+        let accounts = sessionStore.accounts
+        let current = sessionStore.session.account?.uid
         BottomPanel(dismissible: switching == nil) {
             VStack(spacing: 0) {
                 ZStack {

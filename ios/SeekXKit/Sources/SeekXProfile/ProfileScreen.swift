@@ -151,6 +151,7 @@ final class ProfileScroll {
 /// 往上滑时头部收进顶栏，标签栏停在顶栏下面。onOpenPost 的 title 是打开前已经知道的标题，floor 是要跳到的楼层
 public struct ProfileScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let uid: Int
     private let name: String?
     private let onBack: () -> Void
@@ -186,6 +187,7 @@ public struct ProfileScreen: View {
         onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.uid = uid
         self.name = name
         self.onBack = onBack
@@ -203,7 +205,7 @@ public struct ProfileScreen: View {
         let member = state.member
         let shownName = member?.name ?? name
         let colors = Theme.tonedHeader(tone)
-        let session = forum.login.session
+        let session = sessionStore.session
         let isMe = session.isMe(uid)
         let actionsShown = session.user != nil && !isMe
         let blocking = model.blocking
@@ -287,7 +289,7 @@ public struct ProfileScreen: View {
         }
         .task { model.open() }
         .onChange(of: forum.myProfile.revision) { _ in
-            if forum.login.session.isMe(uid) { model.profileChanged() }
+            if sessionStore.session.isMe(uid) { model.profileChanged() }
         }
         .task(id: imageVersion(NodeSeek.avatarUrl(uid))) {
             guard let avatar = await loadImage(NodeSeek.avatarUrl(uid), nil) else { return }

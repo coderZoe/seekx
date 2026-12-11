@@ -69,6 +69,7 @@ final class HomeModel {
 /// reselected 在又点了底部栏这一格时变，列表回到顶部并刷新；正在看的分区（"全部"时为 nil）每换一次交给 onCategory，发帖时先选好它
 public struct HomeScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let toasts: ToastState
     private let onCategory: (String?) -> Void
     private let onSearch: () -> Void
@@ -87,6 +88,7 @@ public struct HomeScreen: View {
         onOpenPost: @escaping (PostSummary) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.toasts = toasts
         self.onCategory = onCategory
         self.onSearch = onSearch
@@ -102,7 +104,7 @@ public struct HomeScreen: View {
             } navigation: {
                 PlainIconButton("选择分区") { drawerOpen = true } content: { Image(icon: .menu) }
             } actions: {
-                if case .loggedIn = forum.login.session {
+                if case .loggedIn = sessionStore.session {
                     PlainIconButton("搜索", action: onSearch) { Image(icon: .search) }
                 }
             }

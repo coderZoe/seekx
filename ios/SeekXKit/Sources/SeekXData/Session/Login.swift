@@ -50,12 +50,6 @@ public final class Login {
         self.pageInfo = pageInfo
     }
 
-    /// 现在的登录状态
-    public var session: SessionState { sessionStore.session }
-
-    /// 手机上记着的账号，按加进来的先后
-    public var accounts: [SavedAccount] { sessionStore.accounts }
-
     /// 登录、退出、换账号时发出，这时用的 Cookie 已经换好
     public func changes() -> AsyncStream<Void> { sessionStore.loginChanged.events() }
 

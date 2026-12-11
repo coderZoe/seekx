@@ -16,6 +16,7 @@ private let barHeight: CGFloat = 52
 struct MainTabs: View {
     let forum: Forum
     let nav: Navigator
+    @ObservedObject private var sessionStore: SessionStore
     @State private var visited: Set<Tab> = [.home]
     @State private var toasts = ToastState()
     /// 每一格又被点了几次：首页、推荐阅读的列表回到顶部并刷新
@@ -32,6 +33,12 @@ struct MainTabs: View {
     /// 开着的发帖页
     @State private var composing: Composing?
     @Environment(\.column) private var column
+
+    init(forum: Forum, nav: Navigator) {
+        self.forum = forum
+        self.nav = nav
+        sessionStore = forum.sessionStore
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -122,7 +129,7 @@ struct MainTabs: View {
             }
         case .messages:
             MessagesScreen(forum: forum, active: nav.tab == .messages) {
-                nav.open(.login(uid: forum.login.session.account?.uid, note: nil), from: column)
+                nav.open(.login(uid: sessionStore.session.account?.uid, note: nil), from: column)
             } onOpenNotices: { tab in
                 nav.open(.notices(tab), from: column)
             } onOpenChat: { uid, name in
@@ -143,7 +150,7 @@ struct MainTabs: View {
 
     /// 点了发帖：登录着就打开发帖页，登录已失效或没登录时提示
     private func compose() {
-        switch forum.login.session {
+        switch sessionStore.session {
         case .loggedIn: composing = Composing(category: nav.tab == .home ? homeCategory : nil)
         case .expired: toasts.show(.hint(SessionState.expiredMessage))
         case .loggedOut: toasts.show(.hint("登录后才能发帖"))

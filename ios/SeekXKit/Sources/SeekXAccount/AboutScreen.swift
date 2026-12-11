@@ -19,6 +19,7 @@ private let logoHeight: CGFloat = 113
 /// 问题反馈是和开发者的私信，私信要登录，没登录时不显示。检查更新、鼓励一下要 app 在 App Store 上有自己的页面，上架以后再加
 public struct AboutScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let focus: String?
     private let onBack: () -> Void
     private let onOpenChat: (_ uid: Int, _ name: String) -> Void
@@ -34,6 +35,7 @@ public struct AboutScreen: View {
         onOpen: @escaping (AccountEntry) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.focus = focus
         self.onBack = onBack
         self.onOpenChat = onOpenChat
@@ -47,7 +49,7 @@ public struct AboutScreen: View {
                 IntroName(text: "SeekX")
                 IntroCaption(text: "v\(Self.version) (\(Self.build))")
             } rows: {
-                if forum.login.session.user != nil {
+                if sessionStore.session.user != nil {
                     ValueRow("问题反馈", value: nil, action: { onOpenChat(developerUid, developerName) })
                     SettingDivider()
                 }

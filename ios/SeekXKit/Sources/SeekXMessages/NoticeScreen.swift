@@ -169,6 +169,7 @@ final class NoticeModel {
 /// 一个通知列表：点一条打开帖子并跳到那一层，只显示新通知时下面是"查看历史消息"
 public struct NoticeScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
     private let onOpenUser: OpenUser
@@ -189,6 +190,7 @@ public struct NoticeScreen: View {
         onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.onBack = onBack
         self.onOpenPost = onOpenPost
         self.onOpenUser = onOpenUser
@@ -217,7 +219,7 @@ public struct NoticeScreen: View {
             .background(Theme.surface)
         }
         .modal(item: $viewing) { ImageViewer(url: $0.url) }
-        .task(id: forum.login.session.user?.uid) { model.open(for: forum.login.session.user?.uid) }
+        .task(id: sessionStore.session.user?.uid) { model.open(for: sessionStore.session.user?.uid) }
         .onAppear(perform: model.see)
         .onChange(of: model.all) { _ in model.see() }
         .onDisappear { model.flush() }

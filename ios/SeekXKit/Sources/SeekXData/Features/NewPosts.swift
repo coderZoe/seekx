@@ -12,11 +12,6 @@ public final class NewPosts {
         self.sessionStore = sessionStore
     }
 
-    /// 发帖和编辑主楼时能选的阅读限制，跟着登录的账号的等级变
-    public var readLimits: [ReadLimit?] {
-        NodeSeek.readLimitChoices(myLevel: sessionStore.session.level)
-    }
-
     /// 打开发帖页时调：还不知道有哪些分区时取一页
     public func prepare() async throws {
         try await categories.ensureKnown()

@@ -52,9 +52,6 @@ final class PostEditor {
         sending = Work { toasts.show(.failed($0.userMessage)) }
     }
 
-    /// 能选的阅读限制，跟着登录的账号的等级
-    var readLimits: [ReadLimit?] { newPosts.readLimits }
-
     /// 打开编辑：有主楼的草稿就接着改，没有（或者在别处改过了）就从现在的标题和正文开始
     func open(_ comment: Comment) {
         let content = feed.content
@@ -103,6 +100,8 @@ struct PostEditPage: View {
     let editor: PostEditor
     let editing: PostEditing
     let tools: EditorTools
+    /// 能选的阅读限制跟着登录的账号的等级
+    @ObservedObject var sessionStore: SessionStore
 
     var body: some View {
         EditorPage(
@@ -116,7 +115,7 @@ struct PostEditPage: View {
             startFocus: .content
         ) {
             PostOptionRow {
-                ReadLimitChip(readLimit: editing.readLimit, readLimits: editor.readLimits) { editing.readLimit = $0 }
+                ReadLimitChip(readLimit: editing.readLimit, readLimits: NodeSeek.readLimitChoices(myLevel: sessionStore.session.level)) { editing.readLimit = $0 }
             }
         }
         .feeAlert(editor.fee)

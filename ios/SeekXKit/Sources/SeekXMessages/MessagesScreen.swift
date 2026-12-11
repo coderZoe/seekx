@@ -97,6 +97,7 @@ private enum InboxRow: Identifiable {
 /// active 是底部栏正停在这一格；页面重新出现（切到这一格、从后面的页面回来）和换了账号时，还没取过的对话和通知取一次
 public struct MessagesScreen: View {
     private let forum: Forum
+    @ObservedObject private var sessionStore: SessionStore
     private let active: Bool
     private let onLogin: () -> Void
     private let onOpenNotices: (NoticeTab) -> Void
@@ -117,6 +118,7 @@ public struct MessagesScreen: View {
         onFindMembers: @escaping () -> Void
     ) {
         self.forum = forum
+        sessionStore = forum.sessionStore
         self.active = active
         self.onLogin = onLogin
         self.onOpenNotices = onOpenNotices
@@ -126,7 +128,7 @@ public struct MessagesScreen: View {
     }
 
     public var body: some View {
-        let session = forum.login.session
+        let session = sessionStore.session
         let loggedIn = session.user != nil
         VStack(spacing: 0) {
             TopBar(lined: loggedIn && scrolled) {
