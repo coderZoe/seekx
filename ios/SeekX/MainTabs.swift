@@ -17,6 +17,7 @@ struct MainTabs: View {
     let forum: Forum
     let nav: Navigator
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     @State private var visited: Set<Tab> = [.home]
     @State private var toasts = ToastState()
     /// 每一格又被点了几次：首页、推荐阅读的列表回到顶部并刷新
@@ -38,6 +39,7 @@ struct MainTabs: View {
         self.forum = forum
         self.nav = nav
         sessionStore = forum.sessionStore
+        settings = forum.settings
     }
 
     var body: some View {
@@ -54,7 +56,7 @@ struct MainTabs: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // 提示显示在底部栏上面；首页搜索盖着时改由它显示
             .overlay { if !searching { ToastHost(toasts) } }
-            BottomBar(current: nav.tab, second: forum.settings.secondTab, unread: forum.inboxUnread) { selected in
+            BottomBar(current: nav.tab, second: settings.secondTab, unread: forum.inboxUnread) { selected in
                 if selected == nav.tab {
                     reselects[selected, default: 0] += 1
                 } else {
@@ -119,7 +121,7 @@ struct MainTabs: View {
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
         case .second:
-            switch forum.settings.secondTab {
+            switch settings.secondTab {
             case .award:
                 AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.second, default: 0]) { post in
                     nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)

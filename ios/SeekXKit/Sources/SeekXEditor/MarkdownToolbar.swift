@@ -1,5 +1,6 @@
 import PhotosUI
 import SeekXCore
+import SeekXData
 import SeekXUI
 import SwiftUI
 
@@ -26,7 +27,7 @@ enum ToolMenu {
 }
 
 /// Markdown 工具栏，放在键盘上方，按钮和网页编辑器一样，每行 9 格，第一行最后一格展开其余的行：formatting 为 false 时只留表情、图片；
-/// onStickers 为 nil 时没有表情按钮；postSyntax 为 true 时多提示块和折叠；expanded 是展开了其余的行。上传进度写在按钮上面
+/// onStickers 为 nil 时没有表情按钮；postSyntax 为 true 时多提示块和折叠；展开其余的行按账号记着（choices）。上传进度写在按钮上面
 public struct MarkdownToolbar: View {
     let buffer: EditorBuffer
     let uploads: ImageUploads
@@ -34,8 +35,7 @@ public struct MarkdownToolbar: View {
     let postSyntax: Bool
     let stickersOpen: Bool
     let onStickers: (() -> Void)?
-    let expanded: Bool
-    let onToggleExpanded: () -> Void
+    @ObservedObject var choices: EditorChoices
 
     init(
         buffer: EditorBuffer,
@@ -44,8 +44,7 @@ public struct MarkdownToolbar: View {
         postSyntax: Bool,
         stickersOpen: Bool,
         onStickers: (() -> Void)?,
-        expanded: Bool,
-        onToggleExpanded: @escaping () -> Void
+        choices: EditorChoices
     ) {
         self.buffer = buffer
         self.uploads = uploads
@@ -53,23 +52,12 @@ public struct MarkdownToolbar: View {
         self.postSyntax = postSyntax
         self.stickersOpen = stickersOpen
         self.onStickers = onStickers
-        self.expanded = expanded
-        self.onToggleExpanded = onToggleExpanded
+        self.choices = choices
     }
 
     /// 私信输入条上方的工具：图片和格式按钮，没有表情和帖子才有的提示块、折叠；展开其余的行按账号记着
     public init(buffer: EditorBuffer, tools: EditorTools) {
-        let choices = tools.choices
-        self.init(
-            buffer: buffer,
-            uploads: tools.uploads,
-            formatting: true,
-            postSyntax: false,
-            stickersOpen: false,
-            onStickers: nil,
-            expanded: choices.toolbarExpanded,
-            onToggleExpanded: choices.toggleToolbar
-        )
+        self.init(buffer: buffer, uploads: tools.uploads, formatting: true, postSyntax: false, stickersOpen: false, onStickers: nil, choices: tools.choices)
     }
 
     public var body: some View {
@@ -80,12 +68,12 @@ public struct MarkdownToolbar: View {
                 if formatting {
                     let tools = inserts + formats
                     ToolRow(tools: Array(tools.prefix(columns - 1)), buffer: buffer, alertFold: alertFold) {
-                        PlainIconButton(expanded ? "收起更多工具" : "更多工具", action: onToggleExpanded) {
-                            Image(editor: .expandMore).sized(iconSize).rotationEffect(.degrees(expanded ? 180 : 0))
+                        PlainIconButton(choices.toolbarExpanded ? "收起更多工具" : "更多工具", action: choices.toggleToolbar) {
+                            Image(editor: .expandMore).sized(iconSize).rotationEffect(.degrees(choices.toolbarExpanded ? 180 : 0))
                         }
                         .foregroundStyle(Theme.onSurfaceVariant)
                     }
-                    if expanded {
+                    if choices.toolbarExpanded {
                         let rest = Array(tools.dropFirst(columns - 1))
                         ForEach(Array(stride(from: 0, to: rest.count, by: columns)), id: \.self) { start in
                             ToolRow(tools: Array(rest[start..<min(start + columns, rest.count)]), buffer: buffer, alertFold: alertFold) { EmptyView() }

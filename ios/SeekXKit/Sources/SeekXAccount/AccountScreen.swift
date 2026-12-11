@@ -124,6 +124,7 @@ final class AccountModel {
 public struct AccountScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     private let toasts: ToastState
     private let active: Bool
     private let focus: SettingFocusRequest?
@@ -150,6 +151,7 @@ public struct AccountScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        settings = forum.settings
         self.toasts = toasts
         self.active = active
         self.focus = focus
@@ -229,7 +231,7 @@ public struct AccountScreen: View {
                 SettingDivider(indented: true)
                 blocksRow
             }
-            settings(loggedIn: true)
+            settingRows(loggedIn: true)
             GroupCard {
                 ActionRow("切换账号", color: Theme.primary) { switching = true }
                 SettingDivider()
@@ -265,7 +267,7 @@ public struct AccountScreen: View {
                 SettingDivider(indented: true)
                 blocksRow
             }
-            settings(loggedIn: false)
+            settingRows(loggedIn: false)
             GroupCard {
                 if !sessionStore.accounts.isEmpty {
                     ActionRow("切换账号", color: Theme.primary) { switching = true }
@@ -286,10 +288,10 @@ public struct AccountScreen: View {
     }
 
     /// 功能和账号那张卡：快捷功能（里面有能用的项时才有）、通用设置、消息通知和账号与安全（登录后才有）；app 本身那张卡：外观、网络配置（右边写现在实际怎么连）、清空缓存、关于
-    private func settings(loggedIn: Bool) -> some View {
+    private func settingRows(loggedIn: Bool) -> some View {
         VStack(spacing: groupCardGap) {
             GroupCard {
-                if !QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: forum.settings.secondTab).isEmpty {
+                if !QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: settings.secondTab).isEmpty {
                     ValueRow("快捷功能", value: nil, action: { onOpen(.quickTools) }) { SettingGroup.tools.tile }
                     SettingDivider(indented: true)
                 }
@@ -305,7 +307,7 @@ public struct AccountScreen: View {
                 SettingRow("外观") {
                     SettingGroup.appearance.tile
                 } trailing: {
-                    Segmented(appearances, selected: Binding(get: { forum.settings.appearance }, set: { forum.settings.appearance = $0 }), label: \.label)
+                    Segmented(appearances, selected: Binding(get: { settings.appearance }, set: { settings.appearance = $0 }), label: \.label)
                 }
                 SettingDivider(indented: true)
                 ValueRow("网络配置", value: forum.network.inEffect.short, action: { onOpen(.network(focus: nil)) }) { SettingGroup.network.tile }

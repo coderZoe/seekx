@@ -74,6 +74,7 @@ public struct EditorPage<Accessory: View>: View {
             EditorPanel(
                 session: session,
                 tools: tools,
+                choices: tools.choices,
                 keyboard: keyboard,
                 focused: $focused,
                 previewing: $previewing,

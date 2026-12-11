@@ -110,6 +110,7 @@ public struct EditorScaffold<Page: View>: View {
         return EditorPanel(
             session: session,
             tools: tools,
+            choices: tools.choices,
             keyboard: keyboard,
             focused: $focused,
             previewing: $previewing,

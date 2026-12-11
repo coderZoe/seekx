@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 private let formattingKey = "editor.formatting"
 private let expandedKey = "editor.toolbar-expanded"
@@ -8,22 +7,21 @@ private let chatMarkdownKey = "editor.chat-markdown"
 
 /// 编辑器记住的选择，按账号记在本机：编辑面板显示不显示格式按钮、工具栏展开没有、表情面板停在哪一组、私信按不按 Markdown 发。
 /// 没登录时用默认值，改了也不记
-@Observable
-public final class EditorChoices {
+public final class EditorChoices: ObservableObject {
     /// 编辑面板显示格式按钮，默认显示
-    public private(set) var formattingShown = true
+    @Published public private(set) var formattingShown = true
 
     /// 工具栏展开了其余的行，默认不展开
-    public private(set) var toolbarExpanded = false
+    @Published public private(set) var toolbarExpanded = false
 
     /// 表情面板上次切到的那一组的组名，还没切过时为 nil
-    public private(set) var stickerGroup: String?
+    @Published public private(set) var stickerGroup: String?
 
     /// 私信按 Markdown 发，默认关，和网页一样记住上次的选择
-    public private(set) var chatMarkdown = false
+    @Published public private(set) var chatMarkdown = false
 
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let defaults = UserDefaults.standard
+    private let sessionStore: SessionStore
+    private let defaults = UserDefaults.standard
 
     init(sessionStore: SessionStore) {
         self.sessionStore = sessionStore

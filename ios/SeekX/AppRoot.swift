@@ -19,6 +19,7 @@ struct AppRoot: View {
     let forum: Forum
     let notifications: MessageNotifications
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     @State private var nav = Navigator()
     /// 不属于哪一页的提示，只交给最前面的那一页显示：没有打开的页面时是主页面，不然是最上面那一页（分两栏时是右栏最上面那一页）
     @State private var appToasts = ToastState()
@@ -29,6 +30,7 @@ struct AppRoot: View {
         self.forum = forum
         self.notifications = notifications
         sessionStore = forum.sessionStore
+        settings = forum.settings
     }
 
     var body: some View {
@@ -67,7 +69,7 @@ struct AppRoot: View {
         .task {
             for await _ in forum.login.expirations() { appToasts.show(.hint(SessionState.expiredMessage)) }
         }
-        .preferredColorScheme(forum.settings.appearance.colorScheme)
+        .preferredColorScheme(settings.appearance.colorScheme)
         // app 在前台时定时查未读数，退到后台就停
         .task(id: scenePhase == .active) {
             if scenePhase == .active { await forum.unread.watch() }

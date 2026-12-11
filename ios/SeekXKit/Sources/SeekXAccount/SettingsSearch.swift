@@ -16,6 +16,7 @@ public struct SettingsSearch: View {
 
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     @Binding private var query: String
     private let onOpen: (AccountEntry) -> Void
     private let onFocus: (String) -> Void
@@ -31,6 +32,7 @@ public struct SettingsSearch: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        settings = forum.settings
         _query = query
         self.onOpen = onOpen
         self.onFocus = onFocus
@@ -76,7 +78,7 @@ public struct SettingsSearch: View {
     /// 现在能搜的：没登录时去掉要登录的，快捷功能里不能用的去掉
     private var searchable: [SettingItem] {
         let session = sessionStore.session
-        let tools = QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: forum.settings.secondTab)
+        let tools = QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: settings.secondTab)
         return settingItems.filter { item in
             (session.account != nil || !item.needsLogin) && (item.tool.map(tools.contains) ?? true)
         }

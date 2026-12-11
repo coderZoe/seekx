@@ -31,6 +31,7 @@ private let topGap: CGFloat = 2
 public struct GeneralSettingsScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     private let focus: String?
     private let onBack: () -> Void
     @State private var toasts = ToastState()
@@ -39,12 +40,12 @@ public struct GeneralSettingsScreen: View {
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        settings = forum.settings
         self.focus = focus
         self.onBack = onBack
     }
 
     public var body: some View {
-        @Bindable var settings = forum.settings
         let loggedIn = sessionStore.session.user != nil
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {

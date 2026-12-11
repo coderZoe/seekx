@@ -174,7 +174,7 @@ public final class MessageNotifications: NSObject, UNUserNotificationCenterDeleg
 extension View {
     /// 外壳挂上系统通知：app 在前台时看到的记成见过、看过的和关掉的那几种收掉通知，换账号时全部收掉，退到后台时排上后台查看
     public func messageNotifications(_ notifications: MessageNotifications, forum: Forum) -> some View {
-        modifier(NotificationsWatch(notifications: notifications, forum: forum, sessionStore: forum.sessionStore))
+        modifier(NotificationsWatch(notifications: notifications, forum: forum, sessionStore: forum.sessionStore, settings: forum.settings))
     }
 }
 
@@ -182,6 +182,7 @@ private struct NotificationsWatch: ViewModifier {
     let notifications: MessageNotifications
     let forum: Forum
     @ObservedObject var sessionStore: SessionStore
+    @ObservedObject var settings: Settings
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
@@ -197,9 +198,9 @@ private struct NotificationsWatch: ViewModifier {
             .onChange(of: sessionStore.session.account?.uid) { _ in notifications.accountChanged() }
             .onAppear {
                 notifications.clear(forum.inboxAlerts.allRead)
-                notifications.clear(forum.settings.mutedKinds)
+                notifications.clear(settings.mutedKinds)
             }
             .onChange(of: forum.inboxAlerts.allRead) { notifications.clear($0) }
-            .onChange(of: forum.settings.mutedKinds) { notifications.clear($0) }
+            .onChange(of: settings.mutedKinds) { notifications.clear($0) }
     }
 }

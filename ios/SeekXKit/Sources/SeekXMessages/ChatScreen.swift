@@ -110,6 +110,7 @@ private struct FailedMessage: Identifiable {
 public struct ChatScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var choices: EditorChoices
     private let name: String?
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
@@ -140,6 +141,7 @@ public struct ChatScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        choices = forum.editorChoices
         self.name = name
         self.onBack = onBack
         self.onOpenPost = onOpenPost
@@ -155,7 +157,7 @@ public struct ChatScreen: View {
         let uid = model.uid
         let peerName = name ?? model.chat?.peer?.user.name
         let watching = visible && scenePhase == .active && session.user != nil
-        let markdown = forum.editorChoices.chatMarkdown
+        let markdown = choices.chatMarkdown
         let short = verticalSizeClass == .compact
         VStack(spacing: 0) {
             TopBar(centered: false, lined: list.scrolled) {
@@ -175,7 +177,7 @@ public struct ChatScreen: View {
             } navigation: {
                 BackButton(action: onBack)
             } actions: {
-                ChatMenu(markdown: forum.editorChoices.chatMarkdown, onToggleMarkdown: forum.editorChoices.toggleChatMarkdown) {
+                ChatMenu(markdown: choices.chatMarkdown, onToggleMarkdown: forum.editorChoices.toggleChatMarkdown) {
                     onOpenProfile(uid, peerName)
                 }
             }

@@ -25,6 +25,8 @@ private let gripRow: CGFloat = 12
 struct EditorPanel<Header: View, Accessory: View>: View {
     let session: EditorSession
     let tools: EditorTools
+    /// 按账号记着的编辑器选择：格式按钮开没开、表情选的哪一组
+    @ObservedObject var choices: EditorChoices
     let keyboard: KeyboardArea
     @Binding var focused: Bool
     @Binding var previewing: Bool
@@ -114,22 +116,19 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     }
 
     private var toolbar: some View {
-        let choices = tools.choices
-        return MarkdownToolbar(
+        MarkdownToolbar(
             buffer: session.text,
             uploads: tools.uploads,
             formatting: choices.formattingShown,
             postSyntax: session.kind.postSyntax,
             stickersOpen: keyboard.stickers,
             onStickers: onStickers,
-            expanded: choices.toolbarExpanded,
-            onToggleExpanded: choices.toggleToolbar
+            choices: choices
         )
     }
 
     private var stickers: some View {
         let buffer = session.text
-        let choices = tools.choices
         return StickerPanel(group: choices.stickerGroup, onGroup: choices.chooseStickerGroup) { sticker in
             buffer.insert(NodeSeek.stickerSnippet(sticker))
         }
@@ -142,7 +141,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
             ? MarkdownToolStrip(
                 buffer: session.text,
                 uploads: tools.uploads,
-                formatting: tools.choices.formattingShown,
+                formatting: choices.formattingShown,
                 postSyntax: session.kind.postSyntax,
                 stickersOpen: keyboard.stickers,
                 onStickers: onStickers
@@ -156,12 +155,12 @@ struct EditorPanel<Header: View, Accessory: View>: View {
                 session: session,
                 strip: strip,
                 previewing: previewing,
-                formattingShown: tools.choices.formattingShown,
+                formattingShown: choices.formattingShown,
                 canSubmit: canSubmit,
                 submitting: submitting,
                 onClose: onClose,
                 onPreview: showPreview,
-                onToggleFormatting: tools.choices.toggleFormatting,
+                onToggleFormatting: choices.toggleFormatting,
                 onInsert: session.kind.postSyntax ? { insert($0) } : nil,
                 onSubmit: onSubmit
             )

@@ -9,6 +9,7 @@ private let topGap: CGFloat = 12
 /// 铃声、横幅和锁屏这些怎么提醒，点一行去系统里 SeekX 的通知设置；Telegram 提醒。focus 是设置搜索点进来时要闪的那一行
 public struct NotificationSettingsScreen: View {
     private let forum: Forum
+    @ObservedObject private var settings: Settings
     private let focus: String?
     private let onBack: () -> Void
     private let onOpenTelegram: () -> Void
@@ -18,13 +19,13 @@ public struct NotificationSettingsScreen: View {
 
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpenTelegram: @escaping () -> Void) {
         self.forum = forum
+        settings = forum.settings
         self.focus = focus
         self.onBack = onBack
         self.onOpenTelegram = onOpenTelegram
     }
 
     public var body: some View {
-        let settings = forum.settings
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("消息通知").textStyle(.titleLarge)

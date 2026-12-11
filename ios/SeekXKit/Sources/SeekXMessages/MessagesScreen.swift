@@ -98,6 +98,7 @@ private enum InboxRow: Identifiable {
 public struct MessagesScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     private let active: Bool
     private let onLogin: () -> Void
     private let onOpenNotices: (NoticeTab) -> Void
@@ -119,6 +120,7 @@ public struct MessagesScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        settings = forum.settings
         self.active = active
         self.onLogin = onLogin
         self.onOpenNotices = onOpenNotices
@@ -140,11 +142,11 @@ public struct MessagesScreen: View {
             }
             if loggedIn {
                 RefreshScroll(scrolled: $scrolled, refresh: model.pull) { _ in
-                    if !notificationsAllowed, !forum.settings.notificationTipClosed {
+                    if !notificationsAllowed, !settings.notificationTipClosed {
                         NotificationTip(text: "打开消息通知", detail: "有人回复你、给你发私信时提醒你") {
                             Task { await NotificationAccess.enable(openURL: openURL) }
                         } onClose: {
-                            forum.settings.closeNotificationTip()
+                            settings.closeNotificationTip()
                         }
                         .padding(.top, 8)
                     }

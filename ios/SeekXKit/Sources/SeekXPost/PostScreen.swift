@@ -9,6 +9,7 @@ import SwiftUI
 public struct PostScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var settings: Settings
     private let postId: Int
     private let floor: Int?
     private let onBack: () -> Void
@@ -36,6 +37,7 @@ public struct PostScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        settings = forum.settings
         self.postId = postId
         self.floor = floor
         self.onBack = onBack
@@ -135,7 +137,7 @@ public struct PostScreen: View {
                         rows: rows,
                         context: contentContext,
                         actions: floorActions,
-                        levels: forum.settings.showLevels ? forum.levels : nil,
+                        levels: settings.showLevels ? forum.levels : nil,
                         state: list,
                         onCompose: loggedIn && model.writable ? { [composer = model.composer] in composer.compose() } : nil,
                         bottomSpace: covered,
@@ -219,7 +221,7 @@ public struct PostScreen: View {
 
     /// 屏蔽的人的楼层怎么显示
     private var floorVisibility: FloorVisibility {
-        FloorVisibility(blocks: forum.blocks.list, folding: forum.settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
+        FloorVisibility(blocks: forum.blocks.list, folding: settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
     }
 
     private var rows: [PostRow] {
@@ -230,7 +232,7 @@ public struct PostScreen: View {
             riskAlert: model.riskAlert.text,
             onlyOp: onlyOp.on,
             switching: onlyOp.switching,
-            signatures: forum.settings.showSignatures
+            signatures: settings.showSignatures
         )
     }
 
