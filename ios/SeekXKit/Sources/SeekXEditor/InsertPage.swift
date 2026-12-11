@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -126,15 +125,14 @@ struct FormSwitch: View {
 }
 
 /// 在正文里插入投票：先在站点创建，拿到编号后插到光标处。创建后不能修改
-@Observable
-final class VoteMaker {
-    private(set) var creating = false
+final class VoteMaker: ObservableObject {
+    @Published private(set) var creating = false
     /// 上一次没建成的原因，再建时清掉
-    private(set) var error: String?
+    @Published private(set) var error: String?
     /// 建好的次数，每建好一个加一；投票页看到它变了就关掉
-    private(set) var created = 0
+    @Published private(set) var created = 0
 
-    @ObservationIgnored private let votes: Votes
+    private let votes: Votes
 
     init(votes: Votes) {
         self.votes = votes
@@ -178,7 +176,7 @@ private enum VoteFocus: Hashable {
 /// 插入投票的整页表单，照网页的投票编辑器：标题、选项、单选和公开投票，生成前确认一次
 private struct VotePage: View {
     let text: EditorBuffer
-    let votes: VoteMaker
+    @ObservedObject var votes: VoteMaker
     let onDone: () -> Void
     @State private var title = ""
     @State private var options = [VoteOption()]
@@ -316,16 +314,15 @@ private struct LotteryPage: View {
 
 /// 抽奖信息的表单，照网页抽奖页的"抽奖信息"：主题帖ID、开奖时间（毫秒）、奖品数目、起始楼层、楼层去重；和网页一样开奖时间默认现在、起始楼层 1、勾上楼层去重；
 /// problem 是上次生成没过检查时网页的原话
-@Observable
-public final class LotteryForm {
-    public var post: String
-    public var revealTime: Int
-    public var count = ""
-    public var start = "1"
-    public var removeDuplicated = true
-    public private(set) var problem: String?
+public final class LotteryForm: ObservableObject {
+    @Published public var post: String
+    @Published public var revealTime: Int
+    @Published public var count = ""
+    @Published public var start = "1"
+    @Published public var removeDuplicated = true
+    @Published public private(set) var problem: String?
     /// 开奖时间的滚轮开着
-    var picking = false
+    @Published var picking = false
 
     /// postId 是先填好的主题帖ID，没有时空着
     public init(postId: Int?) {
@@ -342,7 +339,7 @@ public final class LotteryForm {
 
 /// 抽奖信息的几项，排在能滚动的表单里，最后是没过检查的原因；开奖时间点了打开滚轮
 public struct LotteryFields: View {
-    @Bindable private var form: LotteryForm
+    @ObservedObject private var form: LotteryForm
 
     public init(form: LotteryForm) {
         self.form = form

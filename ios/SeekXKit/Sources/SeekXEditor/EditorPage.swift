@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -28,7 +27,7 @@ public struct EditorPage<Accessory: View>: View {
     private let startFocus: StartFocus
     private let accessory: () -> Accessory
     @EnvironmentObject private var modal: ModalPresentation
-    @State private var keyboard = KeyboardArea()
+    @StateObject private var keyboard = KeyboardArea()
     @State private var focused = false
     @State private var previewing = false
     @FocusState private var titleFocused: Bool
@@ -80,7 +79,7 @@ public struct EditorPage<Accessory: View>: View {
                 previewing: $previewing,
                 stickerArea: stickerArea,
                 grip: false,
-                canSubmit: true,
+                needsText: false,
                 submitting: submitting,
                 onSubmit: onSubmit,
                 onClose: { modal.dismiss() },
@@ -103,7 +102,7 @@ public struct EditorPage<Accessory: View>: View {
 
 /// 发帖和编辑主楼的标题：正文上面一行没有边框的大字输入框，下面一道细线，键盘上的"下一项"跳到正文（onNext）
 struct PostTitleField: View {
-    let text: EditorBuffer
+    @ObservedObject var text: EditorBuffer
     var focused: FocusState<Bool>.Binding
     let onNext: () -> Void
 
@@ -197,10 +196,9 @@ public struct ReadLimitChip: View {
 }
 
 /// 发出去之前的扣费确认：有扣费说明时先弹确认框（`feeAlert`），点"继续"才发
-@Observable
-public final class FeeConfirm {
+public final class FeeConfirm: ObservableObject {
     /// 在问的这一次：扣费说明和点"继续"后发出去的事，没弹框时为 nil
-    fileprivate(set) var pending: PendingFee?
+    @Published fileprivate(set) var pending: PendingFee?
 
     public init() {}
 
@@ -224,7 +222,15 @@ struct PendingFee {
 extension View {
     /// `FeeConfirm` 要问时弹出的确认框
     public func feeAlert(_ confirm: FeeConfirm) -> some View {
-        modal(item: Binding(get: { confirm.pending }, set: { if $0 == nil { confirm.close() } })) { pending in
+        modifier(FeeAlertModifier(confirm: confirm))
+    }
+}
+
+private struct FeeAlertModifier: ViewModifier {
+    @ObservedObject var confirm: FeeConfirm
+
+    func body(content: Content) -> some View {
+        content.modal(item: Binding(get: { confirm.pending }, set: { if $0 == nil { confirm.close() } })) { pending in
             AlertDialog(title: "确认", message: pending.fee, actions: [DialogAction("取消"), DialogAction("继续", action: pending.send)])
         }
     }

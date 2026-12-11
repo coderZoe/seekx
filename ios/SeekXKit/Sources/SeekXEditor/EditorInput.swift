@@ -24,7 +24,7 @@ private enum InputSizing: Equatable {
 /// 草稿里指向帖子 postId 的回复标记显示成胶囊、引用块显示成卡片（`DraftMarkDisplay`），存的还是原文；people 是名字对应的 uid（头像用）。
 /// focused 是要不要键盘，用户点了框、键盘被系统收起时跟着改；没写字时框里写 placeholder（网页输入框里的原话）
 struct EditorInput: View {
-    let buffer: EditorBuffer
+    @ObservedObject var buffer: EditorBuffer
     let placeholder: String
     var postId: Int?
     var people: [String: Int] = [:]
@@ -44,7 +44,7 @@ struct EditorInput: View {
 
 /// 按内容长高的输入框，最多 maxLines 行，再多在框里上下滚动；没写字时写 placeholder。私信输入条用，工具栏的按钮照样改它
 public struct MessageField: View {
-    private let buffer: EditorBuffer
+    @ObservedObject private var buffer: EditorBuffer
     private let placeholder: String
     private let maxLines: Int
     @State private var focused = false
@@ -67,7 +67,7 @@ public struct MessageField: View {
 /// 多行输入框：和 `FormField` 一个样子，至少 minLines 行高，字多了往下长；没写字时框里写 placeholder；footer 放在框里文字下面，比如签名的格式工具。
 /// 文字在 buffer 里，工具按钮照样改它；focused 是要不要键盘
 public struct EditorTextArea<Footer: View>: View {
-    private let buffer: EditorBuffer
+    @ObservedObject private var buffer: EditorBuffer
     private let placeholder: String?
     private let minLines: Int
     @Binding private var focused: Bool

@@ -1,4 +1,3 @@
-import Observation
 import PhotosUI
 import SeekXCore
 import SeekXData
@@ -6,17 +5,16 @@ import SeekXUI
 import SwiftUI
 
 /// 编辑时上传图片：选好的图片按顺序一张张传到 NodeImage，传完一张就把它的 Markdown 插到光标处；关掉面板后没传完的照样插进草稿
-@Observable
-final class ImageUploads {
+final class ImageUploads: ObservableObject {
     /// 还没传完的张数
-    private(set) var waiting = 0
+    @Published private(set) var waiting = 0
     /// 上一张没传成的原因，再传或点"知道了"时清掉
-    private(set) var error: String?
+    @Published private(set) var error: String?
     let authorization: ImageHostAuth
 
-    @ObservationIgnored private let host: ImageHost
+    private let host: ImageHost
     /// 正在传的那一批，后选的排在它后面
-    @ObservationIgnored private var queue: Task<Void, Never>?
+    private var queue: Task<Void, Never>?
 
     init(host: ImageHost) {
         self.host = host
@@ -49,14 +47,13 @@ final class ImageUploads {
 }
 
 /// 当前账号授权 NodeImage 图床：授权过没有、正在授权、授权失败的原因。用户在原生对话框里确认，授权在后台完成
-@Observable
-public final class ImageHostAuth {
-    public private(set) var error: String?
-    public private(set) var authorizing = false
+public final class ImageHostAuth: ObservableObject {
+    @Published public private(set) var error: String?
+    @Published public private(set) var authorizing = false
     /// 在这里授权成功的次数，每成功一次加一；对话框看到它变了就收起
-    public private(set) var successes = 0
+    @Published public private(set) var successes = 0
 
-    @ObservationIgnored private let host: ImageHost
+    private let host: ImageHost
 
     public init(host: ImageHost) {
         self.host = host
@@ -85,7 +82,7 @@ public final class ImageHostAuth {
 
 /// 上传或管理图片前的授权确认，放在 `.modal` 里：用户点授权后在后台完成，成功了就自己收起，收起以后做 onAuthorized；授权中不能关掉
 public struct ImageAuthDialog: View {
-    private let auth: ImageHostAuth
+    @ObservedObject private var auth: ImageHostAuth
     private let onAuthorized: () -> Void
     @EnvironmentObject private var modal: ModalPresentation
 
@@ -120,7 +117,7 @@ public struct ImageAuthDialog: View {
 
 /// 正在上传图片或上传失败时的一行说明，没有时不占地方
 public struct ImageUploadStatus: View {
-    let uploads: ImageUploads
+    @ObservedObject var uploads: ImageUploads
 
     init(uploads: ImageUploads) {
         self.uploads = uploads

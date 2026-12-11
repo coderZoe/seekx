@@ -27,12 +27,13 @@ struct EditorPanel<Header: View, Accessory: View>: View {
     let tools: EditorTools
     /// 按账号记着的编辑器选择：格式按钮开没开、表情选的哪一组
     @ObservedObject var choices: EditorChoices
-    let keyboard: KeyboardArea
+    @ObservedObject var keyboard: KeyboardArea
     @Binding var focused: Bool
     @Binding var previewing: Bool
     let stickerArea: CGFloat
     let grip: Bool
-    let canSubmit: Bool
+    /// 框里有字才能发送
+    let needsText: Bool
     let submitting: Bool
     let onSubmit: () -> Void
     let onClose: () -> Void
@@ -156,7 +157,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
                 strip: strip,
                 previewing: previewing,
                 formattingShown: choices.formattingShown,
-                canSubmit: canSubmit,
+                needsText: needsText,
                 submitting: submitting,
                 onClose: onClose,
                 onPreview: showPreview,
@@ -201,7 +202,7 @@ private struct PanelBar: View {
     let strip: MarkdownToolStrip?
     let previewing: Bool
     let formattingShown: Bool
-    let canSubmit: Bool
+    let needsText: Bool
     let submitting: Bool
     let onClose: () -> Void
     let onPreview: (Bool) -> Void
@@ -228,10 +229,31 @@ private struct PanelBar: View {
             if let onInsert {
                 InsertMenu(session: session, onInsert: onInsert).disabled(previewing)
             }
-            CircleIconButton(session.kind.submitIcon, label: session.kind.submitLabel, size: sendButtonSize, busy: submitting, action: onSubmit)
-                .disabled(!canSubmit)
+            SendButton(session: session, needsText: needsText, submitting: submitting, action: onSubmit)
                 .padding(.leading, sendButtonGap)
         }
+    }
+}
+
+/// 发送按钮：needsText 时框里有字才能点。盯着框里的字，打字时面板里只有它跟着变
+private struct SendButton: View {
+    let session: EditorSession
+    let needsText: Bool
+    let submitting: Bool
+    let action: () -> Void
+    @ObservedObject private var text: EditorBuffer
+
+    init(session: EditorSession, needsText: Bool, submitting: Bool, action: @escaping () -> Void) {
+        self.session = session
+        self.needsText = needsText
+        self.submitting = submitting
+        self.action = action
+        text = session.text
+    }
+
+    var body: some View {
+        CircleIconButton(session.kind.submitIcon, label: session.kind.submitLabel, size: sendButtonSize, busy: submitting, action: action)
+            .disabled(needsText && text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 }
 
@@ -259,9 +281,16 @@ private struct EditorPreview: View {
     let session: EditorSession
     /// 自己上下滚动；为 false 时放在外面的滚动里
     let scrolls: Bool
+    @ObservedObject private var text: EditorBuffer
     @State private var imageSizes = ImageSizes()
     @State private var blockStates = BlockStates()
     @State private var toasts = ToastState()
+
+    init(session: EditorSession, scrolls: Bool) {
+        self.session = session
+        self.scrolls = scrolls
+        text = session.text
+    }
 
     var body: some View {
         if scrolls {
@@ -272,7 +301,7 @@ private struct EditorPreview: View {
     }
 
     private var content: some View {
-        let blocks = session.kind.preview(session.text.text, postId: session.postId)
+        let blocks = session.kind.preview(text.text, postId: session.postId)
         return VStack(alignment: .leading, spacing: 0) {
             if blocks.isEmpty {
                 MetaText("还没有内容")

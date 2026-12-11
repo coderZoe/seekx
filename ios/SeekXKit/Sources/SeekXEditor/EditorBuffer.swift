@@ -1,19 +1,19 @@
+import Combine
 import Foundation
-import Observation
 import SeekXCore
 import UIKit
 
 /// 编辑框里的字和选中范围，位置按 UTF-16 算。文字框在界面上时由文字框改：打字、输入法、撤销都按系统的来，
 /// 工具栏的改写也交给文字框只替换改动的那一段，撤销记录按一次小改动算；文字框不在界面上时直接改这里。onChange 在字变了以后调（草稿随写随存）
-@Observable
-public final class EditorBuffer {
-    public private(set) var text: String
+public final class EditorBuffer: ObservableObject {
+    @Published public private(set) var text: String
+    /// 选中范围：光标一动就变，界面上没有要跟着它重画的，不发通知
     public private(set) var selection: NSRange
-    private(set) var canUndo = false
-    private(set) var canRedo = false
+    /// 撤销、重做现在能不能按
+    let undoState = UndoState()
 
-    @ObservationIgnored weak var view: EditorTextView?
-    @ObservationIgnored var onChange: (() -> Void)?
+    weak var view: EditorTextView?
+    var onChange: (() -> Void)?
 
     public init(_ text: String = "") {
         self.text = text
@@ -72,8 +72,8 @@ public final class EditorBuffer {
 
     func syncUndo(_ view: UITextView) {
         let manager = view.undoManager
-        if canUndo != (manager?.canUndo ?? false) { canUndo = manager?.canUndo ?? false }
-        if canRedo != (manager?.canRedo ?? false) { canRedo = manager?.canRedo ?? false }
+        if undoState.canUndo != (manager?.canUndo ?? false) { undoState.canUndo = manager?.canUndo ?? false }
+        if undoState.canRedo != (manager?.canRedo ?? false) { undoState.canRedo = manager?.canRedo ?? false }
     }
 
     private var current: EditorText {
@@ -114,4 +114,10 @@ private func changedPart(_ old: NSString, _ new: NSString) -> (NSRange, String) 
     if suffix > 0, UTF16.isTrailSurrogate(old.character(at: old.length - suffix)) { suffix -= 1 }
     let range = NSRange(location: prefix, length: old.length - suffix - prefix)
     return (range, new.substring(with: NSRange(location: prefix, length: new.length - suffix - prefix)))
+}
+
+/// 撤销、重做现在能不能按：只在这两项变了时通知，工具栏盯着它，打字时工具栏不跟着重画
+final class UndoState: ObservableObject {
+    @Published fileprivate(set) var canUndo = false
+    @Published fileprivate(set) var canRedo = false
 }

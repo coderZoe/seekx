@@ -1,4 +1,3 @@
-import Observation
 import PhotosUI
 import SeekXCore
 import SeekXData
@@ -15,23 +14,22 @@ private let barHeight: CGFloat = 56
 
 /// 换自己的头像：读出选的图、用 app 自己的裁剪层裁、上传，传好后各处的头像跟着换。页面加上 `avatarChange(_:picking:)`，
 /// picking 变成 true 时打开相册选图；读图没成时的原因和传好后网页的原话交给 onToast
-@Observable
-public final class AvatarChange {
+public final class AvatarChange: ObservableObject {
     /// 选好、正在裁的头像原图，没在裁时为 nil
-    fileprivate(set) var source: AvatarSource?
+    @Published fileprivate(set) var source: AvatarSource?
     /// source 裁好的头像传好了，裁剪那一层看到后自己收起
-    fileprivate(set) var uploaded = false
+    @Published fileprivate(set) var uploaded = false
     /// 刚换好的头像，换好前为 nil
-    public private(set) var newAvatar: UIImage?
+    @Published public private(set) var newAvatar: UIImage?
     /// 正在读选的图
-    public private(set) var reading = false
+    @Published public private(set) var reading = false
     /// 正在上传
-    fileprivate(set) var sending = false
+    @Published fileprivate(set) var sending = false
     /// 裁剪那一层里的提示
     let toasts = ToastState()
 
-    @ObservationIgnored private let myProfile: MyProfile
-    @ObservationIgnored private let onToast: (Toast) -> Void
+    private let myProfile: MyProfile
+    private let onToast: (Toast) -> Void
 
     public init(myProfile: MyProfile, onToast: @escaping (Toast) -> Void) {
         self.myProfile = myProfile
@@ -87,7 +85,7 @@ extension View {
 }
 
 private struct AvatarChangeModifier: ViewModifier {
-    let change: AvatarChange
+    @ObservedObject var change: AvatarChange
     @Binding var picking: Bool
     @State private var picked: PhotosPickerItem?
 
@@ -111,7 +109,7 @@ private struct AvatarChangeModifier: ViewModifier {
 /// 上传时"完成"在转圈，传好后自己收起
 private struct AvatarCropper: View {
     let source: AvatarSource
-    let change: AvatarChange
+    @ObservedObject var change: AvatarChange
     @State private var box = CropBox()
     @EnvironmentObject private var modal: ModalPresentation
 

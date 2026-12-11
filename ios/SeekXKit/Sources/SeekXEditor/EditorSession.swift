@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXUI
 import SwiftUI

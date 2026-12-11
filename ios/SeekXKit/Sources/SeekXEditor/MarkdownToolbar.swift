@@ -61,7 +61,7 @@ public struct MarkdownToolbar: View {
     }
 
     public var body: some View {
-        MarkdownTools(buffer: buffer, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
+        MarkdownTools(buffer: buffer, undo: buffer.undoState, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
             VStack(spacing: 0) {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
                 ImageUploadStatus(uploads: uploads)
@@ -113,7 +113,7 @@ public struct MarkdownToolStrip: View {
     }
 
     public var body: some View {
-        MarkdownTools(buffer: buffer, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
+        MarkdownTools(buffer: buffer, undo: buffer.undoState, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
             HorizontalScroll {
                 HStack(spacing: 0) {
                     ForEach(Array((formatting ? inserts + formats : inserts).enumerated()), id: \.offset) { _, tool in
@@ -129,6 +129,8 @@ public struct MarkdownToolStrip: View {
 /// 当前账号还没授权图床时先确认授权；清空先确认；postSyntax 时最后多提示块和折叠
 private struct MarkdownTools<Content: View>: View {
     let buffer: EditorBuffer
+    /// 撤销、重做能不能按
+    @ObservedObject var undo: UndoState
     let uploads: ImageUploads
     let postSyntax: Bool
     let stickersOpen: Bool
@@ -178,8 +180,8 @@ private struct MarkdownTools<Content: View>: View {
             EditorTool(icon: Image(editor: .formatNumbers), label: "有序列表") { buffer.apply(.numbers) },
             EditorTool(icon: Image(editor: .formatTable), label: "表格") { buffer.apply(.table) },
             EditorTool(icon: Image(editor: .formatDivider), label: "分割线") { buffer.apply(.divider) },
-            EditorTool(icon: Image(editor: .undo), label: "撤销", enabled: buffer.canUndo, action: buffer.undo),
-            EditorTool(icon: Image(editor: .redo), label: "重做", enabled: buffer.canRedo, action: buffer.redo),
+            EditorTool(icon: Image(editor: .undo), label: "撤销", enabled: undo.canUndo, action: buffer.undo),
+            EditorTool(icon: Image(editor: .redo), label: "重做", enabled: undo.canRedo, action: buffer.redo),
             EditorTool(icon: Image(editor: .clear), label: "清空") { confirmingClear = true },
         ]
         if postSyntax {
@@ -218,10 +220,12 @@ private struct ToolRow<Trailing: View>: View {
 public struct InlineToolStrip: View {
     private let buffer: EditorBuffer
     private let chatTo: Int?
+    @ObservedObject private var undo: UndoState
 
     public init(buffer: EditorBuffer, chatTo: Int?) {
         self.buffer = buffer
         self.chatTo = chatTo
+        undo = buffer.undoState
     }
 
     public var body: some View {
@@ -237,8 +241,8 @@ public struct InlineToolStrip: View {
         }
         tools += [
             EditorTool(icon: Image(editor: .formatCode), label: "代码") { buffer.apply(.inlineCode) },
-            EditorTool(icon: Image(editor: .undo), label: "撤销", enabled: buffer.canUndo, action: buffer.undo),
-            EditorTool(icon: Image(editor: .redo), label: "重做", enabled: buffer.canRedo, action: buffer.redo),
+            EditorTool(icon: Image(editor: .undo), label: "撤销", enabled: undo.canUndo, action: buffer.undo),
+            EditorTool(icon: Image(editor: .redo), label: "重做", enabled: undo.canRedo, action: buffer.redo),
         ]
         return HStack(spacing: 0) {
             ForEach(Array(tools.enumerated()), id: \.offset) { _, tool in

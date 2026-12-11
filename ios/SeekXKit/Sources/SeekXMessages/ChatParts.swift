@@ -217,7 +217,7 @@ struct ChatRiskAlert: View {
 /// 底部的输入条：一条圆角长条，有字时右边出现发送按钮，跟着键盘上移；markdown 开着时上方有格式工具。
 /// short（横着拿手机）时输入框最多两行，格式工具在顶栏里，这里只写上传进度
 struct ChatInput: View {
-    let draft: EditorBuffer
+    @ObservedObject var draft: EditorBuffer
     let tools: EditorTools
     let markdown: Bool
     let short: Bool

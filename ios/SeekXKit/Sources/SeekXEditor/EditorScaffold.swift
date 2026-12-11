@@ -31,7 +31,7 @@ public struct EditorScaffold<Page: View>: View {
     private let toasts: ToastState
     private let floating: CGFloat
     private let page: (_ covered: CGFloat) -> Page
-    @State private var keyboard = KeyboardArea()
+    @StateObject private var keyboard = KeyboardArea()
     @State private var focused = false
     @State private var previewing = false
     @State private var stop = SheetStop.half
@@ -116,7 +116,7 @@ public struct EditorScaffold<Page: View>: View {
             previewing: $previewing,
             stickerArea: stickerArea,
             grip: halfAllowed,
-            canSubmit: !session.text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            needsText: true,
             submitting: submitting,
             onSubmit: onSubmit,
             onClose: onClose,

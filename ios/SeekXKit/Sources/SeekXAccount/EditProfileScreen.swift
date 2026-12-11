@@ -57,7 +57,7 @@ public struct EditProfileScreen: View {
             }
             ScrollView {
                 VStack(spacing: 0) {
-                    AvatarPicker(uid: user?.uid, newAvatar: model.avatar.newAvatar, busy: model.avatar.reading) { picking = true }
+                    AvatarPicker(uid: user?.uid, change: model.avatar) { picking = true }
                     IntroductionCard(introduction: introduction.loaded, failure: introduction.failure, onOpen: introduction.open, onRetry: introduction.load)
                 }
                 .frame(maxWidth: .infinity)
@@ -103,9 +103,11 @@ public struct EditProfileScreen: View {
 /// 头像和右下角的相机角标，点了选图；刚换好时显示裁好的那张（newAvatar）
 private struct AvatarPicker: View {
     let uid: Int?
-    let newAvatar: UIImage?
-    let busy: Bool
+    @ObservedObject var change: AvatarChange
     let onPick: () -> Void
+
+    private var newAvatar: UIImage? { change.newAvatar }
+    private var busy: Bool { change.reading }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -174,9 +176,18 @@ private struct FieldLayer: View {
     let editor: IntroductionEditor
     let uid: Int?
     let name: String
+    @ObservedObject private var text: EditorBuffer
     @State private var focused = false
     @FocusState private var bioFocused: Bool
     @EnvironmentObject private var modal: ModalPresentation
+
+    init(field: IntroductionField, editor: IntroductionEditor, uid: Int?, name: String) {
+        self.field = field
+        self.editor = editor
+        self.uid = uid
+        self.name = name
+        text = editor.text
+    }
 
     var body: some View {
         ZStack {
@@ -193,8 +204,7 @@ private struct FieldLayer: View {
     }
 
     private var page: some View {
-        let text = editor.text
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             TopBar(centered: false, color: Theme.groupedBackground) {
                 Text(field.title).textStyle(.titleLarge).padding(.leading, 4)
             } navigation: {
