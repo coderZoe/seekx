@@ -45,10 +45,9 @@ public struct RoleTags: View {
     }
 
     public var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        HorizontalScroll {
             HStack(spacing: roleGap) { RoleMarks(roles, onDark: onDark) }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 }
 

@@ -406,10 +406,9 @@ private struct SheetTabs: View {
     @Namespace private var indicator
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        HorizontalScroll {
             tabs.padding(.horizontal, tabEdge)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .background {
             ZStack {
                 Rectangle().fill(behind)

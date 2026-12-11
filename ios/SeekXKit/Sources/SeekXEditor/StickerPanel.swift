@@ -32,7 +32,7 @@ struct StickerPanel: View {
                 .padding(8)
             }
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            ScrollView(.horizontal, showsIndicators: false) {
+            HorizontalScroll {
                 HStack(spacing: 4) {
                     ForEach(groups, id: \.name) { item in
                         TextTab(item.name, selected: item.name == groups[selected].name) { onGroup(item.name) }
@@ -40,7 +40,6 @@ struct StickerPanel: View {
                 }
                 .padding(.horizontal, 8)
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
         .background(Theme.surfaceContainerLow, ignoresSafeAreaEdges: .bottom)
     }

@@ -290,7 +290,7 @@ private struct ContentTable: View {
         let columns = rows.map(\.count).max() ?? 0
         if columns > 0 {
             let cellWidth = max(tableMinCellWidth, width / CGFloat(columns))
-            ScrollView(.horizontal) {
+            HorizontalScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                         if rowIndex > 0 {
@@ -313,8 +313,6 @@ private struct ContentTable: View {
                     }
                 }
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .clipShape(RoundedRectangle(cornerRadius: boxRadius))
             .overlay(RoundedRectangle(cornerRadius: boxRadius).strokeBorder(Theme.hairline, lineWidth: 1))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -434,7 +432,7 @@ private struct ContentTabs: View {
     var body: some View {
         let selected = context.blockStates.selectedTab(key)
         VStack(alignment: .leading, spacing: 0) {
-            ScrollView(.horizontal) {
+            HorizontalScroll {
                 HStack(spacing: 0) {
                     ForEach(Array(tabs.enumerated()), id: \.offset) { index, tab in
                         TabTitle(title: tab.title, selected: index == selected) { context.blockStates.selectTab(key, index) }
@@ -442,8 +440,6 @@ private struct ContentTabs: View {
                 }
                 .padding(.horizontal, 6)
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .background(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
             if tabs.indices.contains(selected) {
                 Blocks(blocks: tabs[selected].blocks, key: "\(key)/\(selected)", context: context)

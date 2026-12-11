@@ -126,14 +126,13 @@ public struct MarkdownToolStrip: View {
 
     public var body: some View {
         MarkdownTools(buffer: buffer, uploads: uploads, postSyntax: postSyntax, stickersOpen: stickersOpen, onStickers: onStickers) { inserts, formats, alertFold in
-            ScrollView(.horizontal, showsIndicators: false) {
+            HorizontalScroll {
                 HStack(spacing: 0) {
                     ForEach(Array((formatting ? inserts + formats : inserts).enumerated()), id: \.offset) { _, tool in
                         ToolButton(tool: tool, buffer: buffer, alertFold: alertFold)
                     }
                 }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
     }
 }

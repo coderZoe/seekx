@@ -32,15 +32,13 @@ struct CodeBlockView: View {
             .padding(.leading, 12)
             .padding(.trailing, 4)
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            ScrollView(.horizontal) {
+            HorizontalScroll {
                 Text(styled)
                     .textStyle(.code)
                     .foregroundStyle(textColor)
                     .fixedSize()
                     .padding(12)
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(terminal ? Theme.terminalBackground : Theme.fill)

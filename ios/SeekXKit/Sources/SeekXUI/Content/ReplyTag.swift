@@ -31,9 +31,7 @@ public struct ReplyTag: View {
 
     public var body: some View {
         CappedWidth(maxWidth: tagMaxWidth) {
-            ScrollView(.horizontal) { segments }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            HorizontalScroll { segments }
         }
         .background(Theme.chipFill(Theme.primary), in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.chipBorder(Theme.primary), lineWidth: 1))

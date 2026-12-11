@@ -204,7 +204,7 @@ private struct CardContent: View {
     var body: some View {
         ViewThatFits(in: .vertical) {
             content
-            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+            ScrollView { content }
         }
     }
 

@@ -203,7 +203,7 @@ struct FloorHead: View {
                         .transition(.opacity)
                 }
                 if comment.author.isOp || !comment.author.roles.isEmpty || comment.pinned || hot {
-                    ScrollView(.horizontal) {
+                    HorizontalScroll {
                         HStack(spacing: nameLineGap) {
                             if comment.author.isOp {
                                 Tag("楼主", color: Theme.onPrimaryContainer, background: Theme.primaryContainer, size: .compact)
@@ -217,8 +217,6 @@ struct FloorHead: View {
                             RoleMarks(comment.author.roles, size: .compact)
                         }
                     }
-                    .scrollIndicators(.hidden)
-                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .layoutValue(key: NameLinePartKey.self, value: .tags)
                 }
             }

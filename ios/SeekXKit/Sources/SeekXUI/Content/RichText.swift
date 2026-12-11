@@ -221,17 +221,13 @@ private struct RichTextView: UIViewRepresentable {
         /// 上一次按多宽量出的大小，文字没变时同样的宽度不再量
         var measured: (width: CGFloat, size: CGSize)?
 
-        func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
-            guard case .link(let url) = textItem.content, url.scheme == linkScheme,
-                  let index = Int(url.absoluteString.dropFirst(linkScheme.count + 1)), links.indices.contains(index) else { return nil }
-            let link = links[index]
-            let open = open
-            let range = textItem.range
-            return UIAction { [weak textView] _ in open(link, textView?.cardAnchor(for: range)) }
-        }
-
-        func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
-            nil
+        /// 点了文字里可点的地方就交给 open；别的情况（长按、预览）都不交给系统，系统自己的菜单不弹
+        func textView(_ textView: UITextView, shouldInteractWith url: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
+            if interaction == .invokeDefaultAction, url.scheme == linkScheme,
+               let index = Int(url.absoluteString.dropFirst(linkScheme.count + 1)), links.indices.contains(index) {
+                open(links[index], textView.cardAnchor(for: characterRange))
+            }
+            return false
         }
     }
 }

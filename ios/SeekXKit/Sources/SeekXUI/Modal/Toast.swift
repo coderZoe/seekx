@@ -74,7 +74,7 @@ public struct ToastHost: View {
                     .id(toast.id)
                     .transition(.asymmetric(insertion: Self.rise.animation(enterAnimation), removal: Self.rise.animation(exitAnimation)))
                     .task(id: toast.id) {
-                        AccessibilityNotification.Announcement(toast.text).post()
+                        UIAccessibility.post(notification: .announcement, argument: toast.text)
                         try? await Task.sleep(for: toast.undo == nil ? toastDuration : toastUndoDuration)
                         // 这里先撤下时不收起，由接着显示它的地方计时
                         guard !Task.isCancelled else { return }
