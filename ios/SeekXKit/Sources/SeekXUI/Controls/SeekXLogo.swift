@@ -78,6 +78,7 @@ public struct SeekXLogo: View {
         .task(id: moving) {
             guard moving else { return }
             try? await Task.sleep(for: spinDelay)
+            guard !Task.isCancelled else { return }
             spunAt = .now
         }
         .accessibilityHidden(true)

@@ -76,6 +76,8 @@ public struct ToastHost: View {
                     .task(id: toast.id) {
                         AccessibilityNotification.Announcement(toast.text).post()
                         try? await Task.sleep(for: toast.undo == nil ? toastDuration : toastUndoDuration)
+                        // 这里先撤下时不收起，由接着显示它的地方计时
+                        guard !Task.isCancelled else { return }
                         owner.dismiss(toast)
                     }
                 }
