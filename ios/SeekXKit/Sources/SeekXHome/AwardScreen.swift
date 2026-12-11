@@ -1,15 +1,13 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
 import SwiftUI
 
 /// 推荐阅读：排序和帖子，登录或退出后重新取
-@Observable
-final class AwardModel {
-    private(set) var sort = Sort.replyTime
-    @ObservationIgnored private(set) var posts: PagedList<PostSummary, Int>!
-    @ObservationIgnored private var watching: Task<Void, Never>?
+final class AwardModel: ObservableObject {
+    @Published private(set) var sort = Sort.replyTime
+    private(set) var posts: PagedList<PostSummary, Int>!
+    private var watching: Task<Void, Never>?
 
     init(forum: Forum) {
         posts = PagedList(id: \.id, errorText: { $0.userMessage }) { [weak self] page in
@@ -45,7 +43,7 @@ public struct AwardScreen: View {
     private let reselected: Int
     private let onBack: (() -> Void)?
     private let onOpenPost: (PostSummary) -> Void
-    @State private var model: AwardModel
+    @StateObject private var model: AwardModel
     @State private var ownToasts = ToastState()
     @State private var scrolled = false
 
@@ -66,7 +64,7 @@ public struct AwardScreen: View {
         self.reselected = reselected
         self.onBack = onBack
         self.onOpenPost = onOpenPost
-        _model = State(initialValue: AwardModel(forum: forum))
+        _model = StateObject(wrappedValue: AwardModel(forum: forum))
     }
 
     public var body: some View {

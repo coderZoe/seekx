@@ -1,29 +1,28 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
 
 /// 首页搜索：框里的字和搜什么、正在看哪次搜索的结果（帖子或人）、搜索历史在不在删除状态。和搜索层一起建、一起去掉
-@Observable
-final class SearchModel {
-    private(set) var input = ""
-    private(set) var scope = SearchScope.posts(category: nil)
+final class SearchModel: ObservableObject {
+    @Published private(set) var input = ""
+    @Published private(set) var scope = SearchScope.posts(category: nil)
 
     /// 正在看结果的那次搜索，nil 是在打字、看搜索历史
-    private(set) var shown: SearchEntry?
+    @Published private(set) var shown: SearchEntry?
 
     /// 搜索历史在删除状态：每条带 ×，点条目不搜
-    var editingHistory = false
+    @Published var editingHistory = false
 
-    @ObservationIgnored private(set) var posts: PagedList<PostSummary, Int>!
+    private(set) var posts: PagedList<PostSummary, Int>!
 
     /// 找到的人，nil 是还没找过
-    private(set) var members: [MemberSummary]?
-    private(set) var membersError: String?
-    private(set) var membersLoading = false
+    @Published private(set) var members: [MemberSummary]?
+    @Published private(set) var membersError: String?
+    @Published private(set) var membersLoading = false
 
-    @ObservationIgnored private let forum: Forum
-    @ObservationIgnored private var finding: Task<Void, Never>?
+    private let forum: Forum
+    private var finding: Task<Void, Never>?
 
     init(forum: Forum) {
         self.forum = forum

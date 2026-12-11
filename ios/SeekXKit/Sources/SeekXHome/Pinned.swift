@@ -48,7 +48,7 @@ private struct Carousel: View {
     let posts: [PostSummary]
     let marked: Records<Int, Visit>
     let onOpenPost: (PostSummary) -> Void
-    @State private var state = PinnedCarouselState()
+    @StateObject private var state = PinnedCarouselState()
     @State private var onScreen = false
     @Environment(\.scenePhase) private var scenePhase
 

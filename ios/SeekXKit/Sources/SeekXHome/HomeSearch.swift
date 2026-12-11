@@ -24,7 +24,7 @@ public struct HomeSearch: View {
     private let onOpenPost: (PostSummary) -> Void
     private let onOpenProfile: (MemberSummary) -> Void
     private let onClose: () -> Void
-    @State private var model: SearchModel
+    @StateObject private var model: SearchModel
     @FocusState private var focused: Bool
 
     public init(
@@ -42,7 +42,7 @@ public struct HomeSearch: View {
         self.onOpenPost = onOpenPost
         self.onOpenProfile = onOpenProfile
         self.onClose = onClose
-        _model = State(initialValue: SearchModel(forum: forum))
+        _model = StateObject(wrappedValue: SearchModel(forum: forum))
     }
 
     public var body: some View {

@@ -14,11 +14,10 @@ private let slideCurve = TimingCurve(0.4, 0, 0.2, 1)
 
 /// 轮播翻到了哪：current 是正显示第几个帖子，小圆点跟着它；round 在每次停下来、或者到点时手指按着没换时加一，自动换的计时从这时重新算。
 /// 翻页的视图把自己登记在这里，计时到了由它换下一个
-@Observable
-final class PinnedCarouselState {
-    fileprivate(set) var current = 0
-    fileprivate(set) var round = 0
-    @ObservationIgnored fileprivate weak var pager: PinnedPagerView?
+final class PinnedCarouselState: ObservableObject {
+    @Published fileprivate(set) var current = 0
+    @Published fileprivate(set) var round = 0
+    fileprivate weak var pager: PinnedPagerView?
 
     /// 换下一个；手指按着、拖着、滑着时不换，计时从头算
     func advance() {

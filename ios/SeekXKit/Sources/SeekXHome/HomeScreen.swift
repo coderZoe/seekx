@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -11,14 +10,13 @@ struct HomeView: Hashable {
 }
 
 /// 首页：在看什么、它的帖子，和第一页最上面轮流显示的置顶帖
-@Observable
-final class HomeModel {
-    private(set) var view = HomeView()
-    private(set) var rotating: [PostSummary] = []
-    @ObservationIgnored private(set) var posts: PagedList<PostSummary, Int>!
-    @ObservationIgnored private let forum: Forum
-    @ObservationIgnored private var watching: Task<Void, Never>?
-    @ObservationIgnored private var watchingSections: Task<Void, Never>?
+final class HomeModel: ObservableObject {
+    @Published private(set) var view = HomeView()
+    @Published private(set) var rotating: [PostSummary] = []
+    private(set) var posts: PagedList<PostSummary, Int>!
+    private let forum: Forum
+    private var watching: Task<Void, Never>?
+    private var watchingSections: Task<Void, Never>?
 
     init(forum: Forum) {
         self.forum = forum
@@ -77,7 +75,7 @@ public struct HomeScreen: View {
     private let onSearch: () -> Void
     private let onOpenPost: (PostSummary) -> Void
     private let reselected: Int
-    @State private var model: HomeModel
+    @StateObject private var model: HomeModel
     @State private var drawerOpen = false
     @State private var scrolled = false
 
@@ -98,7 +96,7 @@ public struct HomeScreen: View {
         self.onSearch = onSearch
         self.reselected = reselected
         self.onOpenPost = onOpenPost
-        _model = State(initialValue: HomeModel(forum: forum))
+        _model = StateObject(wrappedValue: HomeModel(forum: forum))
     }
 
     public var body: some View {
