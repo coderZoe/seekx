@@ -530,10 +530,6 @@ private struct ReactionButton: View {
         .onChange(of: active) { now in
             if now, !reduceMotion { withAnimation(.linear(duration: popDuration)) { pops += 1 } }
         }
-        .task { // TEMPTEST：带 POP_TEST 启动时每 1.5 秒自己弹一下，看动画
-            guard ProcessInfo.processInfo.environment["POP_TEST"] != nil else { return } // TEMPTEST
-            while !Task.isCancelled { try? await Task.sleep(for: .seconds(1.5)); withAnimation(.linear(duration: popDuration)) { pops += 1 } } // TEMPTEST
-        } // TEMPTEST
     }
 
     private var face: some View {
