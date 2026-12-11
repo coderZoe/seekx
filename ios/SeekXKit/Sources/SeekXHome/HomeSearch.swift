@@ -55,10 +55,10 @@ public struct HomeSearch: View {
         .overlay { ToastHost(toasts) }
         .onAppear { focused = true }
         // 看着结果时点回框里：回到打字
-        .onChange(of: focused) { _, now in
+        .onChange(of: focused) { now in
             if now, model.shown != nil { model.backToTyping() }
         }
-        .onChange(of: model.shown) { _, now in
+        .onChange(of: model.shown) { now in
             if now != nil { focused = false }
         }
         .task {
@@ -197,7 +197,7 @@ private struct SearchHistoryPanel: View {
                 .padding(.horizontal, 16)
             }
         }
-        .onChange(of: entries.isEmpty) { _, empty in
+        .onChange(of: entries.isEmpty) { empty in
             if empty { editing = false }
         }
         .modal(isPresented: $confirming) {

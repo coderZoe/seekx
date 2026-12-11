@@ -182,7 +182,7 @@ private struct FieldLayer: View {
                 page.transition(.move(edge: .bottom))
             }
         }
-        .onChange(of: editor.saved) { _, now in
+        .onChange(of: editor.saved) { now in
             if now { modal.dismiss() }
         }
         .onPresented {

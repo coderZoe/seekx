@@ -27,12 +27,16 @@ public struct VerificationHost: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: verification.asking.map(\.view), initial: true) { _, _ in
-            if shown == nil, let next = verification.asking.first { shown = ShownPage(page: next) }
-        }
+        .onAppear(perform: showNext)
+        .onChange(of: verification.asking.map(\.view)) { _ in showNext() }
         .modal(item: closing) { shown in
             VerificationCard(page: shown.page, asked: verification.asking.contains { $0 === shown.page })
         }
+    }
+
+    /// 没在显示卡片、又有页面在等用户点时，显示排在最前的那一页
+    private func showNext() {
+        if shown == nil, let next = verification.asking.first { shown = ShownPage(page: next) }
     }
 
     /// 卡片收起：没通过就收起的（点了取消、点了外面）算用户取消
@@ -69,7 +73,7 @@ private struct VerificationCard: View {
             .background(Theme.groupedCard, in: RoundedRectangle(cornerRadius: cardRadius))
             .padding(cardPadding)
         }
-        .onChange(of: asked) { _, asking in
+        .onChange(of: asked) { asking in
             if !asking { modal.dismiss() }
         }
     }

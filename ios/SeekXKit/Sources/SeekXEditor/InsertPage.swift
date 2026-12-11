@@ -231,7 +231,7 @@ private struct VotePage: View {
             ])
         }
         .onPresented { focus = .title }
-        .onChange(of: votes.created) { modal.dismiss(then: onDone) }
+        .onChange(of: votes.created) { _ in modal.dismiss(then: onDone) }
     }
 
     private func check() {

@@ -197,7 +197,7 @@ public struct ChatScreen: View {
         .task(id: watching) {
             if watching { await model.shown() }
         }
-        .onChange(of: model.chat?.messages.last?.id) {
+        .onChange(of: model.chat?.messages.last?.id) { _ in
             if watching { model.markViewed() }
         }
     }

@@ -190,11 +190,15 @@ private struct NotificationsWatch: ViewModifier {
                 forum.inboxAlerts.foreground = active
                 if active { await forum.inboxAlerts.watchSeen() }
             }
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase) { phase in
                 if phase == .background { notifications.schedule() }
             }
-            .onChange(of: forum.login.session.account?.uid) { notifications.accountChanged() }
-            .onChange(of: forum.inboxAlerts.allRead, initial: true) { _, kinds in notifications.clear(kinds) }
-            .onChange(of: forum.settings.mutedKinds, initial: true) { _, kinds in notifications.clear(kinds) }
+            .onChange(of: forum.login.session.account?.uid) { _ in notifications.accountChanged() }
+            .onAppear {
+                notifications.clear(forum.inboxAlerts.allRead)
+                notifications.clear(forum.settings.mutedKinds)
+            }
+            .onChange(of: forum.inboxAlerts.allRead) { notifications.clear($0) }
+            .onChange(of: forum.settings.mutedKinds) { notifications.clear($0) }
     }
 }

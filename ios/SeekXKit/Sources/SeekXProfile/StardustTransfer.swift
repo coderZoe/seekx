@@ -139,7 +139,7 @@ struct TransferPanel: View {
                 .disabled(model.amount == nil)
                 .padding(.top, 22)
         }
-        .onChange(of: model.sent) { _, sent in
+        .onChange(of: model.sent) { sent in
             if sent { modal.dismiss() }
         }
         .modal(item: Binding(get: { model.receiver }, set: { model.receiver = $0 })) { receiver in

@@ -52,9 +52,10 @@ struct AppRoot: View {
         }
         .environment(\.siteImageFile) { [images = forum.images] in await images.original($0) }
         .environment(\.siteImageVersion) { [images = forum.images] in images.versions[$0] ?? 0 }
-        .onChange(of: sizeClass, initial: true) { _, size in nav.split = size == .regular }
+        .onAppear { nav.split = sizeClass == .regular }
+        .onChange(of: sizeClass) { nav.split = $0 == .regular }
         // 换了账号（登录、退出、切换）时，旧账号下打开的页面和用户卡片都关掉：手机上换账号时本来就没有打开的页面，分两栏时右栏可能还开着
-        .onChange(of: forum.login.session.account?.uid) { nav.closeAll() }
+        .onChange(of: forum.login.session.account?.uid) { _ in nav.closeAll() }
         // 登录着的账号刚失效时提示一声
         .task {
             for await _ in forum.login.expirations() { appToasts.show(.hint(SessionState.expiredMessage)) }
@@ -65,18 +66,8 @@ struct AppRoot: View {
             if scenePhase == .active { await forum.unread.watch() }
         }
         .messageNotifications(notifications, forum: forum)
-        // 点开了系统通知：回到主页面的消息页，打开那一种通知列表或那个人的私信
-        .onChange(of: notifications.opened, initial: true) { _, target in
-            guard let target else { return }
-            nav.closeAll()
-            nav.tab = .messages
-            switch target {
-            case .notices(let tab): nav.open(.notices(tab), from: .list)
-            case .chat(let uid, let name): nav.open(.chat(uid: uid, name: name), from: .list)
-            case .messages: break
-            }
-            notifications.handled()
-        }
+        .onAppear { openNotification(notifications.opened) }
+        .onChange(of: notifications.opened, perform: openNotification)
     }
 
     /// 一栏：主页面上压着打开的页面
@@ -110,6 +101,18 @@ struct AppRoot: View {
         }
     }
 
+    /// 点开了系统通知：回到主页面的消息页，打开那一种通知列表或那个人的私信
+    private func openNotification(_ target: NotificationTarget?) {
+        guard let target else { return }
+        nav.closeAll()
+        nav.tab = .messages
+        switch target {
+        case .notices(let tab): nav.open(.notices(tab), from: .list)
+        case .chat(let uid, let name): nav.open(.chat(uid: uid, name: name), from: .list)
+        case .messages: break
+        }
+        notifications.handled()
+    }
 }
 
 /// 压在主页面上的一页；从这一页再打开的页面开在它所在的那一栏，在最上面时显示 app 最外层的提示

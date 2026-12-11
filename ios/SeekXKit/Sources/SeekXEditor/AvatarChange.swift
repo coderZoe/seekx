@@ -94,7 +94,7 @@ private struct AvatarChangeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
-            .onChange(of: picked) { _, item in
+            .onChange(of: picked) { item in
                 guard let item else { return }
                 change.open(item)
                 picked = nil
@@ -122,7 +122,7 @@ private struct AvatarCropper: View {
             }
         }
         .statusBarHidden()
-        .onChange(of: change.uploaded) { _, now in
+        .onChange(of: change.uploaded) { now in
             if now { modal.dismiss() }
         }
     }

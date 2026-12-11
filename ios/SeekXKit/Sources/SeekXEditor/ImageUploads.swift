@@ -114,7 +114,7 @@ public struct ImageAuthDialog: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .onChange(of: auth.successes) { modal.dismiss(then: onAuthorized) }
+        .onChange(of: auth.successes) { _ in modal.dismiss(then: onAuthorized) }
     }
 }
 

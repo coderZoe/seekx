@@ -85,7 +85,7 @@ public struct LoginScreen: View {
             model.open()
             appeared = true
         }
-        .onChange(of: model.finished) { _, done in if done { onClose() } }
+        .onChange(of: model.finished) { done in if done { onClose() } }
         .modal(item: $web) { way in
             LoginWebPage(forum: forum, way: way) { onClose() }
         }
@@ -366,7 +366,7 @@ private struct CodeBoxes: View {
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
         .onAppear { focused = true }
-        .onChange(of: code) { _, typed in
+        .onChange(of: code) { typed in
             let digits = String(typed.filter(\.isNumber).prefix(length))
             if digits != typed { code = digits }
             if digits.count == length { onFilled() }

@@ -123,7 +123,8 @@ public struct HomeScreen: View {
             CategoryDrawer(categories: forum.categories.all, selected: model.view.category, onSelect: model.selectCategory)
         }
         .retriesBlockList(forum.blocks)
-        .onChange(of: model.view.category?.key, initial: true) { _, key in onCategory(key) }
+        .onAppear { onCategory(model.view.category?.key) }
+        .onChange(of: model.view.category?.key, perform: onCategory)
     }
 }
 

@@ -27,7 +27,7 @@ struct PostGallery: View {
                 emptyPages += 1
                 feed.loadNext()
             }
-            .onChange(of: images.count) { emptyPages = 0 }
+            .onChange(of: images.count) { _ in emptyPages = 0 }
         } else {
             ImageViewer(url: at.url)
         }

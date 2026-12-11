@@ -181,7 +181,7 @@ public struct ImageHostScreen: View {
         .background(Theme.surface)
         .overlay { ToastHost(model.toasts) }
         .photosPicker(isPresented: $picking, selection: $picked, selectionBehavior: .ordered, matching: .images)
-        .onChange(of: picked) { _, items in
+        .onChange(of: picked) { items in
             guard !items.isEmpty else { return }
             model.upload(items)
             picked = []
@@ -198,7 +198,8 @@ public struct ImageHostScreen: View {
                 DialogAction("删除", destructive: true) { model.delete(doomed.images.map(\.id)) },
             ])
         }
-        .onChange(of: model.authorized, initial: true) { model.authorizationChanged() }
+        .onAppear(perform: model.authorizationChanged)
+        .onChange(of: model.authorized) { _ in model.authorizationChanged() }
     }
 
     @ViewBuilder

@@ -113,7 +113,7 @@ public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { rowWidth = $0 }
             .closesSwipe(in: group, except: AnyHashable(id))
             .onReach(rowWidth, of: offset, perform: execute)
-            .onChange(of: group.open) { _, open in
+            .onChange(of: group.open) { open in
                 if open != AnyHashable(id), offset > 0 { withAnimation(slide) { offset = 0 } }
             }
     }

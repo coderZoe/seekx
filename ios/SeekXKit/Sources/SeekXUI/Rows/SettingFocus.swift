@@ -43,14 +43,21 @@ private struct SettingFocusSource: ViewModifier {
     let request: SettingFocusRequest?
     let proxy: ScrollViewProxy
     @State private var presented = false
+    @State private var scrolledRound: Int?
 
     func body(content: Content) -> some View {
         content
             .environment(\.settingFocus, presented ? request : nil)
             .onPresented { presented = true }
-            .onChange(of: request, initial: true) { _, request in
-                if let request { proxy.scrollTo(SettingRowID(title: request.title), anchor: .center) }
-            }
+            .onAppear { scroll(to: request) }
+            .onChange(of: request) { scroll(to: $0) }
+    }
+
+    /// 滚到要闪的那一行；每一次请求只滚一次，从后面的页面回来时不再滚
+    private func scroll(to request: SettingFocusRequest?) {
+        guard let request, request.round != scrolledRound else { return }
+        scrolledRound = request.round
+        proxy.scrollTo(SettingRowID(title: request.title), anchor: .center)
     }
 }
 

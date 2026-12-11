@@ -79,7 +79,7 @@ public struct EditorScaffold<Page: View>: View {
             }
         }
         .animation(sheetMotion, value: session?.id)
-        .onChange(of: session?.id, initial: true) { _, id in
+        .onChange(of: session?.id) { id in
             stop = .half
             dragged = 0
             previewing = false
@@ -136,7 +136,8 @@ public struct EditorScaffold<Page: View>: View {
         .frame(height: height)
         .offset(y: max(offset, 0))
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .onChange(of: proxy.frame(in: .global).maxY - body - stickerArea, initial: true) { _, top in panelTop = top }
+        .onAppear { panelTop = proxy.frame(in: .global).maxY - body - stickerArea }
+        .onChange(of: proxy.frame(in: .global).maxY - body - stickerArea) { panelTop = $0 }
     }
 
     /// 松手时停在哪：半屏往上甩过一半到整页，往下甩过半个面板收起；整页往下甩过一半回到半屏，甩到底收起

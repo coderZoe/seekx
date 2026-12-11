@@ -77,7 +77,8 @@ public struct PostScreen: View {
         }
         .feeAlert(model.privacy.fee)
         .task { model.open(floor: floor) }
-        .onChange(of: content.loaded, initial: true) { model.contentLoaded() }
+        .onAppear(perform: model.contentLoaded)
+        .onChange(of: content.loaded) { _ in model.contentLoaded() }
         .onDisappear { model.flushDrafts() }
     }
 

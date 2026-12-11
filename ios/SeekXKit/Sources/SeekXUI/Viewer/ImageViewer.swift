@@ -74,9 +74,8 @@ public struct ImageViewer: View {
         .opacity(modal.isShown ? 1 : 0)
         .statusBarHidden()
         .accessibilityAction(.escape) { modal.dismiss() }
-        .onChange(of: ReachState(page: settled, count: urls.count, loading: loadingMore), initial: true) { _, now in
-            if !now.loading, now.page == now.count - 1 { onReachEnd() }
-        }
+        .onAppear { reached(reach) }
+        .onChange(of: reach, perform: reached)
         .photoSaving($saving, toasts: toasts, copyable: copyable, onDelete: onDelete.map { delete in
             { [urls, modal] url in
                 guard let index = urls.firstIndex(of: url) else { return }
@@ -104,6 +103,15 @@ public struct ImageViewer: View {
             },
             dismiss: { modal.dismiss() }
         )
+    }
+
+    private var reach: ReachState {
+        ReachState(page: settled, count: urls.count, loading: loadingMore)
+    }
+
+    /// 停在最后一张、又没在往后取时，调 onReachEnd
+    private func reached(_ now: ReachState) {
+        if !now.loading, now.page == now.count - 1 { onReachEnd() }
     }
 }
 

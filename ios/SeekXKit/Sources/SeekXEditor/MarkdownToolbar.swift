@@ -162,7 +162,7 @@ private struct MarkdownTools<Content: View>: View {
                 ImageAuthDialog(auth: uploads.authorization) { picking = true }
             }
             .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: maxImages, selectionBehavior: .ordered, matching: .images)
-            .onChange(of: picked) { _, items in
+            .onChange(of: picked) { items in
                 guard !items.isEmpty else { return }
                 uploads.upload(items, into: buffer)
                 picked = []

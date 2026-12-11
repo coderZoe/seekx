@@ -63,7 +63,7 @@ public struct EditorPage<Accessory: View>: View {
                 page.transition(.move(edge: .bottom))
             }
         }
-        .onChange(of: sent) { _, now in
+        .onChange(of: sent) { now in
             if now { modal.dismiss(then: afterSent) }
         }
     }
@@ -94,7 +94,7 @@ public struct EditorPage<Accessory: View>: View {
         .onPresented {
             if startFocus == .title, titleText != nil { titleFocused = true } else { focused = true }
         }
-        .onChange(of: titleFocused) { _, now in
+        .onChange(of: titleFocused) { now in
             if now { keyboard.stickers = false }
         }
     }

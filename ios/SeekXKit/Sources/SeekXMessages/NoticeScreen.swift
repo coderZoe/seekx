@@ -218,7 +218,8 @@ public struct NoticeScreen: View {
         }
         .modal(item: $viewing) { ImageViewer(url: $0.url) }
         .task(id: forum.login.session.user?.uid) { model.open(for: forum.login.session.user?.uid) }
-        .onChange(of: model.all, initial: true) { model.see() }
+        .onAppear(perform: model.see)
+        .onChange(of: model.all) { _ in model.see() }
         .onDisappear { model.flush() }
     }
 

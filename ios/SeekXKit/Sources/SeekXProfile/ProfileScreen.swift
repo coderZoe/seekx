@@ -286,7 +286,7 @@ public struct ProfileScreen: View {
             TransferPanel(model: transfer, name: shownName ?? "uid \(uid)")
         }
         .task { model.open() }
-        .onChange(of: forum.myProfile.revision) {
+        .onChange(of: forum.myProfile.revision) { _ in
             if forum.login.session.isMe(uid) { model.profileChanged() }
         }
         .task(id: imageVersion(NodeSeek.avatarUrl(uid))) {

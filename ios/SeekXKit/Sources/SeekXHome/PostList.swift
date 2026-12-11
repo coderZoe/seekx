@@ -88,11 +88,11 @@ struct PostList: View {
                 }
                 // 列表一滚动、从头重新取，露着的"屏蔽"就合上
                 .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).minY }) { _ in swipes.close() }
-                .onChange(of: posts.refreshing) { _, refreshing in
+                .onChange(of: posts.refreshing) { refreshing in
                     if refreshing { swipes.close() }
                 }
                 .padding(.vertical, 6)
-                .onChange(of: reselected) {
+                .onChange(of: reselected) { _ in
                     withAnimation { proxy.scrollTo(listTop, anchor: .top) }
                     Task { await posts.refresh() }
                 }

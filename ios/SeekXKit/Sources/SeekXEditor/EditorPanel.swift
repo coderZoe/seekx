@@ -59,7 +59,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
                 }
             }
         }
-        .onChange(of: focused) { _, now in
+        .onChange(of: focused) { now in
             // 键盘弹出来了，表情面板让位
             if now { keyboard.stickers = false }
         }
