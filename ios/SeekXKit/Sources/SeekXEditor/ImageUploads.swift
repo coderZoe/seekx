@@ -87,7 +87,7 @@ public final class ImageHostAuth {
 public struct ImageAuthDialog: View {
     private let auth: ImageHostAuth
     private let onAuthorized: () -> Void
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     public init(auth: ImageHostAuth, onAuthorized: @escaping () -> Void = {}) {
         self.auth = auth

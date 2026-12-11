@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SwiftUI
 
@@ -87,10 +86,11 @@ extension OpenURLAction {
     }
 }
 
-/// 一页里图片和表情的原始尺寸：加载过一次就记住，滑回来时先按它占好位置；页面建一份，由正文组件记，只放在内存里
-@MainActor @Observable
-public final class ImageSizes {
-    private var sizes: [String: CGSize] = [:]
+/// 一页里图片和表情的原始尺寸：加载过一次就记住，滑回来时先按它占好位置；页面建一份，由正文组件记，只放在内存里。
+/// 带表情的文字盯着它，表情加载完记下尺寸后按原图大小重新排
+@MainActor
+public final class ImageSizes: ObservableObject {
+    @Published private var sizes: [String: CGSize] = [:]
 
     public init() {}
 
@@ -103,10 +103,10 @@ public final class ImageSizes {
 
 /// 正文里提示块、折叠块展开没有，标签页选中第几个，按块在页面里的位置（`ContentBlock` 的 key）记：
 /// 列表回收了这一行再显示出来时还是原来的样子；页面建一份，只放在内存里，没记过的照站点给的一开始的样子
-@MainActor @Observable
-public final class BlockStates {
-    private var open: [String: Bool] = [:]
-    private var tabs: [String: Int] = [:]
+@MainActor
+public final class BlockStates: ObservableObject {
+    @Published private var open: [String: Bool] = [:]
+    @Published private var tabs: [String: Int] = [:]
 
     public init() {}
 

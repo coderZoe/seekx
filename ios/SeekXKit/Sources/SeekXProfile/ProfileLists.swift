@@ -147,7 +147,7 @@ private struct Readme: View {
 
 /// 一页页往下取的卡片列表：第 1 页没到时画占位，没有内容时显示提示，有内容时一张张排下来，最后是加载中、出错或到底了
 private struct PagedCards<Item, Key, Bone: View, Card: View>: View {
-    let list: PagedList<Item, Key>
+    @ObservedObject var list: PagedList<Item, Key>
     let emptyText: String
     /// 两边留多宽
     let side: CGFloat

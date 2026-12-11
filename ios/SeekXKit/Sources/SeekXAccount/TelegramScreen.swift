@@ -139,7 +139,7 @@ public struct TelegramScreen: View {
 /// 从底部升起的面板，里面是 Telegram 自己的授权页；关掉面板就是不绑了
 private struct AuthPanel: View {
     let page: WKWebView
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         PagePanel(heightFraction: authPageHeight) {

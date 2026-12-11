@@ -179,7 +179,7 @@ private struct Purchase: View {
 
 /// 我的邀请码：第一页没到时是占位，没有时写一句，有时一个码一行，最后是加载中、出错或到底了
 private struct CodeList: View {
-    let codes: PagedList<InviteCode, Int>
+    @ObservedObject var codes: PagedList<InviteCode, Int>
     let onCopy: (InviteCode) -> Void
 
     var body: some View {

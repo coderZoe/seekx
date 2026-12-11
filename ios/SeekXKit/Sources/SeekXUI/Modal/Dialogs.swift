@@ -188,7 +188,7 @@ struct ModalLayer<Content: View>: View {
     let alignment: Alignment
     let transition: AnyTransition
     @ViewBuilder let content: Content
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         ZStack(alignment: alignment) {
@@ -216,7 +216,7 @@ struct ModalLayer<Content: View>: View {
 private struct ActionCell: View {
     let action: DialogAction
     let tall: Bool
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         Button {

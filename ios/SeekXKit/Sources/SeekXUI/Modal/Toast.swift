@@ -16,9 +16,9 @@ public struct Toast: Identifiable {
 }
 
 /// 一个页面的提示：同一时间只显示一条，新的直接顶掉还在显示的那条，被顶掉的不能再撤销
-@MainActor @Observable
-public final class ToastState {
-    public private(set) var current: Toast?
+@MainActor
+public final class ToastState: ObservableObject {
+    @Published public private(set) var current: Toast?
 
     public init() {}
 
@@ -55,14 +55,24 @@ private let exitAnimation = Animation.timingCurve(0.4, 0, 0.2, 1, duration: 0.2)
 public struct ToastHost: View {
     private let state: ToastState
     @Environment(\.appToasts) private var appToasts
-    @State private var keyboardShown = false
 
     public init(_ state: ToastState) {
         self.state = state
     }
 
     public var body: some View {
-        let owner = state.current == nil && appToasts?.current != nil ? appToasts ?? state : state
+        ToastLayer(page: state, app: appToasts ?? state)
+    }
+}
+
+/// 提示显示出来的那一层：page 是这一页的提示，app 是 app 最外层的（没交给这一页时就是 page），这一页自己没有提示时显示 app 的
+private struct ToastLayer: View {
+    @ObservedObject var page: ToastState
+    @ObservedObject var app: ToastState
+    @State private var keyboardShown = false
+
+    var body: some View {
+        let owner = page.current == nil && app.current != nil ? app : page
         GeometryReader { proxy in
             let atEdge = !keyboardShown && proxy.safeAreaInsets.bottom > 0
             ZStack(alignment: .bottom) {

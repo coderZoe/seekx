@@ -81,7 +81,7 @@ public struct LongPressMenu<Content: View>: View {
 private struct PressBarLayer: View {
     let bounds: CGRect
     let actions: [TextMenuAction]
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         GeometryReader { proxy in
@@ -106,7 +106,7 @@ private struct PressBarLayer: View {
 /// 一排按钮：浅色模式是深色胶囊，深色模式反过来；按钮之间隔一条细线
 private struct PressBar: View {
     let actions: [TextMenuAction]
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         HStack(spacing: 0) {

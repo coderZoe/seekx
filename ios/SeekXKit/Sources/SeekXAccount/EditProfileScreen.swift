@@ -174,7 +174,7 @@ private struct FieldLayer: View {
     let name: String
     @State private var focused = false
     @FocusState private var bioFocused: Bool
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         ZStack {

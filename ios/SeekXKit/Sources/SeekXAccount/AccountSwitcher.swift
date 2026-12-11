@@ -24,7 +24,7 @@ struct AccountSwitcher: View {
     @State private var switching: Int?
     @State private var managing = false
     @State private var removing: Removal?
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         let accounts = login.accounts

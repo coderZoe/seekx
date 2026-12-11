@@ -55,7 +55,7 @@ struct InsertPage<Form: View>: View {
     var actionBusy = false
     let onAction: () -> Void
     @ViewBuilder let form: () -> Form
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         ZStack {
@@ -187,7 +187,7 @@ private struct VotePage: View {
     @State private var problem: String?
     @State private var confirming = false
     @FocusState private var focus: VoteFocus?
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         InsertPage(title: "插入投票", action: "生成投票", actionBusy: votes.creating, onAction: check) {
@@ -259,7 +259,7 @@ private struct ReceivePage: View {
     @State private var description = NodeSeek.defaultReceiveDescription
     @State private var onetime = false
     @FocusState private var amountFocused: Bool
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         let snippet = payments.snippet(refId: refId, description: description, amount: amount, onetime: onetime)
@@ -295,7 +295,7 @@ private struct LotteryPage: View {
     let text: EditorBuffer
     let onDone: () -> Void
     @State private var form: LotteryForm
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     init(text: EditorBuffer, postId: Int, onDone: @escaping () -> Void) {
         self.text = text
@@ -378,7 +378,7 @@ private struct DateTimePanel: View {
     let title: String
     let onDone: (Date) -> Void
     @State private var chosen: Date
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     init(title: String, initial: Date, onDone: @escaping (Date) -> Void) {
         self.title = title

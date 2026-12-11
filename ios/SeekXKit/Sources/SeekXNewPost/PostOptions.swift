@@ -32,7 +32,7 @@ struct CategoryPanel: View {
     let categories: [SeekXCore.Category]
     let selected: String?
     let onPick: (SeekXCore.Category) -> Void
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         BottomPanel {

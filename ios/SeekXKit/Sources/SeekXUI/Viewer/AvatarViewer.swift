@@ -15,7 +15,7 @@ public struct AvatarViewer: View {
     @State private var dragged: CGFloat = 0
     @State private var saving: String?
     @State private var toasts = ToastState()
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     public init(uid: Int) {
         self.uid = uid

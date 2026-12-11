@@ -80,7 +80,7 @@ private struct LedgerPage<Record, Key, Row: View>: View {
     let title: String
     let amount: Int?
     let unit: String
-    let list: PagedList<Record, Key>
+    @ObservedObject var list: PagedList<Record, Key>
     let time: (Record) -> Date?
     let change: (Record) -> Int
     let onBack: () -> Void
@@ -138,7 +138,7 @@ private struct LedgerPage<Record, Key, Row: View>: View {
 
 /// 汇总卡下面的内容：第一页没到时是占位，没有内容时是提示，有内容时按天一张卡，最后是加载中、出错或到底了
 private struct Records<Record, Key, Row: View>: View {
-    let list: PagedList<Record, Key>
+    @ObservedObject var list: PagedList<Record, Key>
     let days: [Day<Record>]
     let row: (Record) -> Row
 

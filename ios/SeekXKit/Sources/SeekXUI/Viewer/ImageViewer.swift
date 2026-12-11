@@ -22,7 +22,7 @@ public struct ImageViewer: View {
     @State private var dragged: CGFloat = 0
     @State private var saving: String?
     @State private var toasts = ToastState()
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     /// 看一组图
     public init(

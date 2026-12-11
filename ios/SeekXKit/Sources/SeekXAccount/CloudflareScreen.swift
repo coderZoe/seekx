@@ -238,7 +238,7 @@ private struct AddAddress: View {
     @State private var text = ""
     @State private var problem: String?
     @FocusState private var focused: Bool
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         AlertDialog(title: "添加地址", actions: [

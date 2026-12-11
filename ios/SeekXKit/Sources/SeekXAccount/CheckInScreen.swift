@@ -165,7 +165,7 @@ private struct Status: View {
 
 /// 排行榜：第一页没到时是占位，出错时写原因能重试，有人时一张卡，最后是加载中、出错或到底了；名次格一样宽，放得下已经列出的最后一名
 private struct Ranks: View {
-    let list: PagedList<CheckInEntry, Int>
+    @ObservedObject var list: PagedList<CheckInEntry, Int>
     let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
 
     var body: some View {

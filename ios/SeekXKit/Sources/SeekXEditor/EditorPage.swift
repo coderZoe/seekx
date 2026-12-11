@@ -27,7 +27,7 @@ public struct EditorPage<Accessory: View>: View {
     private let toasts: ToastState
     private let startFocus: StartFocus
     private let accessory: () -> Accessory
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
     @State private var keyboard = KeyboardArea()
     @State private var focused = false
     @State private var previewing = false

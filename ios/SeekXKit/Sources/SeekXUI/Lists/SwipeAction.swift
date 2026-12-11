@@ -11,10 +11,10 @@ private let slide = Animation.spring(response: 0.3, dampingFraction: 1)
 private let pin = Animation.spring(response: 0.2, dampingFraction: 1)
 
 /// 一个列表里的左滑：同一时间只有一项露着操作，开始拖另一项时前一项合上；列表滚动、从头重新取时由列表调 `close()`
-@MainActor @Observable
-public final class SwipeGroup {
+@MainActor
+public final class SwipeGroup: ObservableObject {
     /// 露着操作或正被拖着的那一项
-    fileprivate var open: AnyHashable?
+    @Published fileprivate var open: AnyHashable?
 
     public init() {}
 
@@ -32,7 +32,16 @@ extension View {
 
     /// group 里露着操作的不是 owner 时，点这里只是把它合上
     fileprivate func closesSwipe(in group: SwipeGroup, except owner: AnyHashable?) -> some View {
-        overlay {
+        modifier(ClosesSwipe(group: group, owner: owner))
+    }
+}
+
+private struct ClosesSwipe: ViewModifier {
+    @ObservedObject var group: SwipeGroup
+    let owner: AnyHashable?
+
+    func body(content: Content) -> some View {
+        content.overlay {
             if let open = group.open, open != owner {
                 Color.clear
                     .contentShape(Rectangle())
@@ -49,7 +58,7 @@ extension View {
 /// 松手时按速度算出会滑到哪，和系统的左滑一样：过了执行线就整个滑出去，过了操作宽度的一半就露出操作，否则合上；拖着时内容整个拉出去也执行
 public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
     private let id: ID
-    private let group: SwipeGroup
+    @ObservedObject private var group: SwipeGroup
     private let label: String
     private let icon: Image?
     private let color: ThemeColor

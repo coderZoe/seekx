@@ -22,7 +22,7 @@ let listTop = "top"
 /// 连续滑动的帖子列表：最上面是轮播置顶，下面是按 filter 显示的帖子，看过的（marked）标题淡一些，普通帖子能左滑屏蔽；
 /// refreshable 为 true 时能下拉刷新，滑到快底时接着取；highlight 是搜索的词，标题里的这些词用主题色标出来
 struct PostList: View {
-    let posts: PagedList<PostSummary, Int>
+    @ObservedObject var posts: PagedList<PostSummary, Int>
     let rotating: [PostSummary]
     let filter: PostFilter
     let marked: Records<Int, Visit>
@@ -240,7 +240,7 @@ private struct PostCardBone: View {
 
 /// 还没有能显示的帖子时占满页面的状态：出错时写原因；没有下一页了写"没有帖子"；其余时候画占位，接着取下一页
 private struct PageStatus: View {
-    let posts: PagedList<PostSummary, Int>
+    @ObservedObject var posts: PagedList<PostSummary, Int>
 
     var body: some View {
         if let error = posts.error {

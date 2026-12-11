@@ -13,7 +13,7 @@ struct LoginWebPage: View {
     let forum: Forum
     let way: WebSignIn
     let onLoggedIn: () -> Void
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
     @State private var generation = 0
     @State private var reachable: Bool?
 

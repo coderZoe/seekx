@@ -37,7 +37,7 @@ public struct RefreshScroll<Content: View>: View {
     @Binding private var scrolled: Bool
     private let refresh: (() async -> Void)?
     private let content: (ScrollViewProxy) -> Content
-    @State private var pull = PullRefresh()
+    @StateObject private var pull = PullRefresh()
 
     public init(
         indicatorTop: CGFloat = 0,

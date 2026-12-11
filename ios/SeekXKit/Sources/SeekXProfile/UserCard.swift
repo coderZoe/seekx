@@ -52,7 +52,7 @@ public struct UserCard: View {
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onMessage: (_ uid: Int, _ name: String?) -> Void
     @State private var model: UserCardModel
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     public init(
         forum: Forum,

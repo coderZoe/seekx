@@ -55,7 +55,7 @@ private struct PopupMenuAnchor<Items: View>: ViewModifier {
 private struct MenuLayer<Items: View>: View {
     let anchor: CGRect
     let items: () -> Items
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         GeometryReader { proxy in
@@ -146,7 +146,7 @@ public struct PopupMenuItem: View {
     private let closes: Bool
     private let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     public init(
         _ text: String,

@@ -102,7 +102,7 @@ final class TransferModel {
 struct TransferPanel: View {
     let model: TransferModel
     let name: String
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         let stardust = model.stardust

@@ -42,7 +42,7 @@ private struct PaymentConfirm: View {
     let sending: Bool
     let onConfirm: () -> Void
     let onClose: () -> Void
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -97,7 +97,7 @@ private struct PaymentResult: View {
     let paid: Bool
     let message: String
     let onClose: () -> Void
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         VStack(spacing: 0) {

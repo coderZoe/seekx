@@ -17,7 +17,7 @@ public struct RulingsScreen: View {
     private let onBack: () -> Void
     private let onOpenUser: OpenUser
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
-    @State private var list: PagedList<Ruling, Int>
+    @StateObject private var list: PagedList<Ruling, Int>
     @State private var scrolled = false
 
     public init(
@@ -29,7 +29,7 @@ public struct RulingsScreen: View {
         self.onBack = onBack
         self.onOpenUser = onOpenUser
         self.onOpenPost = onOpenPost
-        _list = State(initialValue: PagedList(id: \.id, errorText: { $0.userMessage }) { [rulings = forum.rulings] page in
+        _list = StateObject(wrappedValue: PagedList(id: \.id, errorText: { $0.userMessage }) { [rulings = forum.rulings] page in
             let result = try await rulings.page(page)
             return (result.items, result.next)
         })

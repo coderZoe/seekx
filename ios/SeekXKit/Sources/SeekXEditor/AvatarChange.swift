@@ -113,7 +113,7 @@ private struct AvatarCropper: View {
     let source: AvatarSource
     let change: AvatarChange
     @State private var box = CropBox()
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         ZStack {

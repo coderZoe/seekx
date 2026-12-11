@@ -81,10 +81,19 @@ public struct RichText: View {
             markColor: Theme.onSurfaceVariant.uiColor(in: colorScheme, onAccent: onAccent),
             codeFill: Theme.surfaceContainerHigh.uiColor(in: colorScheme, onAccent: onAccent),
             userLinks: context.openUser != nil,
-            stickerSizes: stickerSizes,
+            stickerSizes: [:],
             alignment: lineAlignment
         )
-        RichTextView(spec: spec, maxLines: maxLines, clipsOverflow: clipsOverflow, selectable: selectable, hugsWidth: hugsWidth, context: context)
+        let text = RichTextView(spec: spec, maxLines: maxLines, clipsOverflow: clipsOverflow, selectable: selectable, hugsWidth: hugsWidth, context: context)
+        if hasStickers {
+            StickerSized(text: text, sizes: context.imageSizes)
+        } else {
+            text
+        }
+    }
+
+    private var hasStickers: Bool {
+        inlines.contains { if case .sticker = $0 { true } else { false } }
     }
 
     /// 每行怎么对齐：靠前跟着文字本来的方向，居中，靠后是从右往左排时的左边、否则右边
@@ -96,14 +105,19 @@ public struct RichText: View {
         }
     }
 
-    /// 这段文字里的表情已经知道的原图大小
-    private var stickerSizes: [String: CGSize] {
-        var sizes: [String: CGSize] = [:]
-        for case .sticker(let sticker) in inlines {
-            let source = sticker.source
-            if let size = context.imageSizes[source] { sizes[source] = size }
+}
+
+/// 带表情的文字：盯着这一页记下的图片尺寸，表情按已经知道的原图大小占位，加载完记下尺寸后按它重新排
+private struct StickerSized: View {
+    let text: RichTextView
+    @ObservedObject var sizes: ImageSizes
+
+    var body: some View {
+        var text = text
+        for case .sticker(let sticker) in text.spec.inlines {
+            if let size = sizes[sticker.source] { text.spec.stickerSizes[sticker.source] = size }
         }
-        return sizes
+        return text
     }
 }
 
@@ -123,7 +137,7 @@ private struct RichTextSpec: Equatable {
     let markColor: UIColor
     let codeFill: UIColor
     let userLinks: Bool
-    let stickerSizes: [String: CGSize]
+    var stickerSizes: [String: CGSize]
     let alignment: NSTextAlignment
 }
 
@@ -147,7 +161,7 @@ private struct StickerSpot {
 private let hugSlack: CGFloat = 1
 
 private struct RichTextView: UIViewRepresentable {
-    let spec: RichTextSpec
+    var spec: RichTextSpec
     let maxLines: Int
     let clipsOverflow: Bool
     let selectable: Bool

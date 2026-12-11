@@ -30,7 +30,7 @@ struct CategoryDrawer: View {
     let categories: [SeekXCore.Category]
     let selected: SeekXCore.Category?
     let onSelect: (SeekXCore.Category?) -> Void
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         SidePanel(width: drawerWidth) {

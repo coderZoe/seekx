@@ -60,7 +60,7 @@ private struct ShownPage: Identifiable {
 private struct VerificationCard: View {
     let page: any VerificationPage
     let asked: Bool
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         FloatingDialog {

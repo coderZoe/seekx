@@ -38,7 +38,7 @@ private struct ShareSheetAnchor: ViewModifier {
 private struct ShareLayer: View {
     let link: SharedLink
     let anchor: CGRect
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
         SharePresenter(link: link, anchor: anchor) { modal.dismiss() }

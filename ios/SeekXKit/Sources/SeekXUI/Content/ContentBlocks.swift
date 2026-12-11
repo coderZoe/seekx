@@ -325,9 +325,17 @@ private struct ContentAlert: View {
     let alert: SeekXCore.Alert
     let key: String
     let context: ContentContext
+    @ObservedObject private var states: BlockStates
+
+    init(alert: SeekXCore.Alert, key: String, context: ContentContext) {
+        self.alert = alert
+        self.key = key
+        self.context = context
+        states = context.blockStates
+    }
 
     /// 展开着：用户点过就按点过的，没点过时照站点给的一开始的样子
-    private var open: Bool { context.blockStates.isOpen(key) ?? (alert.fold != .closed) }
+    private var open: Bool { states.isOpen(key) ?? (alert.fold != .closed) }
 
     var body: some View {
         let accent = Theme.alertAccent(alert.kind)
@@ -336,7 +344,7 @@ private struct ContentAlert: View {
             if alert.fold == .fixed {
                 header(accent, open: open)
             } else {
-                Button { context.blockStates.setOpen(key, !open) } label: { header(accent, open: open) }
+                Button { states.setOpen(key, !open) } label: { header(accent, open: open) }
                     .buttonStyle(.plainFade)
                     .accessibilityHint(open ? "收起" : "展开")
             }
@@ -391,11 +399,21 @@ private struct ContentDetails: View {
     let blocks: [Block]
     let key: String
     let context: ContentContext
+    @ObservedObject private var states: BlockStates
+
+    init(summary: String, open: Bool, blocks: [Block], key: String, context: ContentContext) {
+        self.summary = summary
+        self.open = open
+        self.blocks = blocks
+        self.key = key
+        self.context = context
+        states = context.blockStates
+    }
 
     var body: some View {
-        let open = context.blockStates.isOpen(key) ?? open
+        let open = states.isOpen(key) ?? open
         VStack(alignment: .leading, spacing: 0) {
-            Button { context.blockStates.setOpen(key, !open) } label: {
+            Button { states.setOpen(key, !open) } label: {
                 HStack(spacing: 7) {
                     Image(icon: .disclosure)
                         .resizable()
@@ -428,14 +446,22 @@ private struct ContentTabs: View {
     let tabs: [ContentTab]
     let key: String
     let context: ContentContext
+    @ObservedObject private var states: BlockStates
+
+    init(tabs: [ContentTab], key: String, context: ContentContext) {
+        self.tabs = tabs
+        self.key = key
+        self.context = context
+        states = context.blockStates
+    }
 
     var body: some View {
-        let selected = context.blockStates.selectedTab(key)
+        let selected = states.selectedTab(key)
         VStack(alignment: .leading, spacing: 0) {
             HorizontalScroll {
                 HStack(spacing: 0) {
                     ForEach(Array(tabs.enumerated()), id: \.offset) { index, tab in
-                        TabTitle(title: tab.title, selected: index == selected) { context.blockStates.selectTab(key, index) }
+                        TabTitle(title: tab.title, selected: index == selected) { states.selectTab(key, index) }
                     }
                 }
                 .padding(.horizontal, 6)

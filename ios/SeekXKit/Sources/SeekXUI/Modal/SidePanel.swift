@@ -8,7 +8,7 @@ private let sideRadius: CGFloat = 22
 public struct SidePanel<Content: View>: View {
     private let width: CGFloat
     private let content: Content
-    @Environment(ModalPresentation.self) private var modal
+    @EnvironmentObject private var modal: ModalPresentation
     /// 面板往左移开了多远：0 是全露出来，width 是全出去了，往右拉过头时是负的
     @State private var shift: CGFloat = 0
     /// 正拖着时，开始拖那一刻面板移开了多少；没在拖时为 nil

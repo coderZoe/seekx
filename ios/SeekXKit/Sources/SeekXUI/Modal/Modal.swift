@@ -31,19 +31,19 @@ extension View {
 }
 
 /// 一层盖层出现、收起的进度：里面的每块内容按 isShown 画出来，收起时等它们的动画都播完再真的去掉这一层
-@MainActor @Observable
-public final class ModalPresentation {
+@MainActor
+public final class ModalPresentation: ObservableObject {
     /// 这一层现在该是出现的样子还是收起的样子
-    public private(set) var isShown = false
+    @Published public private(set) var isShown = false
     /// 正在收起：这时不再接受点按
-    private(set) var isClosing = false
+    @Published private(set) var isClosing = false
     /// 这一层真正撤下以后要做的事
-    @ObservationIgnored private var afterClose: (() -> Void)?
-    @ObservationIgnored private var closed = false
+    private var afterClose: (() -> Void)?
+    private var closed = false
     /// 去掉这一层，参数是这一层撤下以后要做的事
-    @ObservationIgnored private let close: ((() -> Void)?) -> Void
-    @ObservationIgnored private let enter: Animation
-    @ObservationIgnored private let exit: Animation
+    private let close: ((() -> Void)?) -> Void
+    private let enter: Animation
+    private let exit: Animation
 
     init(close: @escaping ((() -> Void)?) -> Void, enter: Animation, exit: Animation) {
         self.close = close
@@ -222,11 +222,11 @@ private struct ModalScene<Layer: View>: View {
 }
 
 private struct ModalRoot<Content: View>: View {
-    @State private var presentation: ModalPresentation
+    @StateObject private var presentation: ModalPresentation
     private let content: () -> Content
 
     init(presentation: @autoclosure @escaping () -> ModalPresentation, content: @escaping () -> Content) {
-        _presentation = State(wrappedValue: presentation())
+        _presentation = StateObject(wrappedValue: presentation())
         self.content = content
     }
 
@@ -243,7 +243,7 @@ private struct ModalRoot<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .environment(presentation)
+        .environmentObject(presentation)
         .allowsHitTesting(!presentation.isClosing)
         .onAppear { presentation.appear() }
     }
