@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 import WebKit
 
 /// 原生请求被 Cloudflare 拦下时，在 webData 这套网页数据里过验证：隐藏网页打开被拦下的那个地址，等 Cloudflare 的整页验证通过
@@ -86,26 +86,23 @@ final class ChallengePass {
                 Diagnostics.networkFailed(Diagnostics.place(of: url), "过人机验证的网页等不到加载完")
                 throw URLError(.timedOut)
             }
-            await changed { _ = page.loaded; _ = page.status; _ = page.timedOut }
+            await nextChange(page.objectWillChange.merge(with: page.state.objectWillChange))
             try Task.checkCancellation()
         }
     }
 }
 
 /// 过验证的网页：每次加载完先看是不是整页验证，再报告样子
-@Observable
-final class ChallengePage: VerificationPage {
+final class ChallengePage: VerificationPage, ObservableObject {
     let view: WKWebView
-    @ObservationIgnored private let state = VerificationState()
-    @ObservationIgnored private let navigation = SiteNavigation()
+    let state = VerificationState()
+    private let navigation = SiteNavigation()
 
     /// 第一次加载完了
-    private(set) var loaded = false
+    @Published private(set) var loaded = false
 
     /// 等第一次加载完等得太久了
-    var timedOut = false
-
-    var status: VerificationStatus { state.status }
+    @Published var timedOut = false
 
     init(view: WKWebView) {
         self.view = view

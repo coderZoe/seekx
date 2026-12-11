@@ -37,12 +37,10 @@ private let page = """
 /// 验证框从 Cloudflare 加载。令牌用一次就作废，取走后验证框重新验证，换一个新的；框里还是取走的那个时不算通过
 final class TokenPage: NSObject, VerificationPage, WKScriptMessageHandler {
     let view: WKWebView
-    private let state = VerificationState()
+    let state = VerificationState()
     private let navigation = SiteNavigation()
     private var current: String?
     private var used: String?
-
-    var status: VerificationStatus { state.status }
 
     init(webViews: WebViews) {
         view = webViews.site()

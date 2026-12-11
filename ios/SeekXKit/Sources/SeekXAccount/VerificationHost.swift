@@ -12,7 +12,7 @@ private let cardRadius: CGFloat = 24
 /// app 最外层：正在跑的验证页都挂在界面里、压在页面最底下看不见，网页照常运行；等了一会儿还没通过的那一页盖在当前页面上让用户点。
 /// 放在页面内容的下面一层
 public struct VerificationHost: View {
-    private let verification: HumanVerification
+    @ObservedObject private var verification: HumanVerification
     @State private var shown: ShownPage?
 
     public init(_ verification: HumanVerification) {
@@ -60,7 +60,14 @@ private struct ShownPage: Identifiable {
 private struct VerificationCard: View {
     let page: any VerificationPage
     let asked: Bool
+    @ObservedObject private var state: VerificationState
     @EnvironmentObject private var modal: ModalPresentation
+
+    init(page: any VerificationPage, asked: Bool) {
+        self.page = page
+        self.asked = asked
+        state = page.state
+    }
 
     var body: some View {
         FloatingDialog {
@@ -84,7 +91,7 @@ private struct VerificationCard: View {
             Text("如果出现勾选框，请点击完成").textStyle(.bodySmall).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 4)
             PageView(page: page)
                 .frame(maxWidth: widgetWidth)
-                .frame(height: page.status == .fullPage ? fullPageHeight : widgetHeight)
+                .frame(height: state.status == .fullPage ? fullPageHeight : widgetHeight)
                 .padding(.top, 12)
         }
     }
@@ -93,9 +100,15 @@ private struct VerificationCard: View {
 /// 验证页的网页；还没出验证框时转圈
 private struct PageView: View {
     let page: any VerificationPage
+    @ObservedObject private var state: VerificationState
+
+    init(page: any VerificationPage) {
+        self.page = page
+        state = page.state
+    }
 
     var body: some View {
-        let pageShown = page.status == .widget || page.status == .fullPage
+        let pageShown = state.status == .widget || state.status == .fullPage
         ZStack {
             WebPage(view: page.view).opacity(pageShown ? 1 : 0)
             if !pageShown { Spinner() }

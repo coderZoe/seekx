@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 import WebKit
 
 /// 在页面里求值：现在是不是 Cloudflare 的整页验证
@@ -21,17 +21,20 @@ public enum VerificationStatus: Equatable, Sendable {
     case failed(String)
 }
 
-/// 要过人机验证的站点网页：view 放进界面验证才能运行
+/// 要过人机验证的站点网页：view 放进界面验证才能运行，state 记着它现在的样子
 @MainActor
 public protocol VerificationPage: AnyObject {
     var view: WKWebView { get }
-    var status: VerificationStatus { get }
+    var state: VerificationState { get }
 }
 
-/// 验证页的状态：出错以后只有 `restart` 才离开出错；状态变了告诉等着的人
-@Observable
-final class VerificationState {
-    private(set) var status = VerificationStatus.loading
+extension VerificationPage {
+    public var status: VerificationStatus { state.status }
+}
+
+/// 验证页的状态：出错以后只有 `restart` 才离开出错；显示验证页的界面盯着它
+public final class VerificationState: ObservableObject {
+    @Published public private(set) var status = VerificationStatus.loading
 
     /// 页面报告它现在的样子，已经出错时不改
     func report(_ next: VerificationStatus) {
@@ -51,16 +54,15 @@ final class VerificationState {
 
 /// 站点的 Cloudflare 人机验证：接口要的验证令牌（`openTokens`）和隐藏网页碰到的整页验证都交给这里。
 /// 正在跑的验证页（`attached`）界面都要挂上，网页才会运行；等了一会儿还没通过、要用户点的（`asking`）由界面亮出第一个
-@Observable
-public final class HumanVerification {
+public final class HumanVerification: ObservableObject {
     /// 正在跑的验证页，界面都要挂上
-    public private(set) var attached: [any VerificationPage] = []
+    @Published public private(set) var attached: [any VerificationPage] = []
 
     /// 等了一会儿还没通过、要用户点的验证页，界面亮出第一个
-    public private(set) var asking: [any VerificationPage] = []
+    @Published public private(set) var asking: [any VerificationPage] = []
 
-    @ObservationIgnored private let webViews: WebViews
-    private var cancelled: Set<ObjectIdentifier> = []
+    private let webViews: WebViews
+    @Published private var cancelled: Set<ObjectIdentifier> = []
 
     init(webViews: WebViews) {
         self.webViews = webViews
@@ -112,20 +114,16 @@ public final class HumanVerification {
             case .failed(let reason): throw DataError.site(reason)
             default: break
             }
-            await changed { _ = page.status; _ = self.cancelled }
+            await nextChange(page.state.objectWillChange.merge(with: $cancelled.dropFirst().map { _ in }))
             try Task.checkCancellation()
         }
     }
 }
 
-/// 等到 read 里读过的被观察的值有一个变了
+/// 等 changes 发出一次：它在值改之前发出，等到的时候值已经改好；所在的任务取消时不再等
 @MainActor
-func changed(_ read: @escaping () -> Void) async {
-    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-        withObservationTracking(read) {
-            Task { @MainActor in continuation.resume() }
-        }
-    }
+func nextChange<Changes: Publisher>(_ changes: Changes) async where Changes.Output == Void, Changes.Failure == Never {
+    for await _ in changes.values { return }
 }
 
 /// 发邮箱验证码这类接口要的验证令牌：打开时验证就在后台开始，用的时候多半已经通过；用完 `close`
