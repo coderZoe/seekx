@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 private let fileName = "floor-snippets.json"
 
@@ -96,17 +95,17 @@ private final class Account {
 
 /// 通知里显示的楼层内容：按楼层所在的页合并，一页页顺序取，同一页只取一次，取一页出错时这一页记成没取到；
 /// 按账号存在本机的缓存里，超过 `maxSnippetFloors` 层时删掉通知时间最早的
-@Observable
-final class FloorSnippets {
-    private(set) var contents = FloorContents()
+public final class FloorSnippets: ObservableObject {
+    /// 取到了的楼层内容
+    @Published public private(set) var contents = FloorContents()
 
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let loadPage: (_ postId: Int, _ page: Int) async throws -> PostPage
-    @ObservationIgnored private var saved: [FloorRef: FloorContent] = [:]
-    @ObservationIgnored private var failed: Set<FloorRef> = []
-    @ObservationIgnored private var noticeTimes: [FloorRef: Date] = [:]
-    @ObservationIgnored private var queue = FloorQueue()
-    @ObservationIgnored private var account = Account(file: nil)
+    private let sessionStore: SessionStore
+    private let loadPage: (_ postId: Int, _ page: Int) async throws -> PostPage
+    private var saved: [FloorRef: FloorContent] = [:]
+    private var failed: Set<FloorRef> = []
+    private var noticeTimes: [FloorRef: Date] = [:]
+    private var queue = FloorQueue()
+    private var account = Account(file: nil)
 
     init(sessionStore: SessionStore, loadPage: @escaping (_ postId: Int, _ page: Int) async throws -> PostPage) {
         self.sessionStore = sessionStore

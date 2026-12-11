@@ -110,6 +110,7 @@ private struct FailedMessage: Identifiable {
 public struct ChatScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var chats: Chats
     @ObservedObject private var choices: EditorChoices
     private let name: String?
     private let onBack: () -> Void
@@ -141,6 +142,7 @@ public struct ChatScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        chats = forum.chats
         choices = forum.editorChoices
         self.name = name
         self.onBack = onBack

@@ -1,5 +1,4 @@
 import BackgroundTasks
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -34,13 +33,12 @@ private extension InboxKind {
 /// 手机的系统通知：登录着时后台大约每 `backgroundCheckInterval` 查一次当前账号的新消息（间隔最终由系统定），一种消息一条通知；
 /// 在 app 里看过的那一种收掉，设置里关掉的那一种收掉，换账号、退出时全部收掉。横幅、锁屏、声音由系统按 app 的通知设置管，
 /// app 图标上的数是还留着的通知里一共几条
-@Observable
-public final class MessageNotifications: NSObject, UNUserNotificationCenterDelegate {
+public final class MessageNotifications: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     /// 点开的通知要去的地方，外壳打开它以后调 `handled`
-    public private(set) var opened: NotificationTarget?
+    @Published public private(set) var opened: NotificationTarget?
 
-    @ObservationIgnored private let forum: Forum
-    @ObservationIgnored private let center = UNUserNotificationCenter.current()
+    private let forum: Forum
+    private let center = UNUserNotificationCenter.current()
 
     public init(forum: Forum) {
         self.forum = forum
@@ -57,7 +55,7 @@ public final class MessageNotifications: NSObject, UNUserNotificationCenterDeleg
     public func checkInBackground() async {
         guard await NotificationAccess.allowed() else { return }
         guard let alerts = await forum.inboxAlerts.check() else { return }
-        let contents = forum.notices.contents
+        let contents = forum.notices.floors.contents
         let muted = forum.settings.mutedKinds
         for alert in alerts {
             if alert.items.isEmpty || muted.contains(alert.kind) {
@@ -174,7 +172,7 @@ public final class MessageNotifications: NSObject, UNUserNotificationCenterDeleg
 extension View {
     /// 外壳挂上系统通知：app 在前台时看到的记成见过、看过的和关掉的那几种收掉通知，换账号时全部收掉，退到后台时排上后台查看
     public func messageNotifications(_ notifications: MessageNotifications, forum: Forum) -> some View {
-        modifier(NotificationsWatch(notifications: notifications, forum: forum, sessionStore: forum.sessionStore, settings: forum.settings))
+        modifier(NotificationsWatch(notifications: notifications, forum: forum, sessionStore: forum.sessionStore, settings: forum.settings, inbox: forum.inboxSummary))
     }
 }
 
@@ -183,6 +181,7 @@ private struct NotificationsWatch: ViewModifier {
     let forum: Forum
     @ObservedObject var sessionStore: SessionStore
     @ObservedObject var settings: Settings
+    @ObservedObject var inbox: InboxSummary
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
@@ -197,10 +196,10 @@ private struct NotificationsWatch: ViewModifier {
             }
             .onChange(of: sessionStore.session.account?.uid) { _ in notifications.accountChanged() }
             .onAppear {
-                notifications.clear(forum.inboxAlerts.allRead)
+                notifications.clear(inbox.allRead)
                 notifications.clear(settings.mutedKinds)
             }
-            .onChange(of: forum.inboxAlerts.allRead) { notifications.clear($0) }
+            .onChange(of: inbox.allRead) { notifications.clear($0) }
             .onChange(of: settings.mutedKinds) { notifications.clear($0) }
     }
 }

@@ -1,7 +1,6 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
-import Observation
-import os
 
 /// 每个账号记着的：在 app 里见过的、提醒过的消息
 private let seenKey = "alerts.seen"
@@ -76,16 +75,6 @@ public final class InboxAlerts {
         self.sessionStore = sessionStore
     }
 
-    /// 哪几种消息现在都看过了：列表取到了、里面没有没看的，这几种的通知可以收掉；跟着通知列表和私信列表变
-    public var allRead: Set<InboxKind> {
-        let lists = notices.lists
-        let conversations = chats.conversations
-        return Set(InboxKind.allCases.filter { kind in
-            if let tab = kind.tab { return lists.notices(tab)?.allSatisfy(\.viewed) == true }
-            return conversations?.allSatisfy { $0.unread == 0 } == true
-        })
-    }
-
     /// 查一次新消息：app 在前台、没登录或者查不到时返回 nil；查到时返回列表取到了的每种消息要提醒的，并记下这些提醒过了
     public func check() async -> [InboxAlert]? {
         guard !foreground, let uid = sessionStore.user?.uid else { return nil }
@@ -107,12 +96,10 @@ public final class InboxAlerts {
 
     /// app 在前台期间运行：现在没看过的都记成见过，之后通知列表、私信列表每变一次再记一次；所在的任务取消时停下
     public func watchSeen() async {
-        while !Task.isCancelled {
+        markSeen()
+        let changes = notices.$lists.dropFirst().map { _ in }.merge(with: chats.$conversations.dropFirst().map { _ in })
+        for await _ in changes.values {
             markSeen()
-            await nextChange { [notices, chats] in
-                _ = notices.lists
-                _ = chats.conversations
-            }
         }
     }
 
@@ -174,41 +161,4 @@ private struct Unseen {
 /// 一个人的私信在本机记着时的开头
 private func chatPrefix(_ uid: Int?) -> String {
     chatMark + (uid.map(String.init) ?? "?") + "."
-}
-
-/// 等 read 里读到的可观察数据变一次；所在的任务取消时不再等
-private func nextChange(_ read: @escaping () -> Void) async {
-    let once = ResumeOnce()
-    await withTaskCancellationHandler {
-        await withCheckedContinuation { continuation in
-            once.hold(continuation)
-            withObservationTracking(read) { once.resume() }
-        }
-    } onCancel: {
-        once.resume()
-    }
-}
-
-/// 一个等待只放行一次：数据变了和任务取消可能都来，先来的那个放行
-private final class ResumeOnce: Sendable {
-    private let state = OSAllocatedUnfairLock<(continuation: CheckedContinuation<Void, Never>?, resumed: Bool)>(initialState: (nil, false))
-
-    nonisolated func hold(_ continuation: CheckedContinuation<Void, Never>) {
-        let resumeNow = state.withLock { state -> Bool in
-            if state.resumed { return true }
-            state.continuation = continuation
-            return false
-        }
-        if resumeNow { continuation.resume() }
-    }
-
-    nonisolated func resume() {
-        let continuation = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            guard !state.resumed else { return nil }
-            state.resumed = true
-            defer { state.continuation = nil }
-            return state.continuation
-        }
-        continuation?.resume()
-    }
 }

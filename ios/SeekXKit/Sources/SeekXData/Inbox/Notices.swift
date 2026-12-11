@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 /// 消息页里的通知列表
 public enum NoticeTab: Hashable, Sendable, CaseIterable {
@@ -70,30 +69,30 @@ private extension Notice {
 
 /// 通知：赞和鸡腿、关注的人发的帖子、评论和 @、系统通知，看过的标为已读，以及通知里显示的楼层内容；
 /// 回复或 @我的未读数变了时重取评论和 @，私信的未读数变了、私信那边重取完对话列表后，系统通知那一行对不上时重取系统通知
-@Observable
-public final class Notices {
+public final class Notices: ObservableObject {
     /// 当前账号的通知，换了账号或退出时回到还没取过
-    public private(set) var lists = NoticeLists()
+    @Published public private(set) var lists = NoticeLists()
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let floors: FloorSnippets
-    @ObservationIgnored private let unread: Unread
-    @ObservationIgnored private let systemConversation: () -> Conversation?
-    @ObservationIgnored private let refreshingSystem = AsyncLock()
-    @ObservationIgnored private let refreshingComments = AsyncLock()
+    private let site: SiteClient
+    private let sessionStore: SessionStore
+    /// 通知里显示的楼层内容，通知页盯着它
+    public let floors: FloorSnippets
+    private let unread: Unread
+    private let systemConversation: () -> Conversation?
+    private let refreshingSystem = AsyncLock()
+    private let refreshingComments = AsyncLock()
 
     /// 已经标为已读、站点可能还没处理完的通知。取回的列表里照样算已读，站点也显示已读后就不再记
-    @ObservationIgnored private var markedSystem: Set<Int> = []
-    @ObservationIgnored private var markedComments: Set<Int> = []
+    private var markedSystem: Set<Int> = []
+    private var markedComments: Set<Int> = []
 
     /// 每个通知列表要取楼层内容的条数：滑到哪一批，就取到那一批和下一批
-    @ObservationIgnored private var reading: [NoticeTab: Int] = [:]
+    private var reading: [NoticeTab: Int] = [:]
 
     /// 楼主在自己帖子里看到、还没告诉站点的楼层（评论编号），已经告诉过的，和等着发的那一次
-    @ObservationIgnored private var seenFloors: Set<Int> = []
-    @ObservationIgnored private var toldFloors: Set<Int> = []
-    @ObservationIgnored private var tellingFloors: Task<Void, Never>?
+    private var seenFloors: Set<Int> = []
+    private var toldFloors: Set<Int> = []
+    private var tellingFloors: Task<Void, Never>?
 
     /// systemConversation 是私信列表里系统通知那一行；私信那边要先登记跟着未读数，它重取完对话列表，这里再看系统通知那一行
     init(site: SiteClient, sessionStore: SessionStore, floors: FloorSnippets, unread: Unread, systemConversation: @escaping () -> Conversation?) {
@@ -112,9 +111,6 @@ public final class Notices {
             await prefetch("预取系统通知", refresh: { try await $0.refreshSystem() }, part: { $0.system?.map(Notice.system) })
         }
     }
-
-    /// 通知里的楼层内容
-    public var contents: FloorContents { floors.contents }
 
     /// 两个列表还没都取过时取一次
     public func ensureLoaded() async throws {

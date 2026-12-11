@@ -17,7 +17,7 @@ private let listWidthRange: ClosedRange<CGFloat> = 320...400
 /// 正在跑的人机验证页挂在最底下，要用户点时盖在上面
 struct AppRoot: View {
     let forum: Forum
-    let notifications: MessageNotifications
+    @ObservedObject private var notifications: MessageNotifications
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
     @State private var nav = Navigator()

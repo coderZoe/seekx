@@ -170,6 +170,8 @@ final class NoticeModel {
 public struct NoticeScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var floors: FloorSnippets
+    @ObservedObject private var notices: Notices
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
     private let onOpenUser: OpenUser
@@ -191,6 +193,8 @@ public struct NoticeScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        floors = forum.notices.floors
+        notices = forum.notices
         self.onBack = onBack
         self.onOpenPost = onOpenPost
         self.onOpenUser = onOpenUser
@@ -228,7 +232,7 @@ public struct NoticeScreen: View {
     /// 通知列表；covered 是回复面板和键盘盖住页面底部多高，列表的末尾能往上滚出这么多
     @ViewBuilder
     private func content(covered: CGFloat) -> some View {
-        let contents = forum.notices.contents
+        let contents = floors.contents
         let context = contentContext
         RefreshScroll(scrolled: $scrolled, refresh: model.pull) { _ in
             if let shown = model.shown {

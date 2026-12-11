@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import Observation
 
 /// 私信列表里的一个对话。unread 是对方发来、还没看的条数：都看过时为 0，有没看的但对话内容没取到、数不出来时为 nil
 public struct ChatSummary: Hashable, Sendable {
@@ -40,34 +39,33 @@ public enum OutgoingState: Hashable, Sendable {
 
 /// 私信：对话列表、和某人的私信、已读、发私信；未读数里私信那一项变了时重取对话列表，有没看过的消息的对话跟着一起取好，数完再一起更新。
 /// 都只放在内存里，换了账号或退出时清空
-@Observable
-public final class Chats {
+public final class Chats: ObservableObject {
     /// 和每个人的对话，不含系统通知，还没取到时为 nil
-    public private(set) var conversations: [ChatSummary]?
+    @Published public private(set) var conversations: [ChatSummary]?
 
     /// 对话列表里系统通知那一行，还没取过列表时为 nil。通知那边拿它判断系统通知有没有变
     private(set) var systemConversation: Conversation?
 
     /// 对方 uid 到我发给他、还没在取回的对话里出现的私信，按发出的先后
-    private var outgoing: [Int: [OutgoingMessage]] = [:]
+    @Published private var outgoing: [Int: [OutgoingMessage]] = [:]
 
     /// 这次运行中看过或提前取过的对话，最多留 `chatsKept` 个，每个最近 `chatMessagesKept` 条
-    private var kept: [Int: Chat] = [:]
+    @Published private var kept: [Int: Chat] = [:]
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private let unread: Unread
-    @ObservationIgnored private let refreshing = AsyncLock()
+    private let site: SiteClient
+    private let sessionStore: SessionStore
+    private let unread: Unread
+    private let refreshing = AsyncLock()
 
     /// 留着的对话按最近用到的先后，最近的在后
-    @ObservationIgnored private var keptOrder: [Int] = []
-    @ObservationIgnored private var outgoingKeys = 0
+    private var keptOrder: [Int] = []
+    private var outgoingKeys = 0
 
     /// 站点收下私信的次数，重取对话时拿它分出哪些收下的已经在取回的对话里
-    @ObservationIgnored private var acceptances = 0
+    private var acceptances = 0
 
     /// 对方 uid 到已读的最后一条消息，之后对方发来的新消息仍是未读
-    @ObservationIgnored private var marked: [Int: Int] = [:]
+    private var marked: [Int: Int] = [:]
 
     init(site: SiteClient, sessionStore: SessionStore, unread: Unread) {
         self.site = site

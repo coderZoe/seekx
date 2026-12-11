@@ -99,6 +99,8 @@ public struct MessagesScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
+    @ObservedObject private var notices: Notices
+    @ObservedObject private var chats: Chats
     private let active: Bool
     private let onLogin: () -> Void
     private let onOpenNotices: (NoticeTab) -> Void
@@ -121,6 +123,8 @@ public struct MessagesScreen: View {
         self.forum = forum
         sessionStore = forum.sessionStore
         settings = forum.settings
+        notices = forum.notices
+        chats = forum.chats
         self.active = active
         self.onLogin = onLogin
         self.onOpenNotices = onOpenNotices
@@ -151,8 +155,8 @@ public struct MessagesScreen: View {
                         .padding(.top, 8)
                     }
                     InboxList(
-                        conversations: forum.chats.conversations,
-                        notices: forum.notices.lists,
+                        conversations: chats.conversations,
+                        notices: notices.lists,
                         error: model.error,
                         onOpenNotices: onOpenNotices,
                         onOpenChat: onOpenChat

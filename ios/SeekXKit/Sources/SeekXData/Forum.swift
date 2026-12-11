@@ -122,6 +122,9 @@ public final class Forum {
     /// 手机的系统通知要提醒什么：后台查新消息，前台时看到的记成见过
     public let inboxAlerts: InboxAlerts
 
+    /// 消息页上数出来的两样：底部"消息"的角标数，和哪几种消息都看过了
+    public let inboxSummary: InboxSummary
+
     /// 编辑器记住的选择，按账号记
     public let editorChoices: EditorChoices
 
@@ -136,13 +139,6 @@ public final class Forum {
 
     /// 本机存的缓存，"我"页的清空缓存用
     public let cache: LocalCache
-
-    /// 消息页上所有数字加起来，底部"消息"的角标用它：通知列表和系统通知没看过的条数，加上每个私信对方发来没看的条数，数不出几条的私信按 1 条算
-    public var inboxUnread: Int {
-        let lists = notices.lists
-        let unreadNotices = NoticeTab.allCases.reduce(0) { $0 + lists.unread($1) }
-        return unreadNotices + (chats.conversations ?? []).reduce(0) { $0 + ($1.unread ?? 1) }
-    }
 
     public init() {
         webData = WebData(tokens: siteTokens)
@@ -189,6 +185,7 @@ public final class Forum {
         let notices = Notices(site: site, sessionStore: sessionStore, floors: floors, unread: unread) { chats.systemConversation }
         self.notices = notices
         inboxAlerts = InboxAlerts(unread: unread, notices: notices, chats: chats, sessionStore: sessionStore)
+        inboxSummary = InboxSummary(notices: notices, chats: chats)
         editorChoices = EditorChoices(sessionStore: sessionStore)
         let drafts = Drafts(sessionStore: sessionStore, settings: settings)
         self.drafts = drafts
