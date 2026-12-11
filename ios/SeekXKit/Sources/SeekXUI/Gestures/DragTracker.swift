@@ -2,10 +2,10 @@ import SwiftUI
 import UIKit
 
 /// 一块 SwiftUI 内容上的拖动，放在这一块的 background 里，大小就是这一块的大小。
-/// 用 UIKit 的拖动手势，挂在这一块所在页面的根视图上，只认手指落在这一块里、主要朝 axis 方向的拖动；开始拖了，手指下的按钮不再算点。
+/// 用 UIKit 的拖动手势，挂在这一块所在页面的视图上，只认手指落在这一块里、主要朝 axis 方向的拖动；开始拖了，手指下的按钮不再算点。
 /// 和别的手势谁先：从屏幕边缘往里滑的系统手势（滑动返回）先认；这一块里面能朝同一方向滚的滚动区域先滚；
 /// 包着这一块的滚动区域（比如列表上下滚）等这里先认方向，朝 axis 拖归这里，别的方向归滚动区域
-struct DragTracker: UIViewRepresentable {
+struct DragTracker: UIViewControllerRepresentable {
     let axis: Axis
     var enabled = true
     /// 开始拖了
@@ -15,24 +15,26 @@ struct DragTracker: UIViewRepresentable {
     /// 松手：手指离开时沿 axis 的速度（点每秒），往右、往下是正；被系统打断时是 0
     let onEnded: (CGFloat) -> Void
 
-    func makeUIView(context: Context) -> DragTrackerView {
-        DragTrackerView()
+    func makeUIViewController(context: Context) -> DragTrackerController {
+        DragTrackerController()
     }
 
-    func updateUIView(_ view: DragTrackerView, context: Context) {
-        view.axis = axis
-        view.enabled = enabled
-        view.onBegan = onBegan
-        view.onChanged = onChanged
-        view.onEnded = onEnded
+    func updateUIViewController(_ controller: DragTrackerController, context: Context) {
+        controller.axis = axis
+        controller.enabled = enabled
+        controller.onBegan = onBegan
+        controller.onChanged = onChanged
+        controller.onEnded = onEnded
     }
 
-    static func dismantleUIView(_ view: DragTrackerView, coordinator: ()) {
-        view.detach()
+    static func dismantleUIViewController(_ controller: DragTrackerController, coordinator: ()) {
+        controller.detach()
     }
 }
 
-final class DragTrackerView: UIView, UIGestureRecognizerDelegate {
+/// SwiftUI 把它作为子页面挂在这一块所在的页面下面，手势就挂在那个页面的视图上：这一块上的触摸都经过那里；
+/// 盖在上面的另一层是另一个页面，那里的触摸到不了这里
+final class DragTrackerController: UIViewController, UIGestureRecognizerDelegate {
     var axis = Axis.horizontal
     var enabled = true
     var onBegan: () -> Void = {}
@@ -45,19 +47,23 @@ final class DragTrackerView: UIView, UIGestureRecognizerDelegate {
     private var start: CGFloat = 0
 
     init() {
-        super.init(frame: .zero)
-        // 自己不接触摸，点按照样落到这一块的内容上；手势挂在页面的根视图上
-        isUserInteractionEnabled = false
+        super.init(nibName: nil, bundle: nil)
         pan.addTarget(self, action: #selector(panned))
         pan.delegate = self
     }
 
     required init?(coder: NSCoder) { nil }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
+    override func loadView() {
+        view = UIView()
+        // 自己不接触摸，点按照样落到这一块的内容上
+        view.isUserInteractionEnabled = false
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
         detach()
-        if window != nil { pageRoot?.addGestureRecognizer(pan) }
+        parent?.view.addGestureRecognizer(pan)
     }
 
     /// 摘下手势；正拖着时当作被打断，内容照样停到该停的地方
@@ -66,15 +72,8 @@ final class DragTrackerView: UIView, UIGestureRecognizerDelegate {
         pan.view?.removeGestureRecognizer(pan)
     }
 
-    /// 这一块所在页面的根视图：往上找第一个由页面（UIViewController）管着的视图。盖在上面的另一层是另一个页面，那里的触摸到不了这里
-    private var pageRoot: UIView? {
-        var view = superview
-        while let current = view, !(current.next is UIViewController) { view = current.superview }
-        return view
-    }
-
     @objc private func panned() {
-        let moved = along(pan.translation(in: self))
+        let moved = along(pan.translation(in: view))
         switch pan.state {
         case .began:
             start = moved
@@ -82,7 +81,7 @@ final class DragTrackerView: UIView, UIGestureRecognizerDelegate {
         case .changed:
             onChanged(moved - start)
         case .ended:
-            onEnded(along(pan.velocity(in: self)))
+            onEnded(along(pan.velocity(in: view)))
         case .cancelled, .failed:
             onEnded(0)
         default:
@@ -95,16 +94,15 @@ final class DragTrackerView: UIView, UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        let point = touch.location(in: self)
-        guard enabled, bounds.contains(point) else { return false }
+        let point = touch.location(in: view)
+        guard enabled, view.bounds.contains(point) else { return false }
         touchDown = point
         return true
     }
 
-    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        guard recognizer === pan else { return super.gestureRecognizerShouldBegin(recognizer) }
-        // 手势量的移动从它认出拖动的那一点重新算起，这时几乎是 0，方向要看手指从按下以来实际走的
-        let point = pan.location(in: self)
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        // 手势自己量的移动从它认出拖动的那一点算起，这时几乎是 0，方向要看手指从按下以来实际走的
+        let point = pan.location(in: view)
         let across = abs(point.x - touchDown.x)
         let down = abs(point.y - touchDown.y)
         return axis == .horizontal ? across > down : down > across
@@ -112,13 +110,13 @@ final class DragTrackerView: UIView, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
         if other is UIScreenEdgePanGestureRecognizer { return true }
-        guard let scroll = other.view as? UIScrollView, other === scroll.panGestureRecognizer, !isDescendant(of: scroll) else { return false }
-        return scroll.convert(scroll.bounds, to: self).intersects(bounds) && scrolls(scroll)
+        guard let scroll = other.view as? UIScrollView, other === scroll.panGestureRecognizer, !view.isDescendant(of: scroll) else { return false }
+        return scroll.convert(scroll.bounds, to: view).intersects(view.bounds) && scrolls(scroll)
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         guard let scroll = other.view as? UIScrollView, other === scroll.panGestureRecognizer else { return false }
-        return isDescendant(of: scroll)
+        return view.isDescendant(of: scroll)
     }
 
     /// scroll 能沿 axis 滚：内容放不下，或者放得下也要回弹

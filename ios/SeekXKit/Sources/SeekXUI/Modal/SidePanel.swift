@@ -1,18 +1,18 @@
 import SwiftUI
 
 private let sideRadius: CGFloat = 22
-private let space = "sidePanel"
 
 /// 从左边滑出、贴着左边的面板，宽 width，放不下时上下滚动；点遮罩、往左拖都能收起。放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`。
-/// 往左拖用系统的横向滚动来做：面板是横着两页里的第一页，往左滚到第二页就是收起；横拖还是竖拖由系统分辨，开始拖了手指下的那一行就不算点。
-/// 面板里的内容放得下时竖着也跟手回弹，和系统的列表一样，竖着拖也不算点
+/// 往左拖由 `DragTracker` 认，在面板上拖：横拖归这里，竖拖归面板里的上下滚动，开始拖了手指下的那一行就不算点；往右拉过头越拉越拉不动。
+/// 松手时按速度算出会滑到哪：过了面板宽的一半就滑出去收起，否则弹回去。面板里的内容放得下时竖着也跟手回弹，和系统的列表一样，竖着拖也不算点
 public struct SidePanel<Content: View>: View {
     private let width: CGFloat
     private let content: Content
     @Environment(ModalPresentation.self) private var modal
-    @State private var page: Int? = Page.open
-    /// 面板露出来几成，遮罩跟着变淡
-    @State private var shown: CGFloat = 1
+    /// 面板往左移开了多远：0 是全露出来，width 是全出去了，往右拉过头时是负的
+    @State private var shift: CGFloat = 0
+    /// 正拖着时，开始拖那一刻面板移开了多少；没在拖时为 nil
+    @State private var dragStart: CGFloat?
 
     public init(width: CGFloat, @ViewBuilder content: () -> Content) {
         self.width = width
@@ -31,27 +31,22 @@ public struct SidePanel<Content: View>: View {
                     .accessibilityHidden(true)
                     .transition(.opacity)
                     .zIndex(0)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        panel.id(Page.open)
-                        Color.clear.frame(width: width).id(Page.closed)
+                panel
+                    .offset(x: -shift)
+                    .background {
+                        DragTracker(axis: .horizontal, onBegan: began, onChanged: dragged, onEnded: released)
                     }
-                    .scrollTargetLayout()
-                }
-                .frame(width: width)
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $page)
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
-                .transition(.move(edge: .leading))
-                .zIndex(1)
+                    .transition(.move(edge: .leading))
+                    .zIndex(1)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .coordinateSpace(.named(space))
-        .onChange(of: page) { _, now in
-            if now == Page.closed { modal.dismiss() }
-        }
+        .onReach(width, of: shift) { modal.dismiss() }
+    }
+
+    /// 面板露出来几成，遮罩跟着变淡
+    private var shown: CGFloat {
+        min(max(1 - shift / width, 0), 1)
     }
 
     private var panel: some View {
@@ -66,14 +61,25 @@ public struct SidePanel<Content: View>: View {
                 .fill(Theme.drawerSurface)
                 .ignoresSafeArea(edges: [.vertical, .leading])
         }
-        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(space)).minX }) { x in
-            shown = min(max(1 + x / width, 0), 1)
-        }
     }
-}
 
-/// 横着两页：面板，和面板收起后的空白
-private enum Page {
-    static let open = 0
-    static let closed = 1
+    private func began() {
+        dragStart = shift
+    }
+
+    /// 手指从开始拖的地方横着走了 moved（往右是正）：面板跟着走，往右拉过全露出来的位置时有阻力，往左最多整块出去
+    private func dragged(_ moved: CGFloat) {
+        guard let start = dragStart else { return }
+        let position = start - moved
+        shift = position < 0 ? DragSettle.resisted(position, dimension: width) : min(position, width)
+    }
+
+    /// 松手时手指的横向速度是 velocity（往右是正）
+    private func released(_ velocity: CGFloat) {
+        guard dragStart != nil else { return }
+        dragStart = nil
+        let speed = -velocity
+        let target = DragSettle.projected(shift, velocity: speed) > width / 2 ? width : 0
+        withAnimation(DragSettle.spring(from: shift, to: target, velocity: speed)) { shift = target }
+    }
 }
