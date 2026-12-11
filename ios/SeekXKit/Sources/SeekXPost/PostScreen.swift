@@ -10,6 +10,7 @@ public struct PostScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
+    @ObservedObject private var blocks: Blocks
     private let postId: Int
     private let floor: Int?
     private let onBack: () -> Void
@@ -38,6 +39,7 @@ public struct PostScreen: View {
         self.forum = forum
         sessionStore = forum.sessionStore
         settings = forum.settings
+        blocks = forum.blocks
         self.postId = postId
         self.floor = floor
         self.onBack = onBack
@@ -221,7 +223,7 @@ public struct PostScreen: View {
 
     /// 屏蔽的人的楼层怎么显示
     private var floorVisibility: FloorVisibility {
-        FloorVisibility(blocks: forum.blocks.list, folding: settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
+        FloorVisibility(blocks: blocks.list, folding: settings.blockedReplies == .folded, unfolded: model.feed.content.unfolded)
     }
 
     private var rows: [PostRow] {

@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
 
 private let fileName = "history.json"
@@ -31,14 +32,18 @@ nonisolated public struct Visit: Codable, Hashable, Sendable {
     }
 }
 
-/// 浏览历史，按身份存在本机：点开帖子、内容取到时记一条，同一个帖子再看时换上新的标题和时间并排到最前
-public final class History {
+/// 浏览历史，按身份存在本机：点开帖子、内容取到时记一条，同一个帖子再看时换上新的标题和时间并排到最前。
+/// 要显示看过的帖子的界面盯着它：记录变了、"标出看过的帖子"开关变了都会通知
+public final class History: ObservableObject {
     private let records: IdentityRecords<Int, Visit>
     private let settings: Settings
+    private var markSetting: AnyCancellable?
 
     init(sessionStore: SessionStore, settings: Settings) {
         records = IdentityRecords(sessionStore: sessionStore, fileName: fileName, limit: maxVisits, key: \.postId)
         self.settings = settings
+        records.willChange = { [weak self] in self?.objectWillChange.send() }
+        markSetting = settings.$markVisited.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     /// 当前身份看过的帖子，从新到旧

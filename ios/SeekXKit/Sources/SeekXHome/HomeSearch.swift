@@ -17,6 +17,8 @@ public struct HomeSearch: View {
     public static let fade = Animation.easeInOut(duration: 0.2)
 
     private let forum: Forum
+    @ObservedObject private var searchHistory: SearchHistory
+    @ObservedObject private var history: History
     private let toasts: ToastState
     private let onOpenPost: (PostSummary) -> Void
     private let onOpenProfile: (MemberSummary) -> Void
@@ -32,6 +34,8 @@ public struct HomeSearch: View {
         onClose: @escaping () -> Void
     ) {
         self.forum = forum
+        searchHistory = forum.searchHistory
+        history = forum.history
         self.toasts = toasts
         self.onOpenPost = onOpenPost
         self.onOpenProfile = onOpenProfile
@@ -71,7 +75,7 @@ public struct HomeSearch: View {
         switch model.shown?.scope {
         case nil:
             SearchHistoryPanel(
-                entries: forum.searchHistory.entries,
+                entries: searchHistory.entries,
                 categories: forum.categories.all,
                 editing: $model.editingHistory,
                 onPick: model.pick,
@@ -83,7 +87,7 @@ public struct HomeSearch: View {
                 posts: model.posts,
                 rotating: [],
                 filter: forum.postFilter,
-                marked: forum.history.marked,
+                marked: history.marked,
                 refreshable: false,
                 highlight: model.shown?.query,
                 scrolled: .constant(false),

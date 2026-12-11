@@ -1,5 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
-import Observation
+import Combine
 
 /// 屏蔽名单上的人，按屏蔽的先后
 public struct BlockedUsers: Sendable {
@@ -50,13 +50,12 @@ public enum BlockList: Sendable {
 
 /// 我的屏蔽名单，和网页同一份，只放在内存里：打开 app、登录、重新登录时登录着就在后台取一份，在 app 里屏蔽或解除成功后直接改，
 /// 换了账号或退出时旧名单作废；作者在名单里的帖子和楼层不显示
-@Observable
-public final class Blocks {
-    public private(set) var list: BlockList
+public final class Blocks: ObservableObject {
+    @Published public private(set) var list: BlockList
 
-    @ObservationIgnored private let site: SiteClient
-    @ObservationIgnored private let sessionStore: SessionStore
-    @ObservationIgnored private var loading: Task<Void, Never>?
+    private let site: SiteClient
+    private let sessionStore: SessionStore
+    private var loading: Task<Void, Never>?
 
     init(site: SiteClient, sessionStore: SessionStore) {
         self.site = site

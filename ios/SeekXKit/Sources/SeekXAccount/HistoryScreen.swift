@@ -13,6 +13,7 @@ private let coverFade = Animation.easeInOut(duration: 0.22)
 /// 多选和搜索时左上角的返回是退出多选、收起搜索，这时不能从左边缘滑回上一页（藏起返回按钮，和系统一样）
 public struct HistoryScreen: View {
     private let forum: Forum
+    @ObservedObject private var history: History
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String) -> Void
     @State private var toasts = ToastState()
@@ -26,12 +27,13 @@ public struct HistoryScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String) -> Void) {
         self.forum = forum
+        history = forum.history
         self.onBack = onBack
         self.onOpenPost = onOpenPost
     }
 
     public var body: some View {
-        let visits = forum.history.visits
+        let visits = history.visits
         let pickedCount = picked.filter(visits.contains).count
         VStack(spacing: 0) {
             topBar(empty: visits.isEmpty)
@@ -141,7 +143,6 @@ public struct HistoryScreen: View {
 
     /// 删除这些帖子的浏览记录，提示里能撤销
     private func delete(_ postIds: Set<Int>) {
-        let history = forum.history
         let removed = withAnimation { history.remove(postIds) }
         guard !removed.isEmpty else { return }
         let message = removed.count == 1 ? "已删除这条记录" : "已删除 \(removed.count) 条记录"

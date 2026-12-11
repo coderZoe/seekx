@@ -58,6 +58,9 @@ public final class Forum {
     /// 我的屏蔽名单
     public let blocks: Blocks
 
+    /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
+    public let postFilter: PostFilter
+
     /// 首页搜索的搜索历史
     public let searchHistory: SearchHistory
 
@@ -141,16 +144,6 @@ public final class Forum {
         return unreadNotices + (chats.conversations ?? []).reduce(0) { $0 + ($1.unread ?? 1) }
     }
 
-    /// 帖子列表里哪些帖子显示：跟着屏蔽名单、屏蔽的帖子、设置和登录状态变
-    public var postFilter: PostFilter {
-        PostFilter(
-            blocks: blocks.list,
-            blockedPosts: blockedPosts.posts,
-            myLevel: settings.hideHighLevelPosts ? sessionStore.session.level : nil,
-            hidePinned: settings.hidePinnedPosts
-        )
-    }
-
     public init() {
         webData = WebData(tokens: siteTokens)
         webData.selected = sessionStore.webData
@@ -173,6 +166,7 @@ public final class Forum {
         history = History(sessionStore: sessionStore, settings: settings)
         blockedPosts = BlockedPosts(sessionStore: sessionStore)
         blocks = Blocks(site: site, sessionStore: sessionStore)
+        postFilter = PostFilter(blocks: blocks, blockedPosts: blockedPosts, settings: settings, sessionStore: sessionStore)
         searchHistory = SearchHistory(sessionStore: sessionStore)
         let levels = MemberLevels(site: site)
         self.levels = levels

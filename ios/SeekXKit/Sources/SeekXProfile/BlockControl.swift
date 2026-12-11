@@ -72,11 +72,12 @@ final class BlockButtons {
 /// 主页上点了屏蔽或解除屏蔽之后从底部弹出的确认，放在 `.modal` 里：屏蔽用红字，解除屏蔽不算危险操作用主色
 struct BlockConfirm: View {
     let buttons: BlockButtons
+    @ObservedObject var blocks: Blocks
     let uid: Int
     let name: String?
 
     var body: some View {
-        let blocked = buttons.stateOf(uid) == .yes
+        let blocked = blocks.list.isBlocked(uid) == true
         let shown = nameOrUid(name, uid)
         ActionPanel(
             title: blocked ? "解除屏蔽 \(shown)？" : "屏蔽 \(shown)？",

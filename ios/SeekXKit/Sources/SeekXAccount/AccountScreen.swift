@@ -125,6 +125,7 @@ public struct AccountScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
+    @ObservedObject private var history: History
     private let toasts: ToastState
     private let active: Bool
     private let focus: SettingFocusRequest?
@@ -152,6 +153,7 @@ public struct AccountScreen: View {
         self.forum = forum
         sessionStore = forum.sessionStore
         settings = forum.settings
+        history = forum.history
         self.toasts = toasts
         self.active = active
         self.focus = focus
@@ -280,7 +282,7 @@ public struct AccountScreen: View {
     }
 
     private var historyRow: some View {
-        ValueRow("浏览历史", value: String(forum.history.visits.count), action: { onOpen(.history) }) { SettingGroup.history.tile }
+        ValueRow("浏览历史", value: String(history.visits.count), action: { onOpen(.history) }) { SettingGroup.history.tile }
     }
 
     private var blocksRow: some View {

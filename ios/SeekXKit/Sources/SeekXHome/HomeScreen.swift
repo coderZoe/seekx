@@ -70,6 +70,7 @@ final class HomeModel {
 public struct HomeScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var history: History
     private let toasts: ToastState
     private let onCategory: (String?) -> Void
     private let onSearch: () -> Void
@@ -89,6 +90,7 @@ public struct HomeScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        history = forum.history
         self.toasts = toasts
         self.onCategory = onCategory
         self.onSearch = onSearch
@@ -112,7 +114,7 @@ public struct HomeScreen: View {
                 posts: model.posts,
                 rotating: model.rotating,
                 filter: forum.postFilter,
-                marked: forum.history.marked,
+                marked: history.marked,
                 reselected: reselected,
                 scrolled: $scrolled,
                 onOpenPost: onOpenPost,

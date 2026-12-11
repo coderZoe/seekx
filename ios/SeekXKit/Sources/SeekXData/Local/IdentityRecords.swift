@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 /// 一组记录现在的样子：问某一条在不在、一共几条、按顺序列出全部（最近放进来的在前）
 public struct Records<Key: Hashable & Sendable, Item: Sendable>: Sendable {
@@ -32,16 +31,20 @@ public struct Records<Key: Hashable & Sendable, Item: Sendable>: Sendable {
 private let recordWrites = DispatchQueue(label: "com.coderzoe.seekx.records", qos: .utility)
 
 /// 按身份存在本机的一组记录，存在那个身份的文件 fileName 里：按键索引，最近放进来的在前，最多 limit 条。
-/// 换了身份时换成那个身份的记录；每次改动换成一份新的 `Records`，再在后台按顺序写回文件
-@Observable
+/// 换了身份时换成那个身份的记录；每次改动换成一份新的 `Records`，再在后台按顺序写回文件。记录要变之前调 `willChange`
 final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> {
     /// 当前身份的记录
-    private(set) var records: Records<Key, Item>
+    private(set) var records: Records<Key, Item> {
+        willSet { willChange?() }
+    }
 
-    @ObservationIgnored private let fileName: String
-    @ObservationIgnored private let limit: Int
-    @ObservationIgnored private let key: (Item) -> Key
-    @ObservationIgnored private var owner: Identity
+    /// 记录要变之前调：用它的入口在这里通知盯着它的界面
+    var willChange: (() -> Void)?
+
+    private let fileName: String
+    private let limit: Int
+    private let key: (Item) -> Key
+    private var owner: Identity
 
     init(sessionStore: SessionStore, fileName: String, limit: Int, key: @escaping (Item) -> Key) {
         self.fileName = fileName

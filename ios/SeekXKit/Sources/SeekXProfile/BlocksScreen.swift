@@ -64,6 +64,8 @@ final class BlocksModel {
 public struct BlocksScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var blocks: Blocks
+    @ObservedObject private var blockedPosts: BlockedPosts
     private let onBack: () -> Void
     private let onAdd: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
@@ -81,6 +83,8 @@ public struct BlocksScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        blocks = forum.blocks
+        blockedPosts = forum.blockedPosts
         self.onBack = onBack
         self.onAdd = onAdd
         self.onOpenProfile = onOpenProfile
@@ -112,9 +116,9 @@ public struct BlocksScreen: View {
                     Spacer().frame(height: sectionGap)
                     switch tab {
                     case .users:
-                        Users(list: forum.blocks.list, buttons: model.buttons, onRetry: { Task { await model.refresh() } }, onOpenProfile: onOpenProfile)
+                        Users(list: blocks.list, buttons: model.buttons, onRetry: { Task { await model.refresh() } }, onOpenProfile: onOpenProfile)
                     case .posts:
-                        Posts(posts: forum.blockedPosts.posts.all, onOpenPost: onOpenPost, onUnblock: model.unblockPost)
+                        Posts(posts: blockedPosts.posts.all, onOpenPost: onOpenPost, onUnblock: model.unblockPost)
                     }
                 }
                 .padding(.bottom, sectionGap)

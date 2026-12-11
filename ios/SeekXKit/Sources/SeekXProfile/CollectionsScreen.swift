@@ -6,6 +6,7 @@ import SwiftUI
 /// 我收藏的帖子，是站点上的收藏，和网页同步。站点只给标题和阅读等级，每条就显示这两样。下拉刷新从第 1 页重新取
 public struct CollectionsScreen: View {
     private let forum: Forum
+    @ObservedObject private var history: History
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?) -> Void
     @State private var posts: PagedList<MemberPost, Int>
@@ -13,6 +14,7 @@ public struct CollectionsScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void) {
         self.forum = forum
+        history = forum.history
         self.onBack = onBack
         self.onOpenPost = onOpenPost
         _posts = State(initialValue: PagedList(id: \.postId, errorText: { $0.userMessage }) { [collections = forum.collections] page in
@@ -29,7 +31,7 @@ public struct CollectionsScreen: View {
                 BackButton(action: onBack)
             }
             RefreshScroll(scrolled: $scrolled, refresh: posts.refresh) { _ in
-                MemberPostList(list: posts, emptyText: "还没有收藏", marked: forum.history.marked) { onOpenPost($0.postId, $0.title) }
+                MemberPostList(list: posts, emptyText: "还没有收藏", marked: history.marked) { onOpenPost($0.postId, $0.title) }
             }
         }
         .background(Theme.surface)

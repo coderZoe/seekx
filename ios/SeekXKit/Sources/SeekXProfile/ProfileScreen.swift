@@ -152,6 +152,8 @@ final class ProfileScroll {
 public struct ProfileScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
+    @ObservedObject private var blocks: Blocks
+    @ObservedObject private var history: History
     private let uid: Int
     private let name: String?
     private let onBack: () -> Void
@@ -188,6 +190,8 @@ public struct ProfileScreen: View {
     ) {
         self.forum = forum
         sessionStore = forum.sessionStore
+        blocks = forum.blocks
+        history = forum.history
         self.uid = uid
         self.name = name
         self.onBack = onBack
@@ -283,7 +287,7 @@ public struct ProfileScreen: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .overlay { ToastHost(model.toasts) }
         .modal(item: $viewing) { url in ImageViewer(url: url) }
-        .modal(isPresented: $confirmingBlock) { BlockConfirm(buttons: blocking, uid: uid, name: shownName) }
+        .modal(isPresented: $confirmingBlock) { BlockConfirm(buttons: blocking, blocks: blocks, uid: uid, name: shownName) }
         .modal(item: Binding(get: { model.transfer }, set: { if $0 == nil { model.closeTransfer() } })) { transfer in
             TransferPanel(model: transfer, name: shownName ?? "uid \(uid)")
         }
@@ -304,7 +308,7 @@ public struct ProfileScreen: View {
         case .readme:
             ReadmeView(lookup: state.lookup, blocks: model.readmeBlocks(state.member?.readme), context: readmeContext)
         case .posts:
-            MemberPostList(list: model.posts, emptyText: "还没有主题帖", marked: forum.history.marked, inSheet: true) { onOpenPost($0.postId, $0.title, nil) }
+            MemberPostList(list: model.posts, emptyText: "还没有主题帖", marked: history.marked, inSheet: true) { onOpenPost($0.postId, $0.title, nil) }
         case .comments:
             CommentList(list: model.comments) { onOpenPost($0.postId, $0.title, $0.floor) }
         }

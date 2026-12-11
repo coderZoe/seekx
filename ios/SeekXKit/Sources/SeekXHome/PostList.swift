@@ -24,7 +24,7 @@ let listTop = "top"
 struct PostList: View {
     @ObservedObject var posts: PagedList<PostSummary, Int>
     let rotating: [PostSummary]
-    let filter: PostFilter
+    @ObservedObject var filter: PostFilter
     let marked: Records<Int, Visit>
     var refreshable = true
     var highlight: String?

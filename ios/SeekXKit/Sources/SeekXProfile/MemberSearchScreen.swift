@@ -67,6 +67,7 @@ public struct MemberSearchScreen: View {
 /// 正在屏蔽时那个按钮转圈、别的不能点，名单还没取到时都不能点
 public struct BlockSearchScreen: View {
     private let forum: Forum
+    @ObservedObject private var blocks: Blocks
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     @State private var toasts: ToastState
@@ -74,6 +75,7 @@ public struct BlockSearchScreen: View {
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void) {
         self.forum = forum
+        blocks = forum.blocks
         self.onBack = onBack
         self.onOpenProfile = onOpenProfile
         let toasts = ToastState()

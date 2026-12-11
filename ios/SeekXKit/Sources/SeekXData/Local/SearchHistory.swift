@@ -19,12 +19,14 @@ nonisolated public struct SearchEntry: Codable, Hashable, Sendable {
     }
 }
 
-/// 搜索历史，照网页搜索框：每搜一次记一条排到最前，词和种类都一样的只留最新那条，最多 `maxSearchHistory` 条；按身份存在本机
-public final class SearchHistory {
+/// 搜索历史，照网页搜索框：每搜一次记一条排到最前，词和种类都一样的只留最新那条，最多 `maxSearchHistory` 条；按身份存在本机。
+/// 要显示它的界面盯着它
+public final class SearchHistory: ObservableObject {
     private let records: IdentityRecords<SearchEntry, SearchEntry>
 
     init(sessionStore: SessionStore) {
         records = IdentityRecords(sessionStore: sessionStore, fileName: fileName, limit: maxSearchHistory, key: { $0 })
+        records.willChange = { [weak self] in self?.objectWillChange.send() }
     }
 
     /// 当前身份搜过的，从新到旧

@@ -39,6 +39,7 @@ final class AwardModel {
 /// 推荐阅读：站点的精品帖，和首页一样的帖子列表，能换排序、左滑屏蔽。平时放在底部栏首页右边那一格；那一格放了邮箱时从快捷功能打开，是带返回键的一页
 public struct AwardScreen: View {
     private let forum: Forum
+    @ObservedObject private var history: History
     /// 放在底部栏里时提示交给外面显示（挨着底部栏）；为 nil 时（单独一页）显示在这一页上
     private let outerToasts: ToastState?
     private let reselected: Int
@@ -60,6 +61,7 @@ public struct AwardScreen: View {
 
     private init(forum: Forum, outerToasts: ToastState?, reselected: Int, onBack: (() -> Void)?, onOpenPost: @escaping (PostSummary) -> Void) {
         self.forum = forum
+        history = forum.history
         self.outerToasts = outerToasts
         self.reselected = reselected
         self.onBack = onBack
@@ -79,7 +81,7 @@ public struct AwardScreen: View {
                 posts: model.posts,
                 rotating: [],
                 filter: forum.postFilter,
-                marked: forum.history.marked,
+                marked: history.marked,
                 reselected: reselected,
                 scrolled: $scrolled,
                 onOpenPost: onOpenPost,

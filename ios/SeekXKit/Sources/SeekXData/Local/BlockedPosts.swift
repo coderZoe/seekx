@@ -13,12 +13,14 @@ nonisolated public struct BlockedPost: Codable, Hashable, Sendable {
     public let lastActive: Date?
 }
 
-/// 屏蔽的帖子，由 app 自己做：在首页、推荐阅读的列表里左滑屏蔽，这两个列表里就不显示；按身份存在本机，最多 `maxBlockedPosts` 个
-public final class BlockedPosts {
+/// 屏蔽的帖子，由 app 自己做：在首页、推荐阅读的列表里左滑屏蔽，这两个列表里就不显示；按身份存在本机，最多 `maxBlockedPosts` 个。
+/// 要显示它们的界面盯着它
+public final class BlockedPosts: ObservableObject {
     private let records: IdentityRecords<Int, BlockedPost>
 
     init(sessionStore: SessionStore) {
         records = IdentityRecords(sessionStore: sessionStore, fileName: fileName, limit: maxBlockedPosts, key: \.postId)
+        records.willChange = { [weak self] in self?.objectWillChange.send() }
     }
 
     /// 当前身份屏蔽的帖子，最近屏蔽的在前
