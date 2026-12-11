@@ -90,16 +90,20 @@ public struct ToastHost: View {
     }
 
     /// 淡入并从下面升上来半个自己的高度，收起时反过来
-    private static let rise = AnyTransition.modifier(active: Rise(away: true), identity: Rise(away: false))
+    private static let rise = AnyTransition.modifier(active: Lowered(share: 1), identity: Lowered(share: 0)).combined(with: .opacity)
 }
 
-private struct Rise: ViewModifier {
-    let away: Bool
+/// 往下挪开 share 个半身：0 在原位，1 往下挪开自己高度的一半
+private struct Lowered: GeometryEffect {
+    var share: CGFloat
 
-    func body(content: Content) -> some View {
-        content
-            .opacity(away ? 0 : 1)
-            .visualEffect { [away] effect, proxy in effect.offset(y: away ? proxy.size.height / 2 : 0) }
+    var animatableData: CGFloat {
+        get { share }
+        set { share = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 0, y: size.height / 2 * share))
     }
 }
 

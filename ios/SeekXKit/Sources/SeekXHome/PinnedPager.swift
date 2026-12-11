@@ -10,7 +10,7 @@ private let centerSlot = pagerSlots / 2
 
 /// 自动换下一个时滑过去的样子：0.32 秒，先快后慢
 private let slideDuration: CFTimeInterval = 0.32
-private let slideCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1))
+private let slideCurve = TimingCurve(0.4, 0, 0.2, 1)
 
 /// 轮播翻到了哪：current 是正显示第几个帖子，小圆点跟着它；round 在每次停下来、或者到点时手指按着没换时加一，自动换的计时从这时重新算。
 /// 翻页的视图把自己登记在这里，计时到了由它换下一个

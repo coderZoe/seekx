@@ -29,9 +29,12 @@ private let reactionBones = 3
 /// 登录着时楼层底部的图标按钮（引用、回复或编辑）的个数，占位里一样多
 private let actionBones = 2
 private let countBoneChars: CGFloat = 2
-/// 表态成功的那一下：图标先放大到 1.6 倍，再带一点回弹缩回原大小
+/// 表态成功的那一下：图标先放大到 1.6 倍，再用响应 0.16 秒、阻尼 0.5 的弹簧带一点回弹缩回原大小
 private let popScale: CGFloat = 1.6
-private let popSpring = Spring(response: 0.16, dampingRatio: 0.5)
+private let popResponse: CGFloat = 0.16
+private let popDamping: CGFloat = 0.5
+/// 弹一下走完的时间：弹簧的摆动衰减到千分之一
+private let popDuration = log(1000) / (popDamping * 2 * .pi / popResponse)
 
 private let replyPreviewLines = 3
 private let cardRadius: CGFloat = 12
@@ -524,26 +527,44 @@ private struct ReactionButton: View {
         .accessibilityLabel(label)
         .accessibilityValue(String(count))
         .accessibilityAddTraits(active ? .isSelected : [])
-        .onChange(of: active) { was, now in
-            if now, !was, !reduceMotion { pops += 1 }
+        .onChange(of: active) { now in
+            if now, !reduceMotion { withAnimation(.linear(duration: popDuration)) { pops += 1 } }
         }
     }
 
     private var face: some View {
         HStack(spacing: reactionGap) {
             icon.resizable().scaledToFit().frame(width: actionIconSize, height: actionIconSize)
-                .keyframeAnimator(initialValue: CGFloat(1), trigger: pops) { content, scale in
-                    content.scaleEffect(scale)
-                } keyframes: { _ in
-                    MoveKeyframe(popScale)
-                    SpringKeyframe(1, spring: popSpring)
-                }
+                .modifier(Pop(count: CGFloat(pops)))
             Text(compactCount(count)).textStyle(.labelSmall).lineLimit(1)
         }
         .foregroundStyle(active ? Theme.reacted : Theme.fadedText)
         .padding(.horizontal, actionPaddingH)
         .padding(.vertical, actionPaddingV)
         .contentShape(Rectangle())
+    }
+}
+
+/// 表态的图标弹一下：count 每加一，动画在这一段里先一下子放大到 popScale，再照弹簧的公式按时间缩回原大小
+private struct Pop: ViewModifier, Animatable {
+    var count: CGFloat
+
+    var animatableData: CGFloat {
+        get { count }
+        set { count = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let progress = count - count.rounded(.down)
+        return content.scaleEffect(progress > 0 ? 1 + (popScale - 1) * Self.remaining(at: progress * popDuration) : 1)
+    }
+
+    /// 弹簧从放大的那一下松开后 t 秒，还剩多少没缩回去（1 是刚松开，0 是缩回原大小，回弹时是负的）
+    private static func remaining(at t: CGFloat) -> CGFloat {
+        let natural = 2 * .pi / popResponse
+        let decay = popDamping * natural
+        let swing = natural * (1 - popDamping * popDamping).squareRoot()
+        return exp(-decay * t) * (cos(swing * t) + decay / swing * sin(swing * t))
     }
 }
 

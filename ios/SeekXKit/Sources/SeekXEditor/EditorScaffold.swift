@@ -12,7 +12,7 @@ private let sheetCorner: CGFloat = 16
 private let sheetShadow: CGFloat = 6
 
 /// 面板升起、落下、换档
-private let sheetMotion = Animation.spring(duration: 0.3, bounce: 0)
+private let sheetMotion = Animation.spring(response: 0.3, dampingFraction: 1)
 
 /// 面板停住的两档：整页（顶边在状态栏下面），半屏（面板正文和上面的页面各占键盘以上的一半）
 private enum SheetStop {

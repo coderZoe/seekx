@@ -86,7 +86,8 @@ public struct UserCard: View {
             }
             // 卡片只摆在安全区里：这一层的范围就是安全区
             GeometryReader { proxy in
-                CardPlacement(anchor: anchor?.bounds.applying(Self.local(proxy))) {
+                let local = anchor?.bounds.applying(Self.local(proxy))
+                CardPlacement(anchor: local) {
                     CardContent(
                         state: state,
                         failure: model.failure,
@@ -96,8 +97,10 @@ public struct UserCard: View {
                         onCopy: { Clipboard.copy($0, toasts: model.toasts) }
                     )
                     .background(Theme.surfaceContainerHigh, in: RoundedRectangle(cornerRadius: cardRadius))
-                    .grows(shown: modal.isShown, from: anchor.map { CGPoint(x: $0.bounds.midX, y: $0.bounds.midY) })
                 }
+                // 卡片出现时从被点的那一块那边长出来、渐显，收起时反过来
+                .scaleEffect(modal.isShown ? 1 : growFrom, anchor: Self.origin(local, in: proxy.size))
+                .opacity(modal.isShown ? 1 : 0)
             }
             .zIndex(1)
         }
@@ -111,18 +114,11 @@ public struct UserCard: View {
         let origin = proxy.frame(in: .global).origin
         return CGAffineTransform(translationX: -origin.x, y: -origin.y)
     }
-}
 
-extension View {
-    /// 卡片出现时从被点的那一点（point，窗口里的位置）那边长出来、渐显，收起时反过来；没有 point 时从上沿中间长出来
-    fileprivate func grows(shown: Bool, from point: CGPoint?) -> some View {
-        visualEffect { effect, proxy in
-            let frame = proxy.frame(in: .global)
-            let anchor = point.map {
-                UnitPoint(x: min(max(($0.x - frame.minX) / max(frame.width, 1), 0), 1), y: $0.y < frame.midY ? 0 : 1)
-            } ?? .top
-            return effect.scaleEffect(shown ? 1 : growFrom, anchor: anchor).opacity(shown ? 1 : 0)
-        }
+    /// 卡片从哪长出来，按在这一层（size 大）里的位置算：被点的那一块（anchor）的中间；没有被点的那一块时是卡片停的顶上中间
+    private static func origin(_ anchor: CGRect?, in size: CGSize) -> UnitPoint {
+        let point = anchor.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: size.width / 2, y: cardTop)
+        return UnitPoint(x: point.x / max(size.width, 1), y: point.y / max(size.height, 1))
     }
 }
 

@@ -66,7 +66,7 @@ private final class FloorFlash {
     func level(at date: Date) -> Double {
         let fading = (date.timeIntervalSince(startedAt) - flashHold) / flashFade
         if fading <= 0 { return 1 }
-        return fading >= 1 ? 0 : 1 - UnitCurve.easeOut.value(at: fading)
+        return fading >= 1 ? 0 : 1 - TimingCurve.easeOut.value(at: fading)
     }
 }
 

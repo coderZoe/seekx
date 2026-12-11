@@ -97,7 +97,7 @@ public struct ImageViewer: View {
             },
             drag: { progress in
                 if progress == 0 {
-                    withAnimation(.spring(duration: 0.3)) { dragged = 0 }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) { dragged = 0 }
                 } else {
                     dragged = progress
                 }

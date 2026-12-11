@@ -16,7 +16,7 @@ enum Spin {
     static let jump = 90.0
     static let shortest = 0.1
     static let longest = 0.87
-    static let shrink = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.2, y: 0), endControlPoint: UnitPoint(x: 0, y: 1))
+    static let shrink = TimingCurve(0.2, 0, 0, 1)
 
     /// 出现 t 秒时圆弧的起点转到了哪：从三点钟方向起顺时针的度数
     static func turn(_ t: TimeInterval) -> Double {

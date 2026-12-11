@@ -17,7 +17,7 @@ private let tabEdge: CGFloat = 8
 private let indicatorHeight: CGFloat = 3
 
 /// 换标签时字色渐变、下面那道线滑过去
-private let tabMotion = Animation.spring(duration: 0.25, bounce: 0)
+private let tabMotion = Animation.spring(response: 0.25, dampingFraction: 1)
 
 /// 头像主色换上来时头部的颜色渐变过去
 private let toneFade = Animation.easeInOut(duration: 0.3)

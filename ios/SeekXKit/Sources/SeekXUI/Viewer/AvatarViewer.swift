@@ -49,7 +49,7 @@ public struct AvatarViewer: View {
                         if value.velocity.height > dismissSpeed || dragged > screen * dismissShare {
                             modal.dismiss()
                         } else {
-                            withAnimation(.spring(duration: 0.3)) { dragged = 0 }
+                            withAnimation(.spring(response: 0.3, dampingFraction: 1)) { dragged = 0 }
                         }
                     }
             )

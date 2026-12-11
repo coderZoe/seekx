@@ -14,8 +14,11 @@ private let pullTurn = 180.0
 /// 刷新完圆弧长成一整圈用多久：从最短的一成圈长满用 0.3 秒，缺口小的按比例缩短
 private let closeDuration = 0.3
 
+/// 圆弧长成一整圈时先快后慢
+private let closeCurve = TimingCurve(0.4, 0, 0.2, 1)
+
 /// 内容停在下面、收回去的快慢
-let pullSettle = Animation.spring(duration: 0.3, bounce: 0)
+let pullSettle = Animation.spring(response: 0.3, dampingFraction: 1)
 
 /// 下拉刷新走到了哪一步
 private enum PullStage {
@@ -120,7 +123,7 @@ public struct RefreshIndicator: View {
         case .closing(let since, let at, let from):
             let duration = closeDuration * (1 - from) / (1 - Spin.shortest)
             let progress = min(max(date.timeIntervalSince(at) / max(duration, 0.001), 0), 1)
-            let eased = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1)).value(at: progress)
+            let eased = closeCurve.value(at: progress)
             return ArcShape(start: Spin.turn(date.timeIntervalSince(since)), share: from + (1 - from) * eased, width: width)
         case .closed:
             return ArcShape(start: -90, share: 1, width: width)

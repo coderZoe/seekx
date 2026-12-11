@@ -22,6 +22,9 @@ private let groupGap: CGFloat = 6
 
 /// 菜单出得快：0.12 秒从八成大长到原大小，一下子就看得见；收起只淡出，0.075 秒
 private let menuEnter = Animation.timingCurve(0, 0, 0.2, 1, duration: 0.12)
+
+/// 菜单出现时从多大长到原大小
+private let menuGrowFrom: CGFloat = 0.8
 private let menuExit = Animation.linear(duration: 0.075)
 
 extension View {
@@ -65,9 +68,11 @@ private struct MenuLayer<Items: View>: View {
                     .accessibilityHidden(true)
                 MenuPlacement(anchor: local) {
                     if modal.isShown {
-                        MenuCard(items: items).transition(MenuGrowth(anchor: anchor))
+                        MenuCard(items: items).transition(.opacity)
                     }
                 }
+                // 出现时从八成大长到原大小，从 anchor 那里长出来；收起时只淡出
+                .scaleEffect(modal.isShown || modal.isClosing ? 1 : menuGrowFrom, anchor: UnitPoint(x: local.midX / max(proxy.size.width, 1), y: local.midY / max(proxy.size.height, 1)))
             }
         }
         .ignoresSafeArea()
@@ -124,21 +129,6 @@ private struct MenuPlacement: Layout {
             y = max(bounds.minY + menuEdgeMargin, bounds.maxY - menuEdgeMargin - size.height)
         }
         return CGRect(origin: CGPoint(x: x, y: y), size: size)
-    }
-}
-
-/// 菜单出现时从八成大长到原大小，从挨着 anchor（窗口里的位置）的那个角长出来；收起时只淡出
-private struct MenuGrowth: Transition {
-    let anchor: CGRect
-
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content
-            .opacity(phase.isIdentity ? 1 : 0)
-            .visualEffect { [anchor] effect, proxy in
-                let frame = proxy.frame(in: .global)
-                let corner = UnitPoint(x: frame.minX >= anchor.minX - 0.5 ? 0 : 1, y: frame.minY >= anchor.maxY - 0.5 ? 0 : 1)
-                return effect.scaleEffect(phase == .willAppear ? 0.8 : 1, anchor: corner)
-            }
     }
 }
 

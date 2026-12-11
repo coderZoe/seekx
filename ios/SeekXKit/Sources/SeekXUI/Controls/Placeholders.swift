@@ -12,7 +12,7 @@ private let boneRadius: CGFloat = 5
 private let lineInset: CGFloat = 3
 
 /// 往返一次的亮度：从 1 渐暗到最暗再渐亮回来，两头慢中间快；所有灰块按同一个钟算，一起呼吸
-private let pulseCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1))
+private let pulseCurve = TimingCurve(0.4, 0, 0.2, 1)
 
 private func pulse(at date: Date) -> Double {
     let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: pulsePeriod) / pulsePeriod
