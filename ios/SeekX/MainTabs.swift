@@ -45,7 +45,8 @@ struct MainTabs: View {
             }
             .animation(tabFade, value: nav.tab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay { ToastHost(toasts) }
+            // 提示显示在底部栏上面；首页搜索盖着时改由它显示
+            .overlay { if !searching { ToastHost(toasts) } }
             BottomBar(current: nav.tab, second: forum.settings.secondTab, unread: forum.inboxUnread) { selected in
                 if selected == nav.tab {
                     reselects[selected, default: 0] += 1
