@@ -13,8 +13,10 @@ extension View {
 }
 
 /// 跟着浅色深色模式变的一种颜色：按当前那套品牌色（`Tones`）算出来。
-/// 能直接当 SwiftUI 的填充和字色用；交给 UIKit 时用 `uiColor`
-public struct ThemeColor: ShapeStyle, Sendable {
+/// 字色、填充、底色、描边用这里配的同名修饰器（`foregroundStyle`、`fill`、`background`、`stroke`、`strokeBorder`），由它们读所在环境的深浅模式和
+/// 是不是画在主色底上，算成 `Color` 交给 SwiftUI。不做成 ShapeStyle：自定义 ShapeStyle 靠 iOS 17 才有的 `resolve(in:)`，更早的系统不调它，画不出来。
+/// 交给 UIKit 时用 `uiColor`
+nonisolated public struct ThemeColor: Sendable {
     let shade: @Sendable (Tones) -> UIColor
 
     init(_ shade: @escaping @Sendable (Tones) -> UIColor) {
@@ -26,8 +28,9 @@ public struct ThemeColor: ShapeStyle, Sendable {
         self.init { _ in fixed }
     }
 
-    public func resolve(in environment: EnvironmentValues) -> Color {
-        Color(uiColor: shade(.of(environment.colorScheme, onAccent: environment.onAccent)))
+    /// 在 environment 里的颜色（深浅模式、是不是画在主色底上）：自己画（Canvas）时用
+    func color(in environment: EnvironmentValues) -> Color {
+        Color(uiColor: uiColor(in: environment.colorScheme, onAccent: environment.onAccent))
     }
 
     /// 在 scheme 这种深浅模式下的固定颜色，onAccent 时是画在主色底上的那一套里的；交给 UIKit 时要和别的值比较是否变了用它

@@ -43,7 +43,7 @@ public struct SearchField<Leading: View>: View {
             } else {
                 leading
             }
-            TextField(text: $query, prompt: Text(placeholder).foregroundStyle(Theme.outline)) { EmptyView() }
+            TextField(text: $query, prompt: Text(placeholder).foregroundColor(Theme.outline.color)) { EmptyView() }
                 .lineLimit(1)
                 .textStyle(.bodyLarge)
                 .foregroundStyle(Theme.onSurface)

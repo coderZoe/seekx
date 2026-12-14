@@ -25,7 +25,7 @@ public struct QrCode: View {
                     dark.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
                 }
             }
-            context.fill(dark, with: .style(Theme.qrModule))
+            context.fill(dark, with: .color(Theme.qrModule.color(in: context.environment)))
         }
         .padding(quietZone)
         .frame(width: size, height: size)

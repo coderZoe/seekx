@@ -156,7 +156,7 @@ private struct AmountField: View {
 
     var body: some View {
         FieldBox {
-            TextField(text: Binding(get: { input }, set: onInput), prompt: Text(verbatim: "0").foregroundStyle(Theme.outline)) { EmptyView() }
+            TextField(text: Binding(get: { input }, set: onInput), prompt: Text(verbatim: "0").foregroundColor(Theme.outline.color)) { EmptyView() }
                 .textStyle(.amount)
                 .foregroundStyle(Theme.onSurface)
                 .tint(Theme.primary)
@@ -202,7 +202,7 @@ private struct TransferConfirm: View {
     var body: some View {
         AlertDialog(title: "是否转账星辰币？", actions: [DialogAction("取消"), DialogAction("确认", action: onConfirm)]) {
             (Text(verbatim: "转账 \(amount) ")
-                + Text(icon: .stardust, size: TextStyle.compactBody.size * typeSize.textScale).foregroundStyle(Theme.primary)
+                + Text(icon: .stardust, size: TextStyle.compactBody.size * typeSize.textScale).foregroundColor(Theme.primary.color)
                 + Text(verbatim: " 给 \(receiver)，不可退回"))
                 .textStyle(.compactBody)
                 .foregroundStyle(Theme.onSurfaceVariant)

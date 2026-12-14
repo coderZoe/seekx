@@ -76,9 +76,10 @@ private struct RoleTag: View {
     }
 }
 
-/// 身份标签的底：纯色，或者照网页的 CSS 渐变
+/// 身份标签的底：品牌色，照网页的固定颜色，或者照网页的 CSS 渐变
 private enum Fill {
-    case style(AnyShapeStyle)
+    case theme(ThemeColor)
+    case solid(Color)
     case css(degrees: Double, stops: [Gradient.Stop])
 }
 
@@ -89,10 +90,12 @@ private struct RoleFill: ViewModifier {
 
     func body(content: Content) -> some View {
         switch fill {
-        case .style(let style):
-            content.tagBackground(style, size: size, pill: pill)
+        case .theme(let color):
+            content.tagBackground(color, size: size, pill: pill)
+        case .solid(let color):
+            content.tagPadding(size: size, pill: pill).background(color, in: tagShape(size: size, pill: pill))
         case .css(let degrees, let stops):
-            content.tagBackground(Color.clear, size: size, pill: pill)
+            content.tagPadding(size: size, pill: pill)
                 .background { CSSGradient(degrees: degrees, stops: stops).clipShape(tagShape(size: size, pill: pill)) }
         }
     }
@@ -126,11 +129,11 @@ private struct RoleLook {
     }
 
     private static func themed(_ background: ThemeColor, _ content: ThemeColor) -> RoleLook {
-        RoleLook(fill: .style(AnyShapeStyle(background)), content: content.color)
+        RoleLook(fill: .theme(background), content: content.color)
     }
 
     private static func solid(_ background: UInt32, _ content: UInt32) -> RoleLook {
-        RoleLook(fill: .style(AnyShapeStyle(Color(uiColor: UIColor(rgb: background)))), content: Color(uiColor: UIColor(rgb: content)))
+        RoleLook(fill: .solid(Color(uiColor: UIColor(rgb: background))), content: Color(uiColor: UIColor(rgb: content)))
     }
 
     private static func gradient(_ degrees: Double, _ stops: [(CGFloat, UInt32)], content: UInt32, pill: Bool = false, mark: (String, Color)? = nil) -> RoleLook {

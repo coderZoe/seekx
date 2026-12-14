@@ -33,7 +33,7 @@ public struct FormField<Trailing: View>: View {
     }
 
     private var prompt: Text? {
-        placeholder.map { Text($0).foregroundStyle(Theme.outline) }
+        placeholder.map { Text($0).foregroundColor(Theme.outline.color) }
     }
 }
 
@@ -93,7 +93,7 @@ public struct PasswordField: View {
     }
 
     private var prompt: Text? {
-        placeholder.map { Text($0).foregroundStyle(Theme.outline) }
+        placeholder.map { Text($0).foregroundColor(Theme.outline.color) }
     }
 }
 

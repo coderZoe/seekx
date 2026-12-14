@@ -24,20 +24,28 @@ public struct Stat: View {
 
     public var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Group {
-                if let value {
-                    Text(verbatim: String(value))
-                } else if waiting {
-                    // 一个看不见的数字撑出高度和基线，等数字的时候名字已经在原位，数字来了不跳
-                    Text("0").hidden().frame(width: statBone).overlay { TextBone(numberStyle) }
-                } else {
-                    Text(unknownNumber)
-                }
+            if let color {
+                number.foregroundStyle(color)
+            } else {
+                number
             }
-            .textStyle(numberStyle)
-            .foregroundStyle(color.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
             Text(label).textStyle(.bodySmall).foregroundStyle(labelColor)
         }
+    }
+
+    /// 数字，没给颜色时用外面的字色
+    private var number: some View {
+        Group {
+            if let value {
+                Text(verbatim: String(value))
+            } else if waiting {
+                // 一个看不见的数字撑出高度和基线，等数字的时候名字已经在原位，数字来了不跳
+                Text("0").hidden().frame(width: statBone).overlay { TextBone(numberStyle) }
+            } else {
+                Text(unknownNumber)
+            }
+        }
+        .textStyle(numberStyle)
     }
 }
 

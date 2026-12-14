@@ -108,7 +108,7 @@ struct PostTitleField: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField(text: Binding(get: { text.text }, set: { text.setText($0) }), prompt: Text("请输入标题").foregroundStyle(Theme.outline)) { EmptyView() }
+            TextField(text: Binding(get: { text.text }, set: { text.setText($0) }), prompt: Text("请输入标题").foregroundColor(Theme.outline.color)) { EmptyView() }
                 .textStyle(.headlineSmall)
                 .foregroundStyle(Theme.onSurface)
                 .tint(Theme.primary)
