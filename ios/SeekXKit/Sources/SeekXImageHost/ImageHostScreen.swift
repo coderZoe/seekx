@@ -1,4 +1,3 @@
-import Observation
 import PhotosUI
 import SeekXCore
 import SeekXData
@@ -7,21 +6,19 @@ import SeekXUI
 import SwiftUI
 
 /// 图床管理的数据：授权、我的图片、选择、上传和删除；当前账号授权过就取图片，授权状态变了跟着重取或清掉
-@Observable
-final class ImageHostModel {
+final class ImageHostModel: ObservableObject {
     let toasts = ToastState()
     let auth: ImageHostAuth
     /// 我的图片，按图床给的顺序，还没取到时为 nil
-    private(set) var images: [HostedImage]?
+    @Published private(set) var images: [HostedImage]?
     /// 取不到时给用户看的原因
-    private(set) var failure: String?
+    @Published private(set) var failure: String?
     /// 在选择时是选中的图片编号，不在选择时为 nil
-    private(set) var selected: Set<String>?
-    private(set) var uploading = false
-    /// 长按进入选择的次数，每次轻震一下
+    @Published private(set) var selected: Set<String>?
+    @Published private(set) var uploading = false
 
-    @ObservationIgnored private let host: ImageHost
-    @ObservationIgnored private var loading: Task<Void, Never>?
+    private let host: ImageHost
+    private var loading: Task<Void, Never>?
 
     init(host: ImageHost) {
         self.host = host
@@ -129,7 +126,7 @@ private struct Doomed: Identifiable {
 public struct ImageHostScreen: View {
     private let onBack: () -> Void
     @ObservedObject private var imageHost: ImageHost
-    @State private var model: ImageHostModel
+    @StateObject private var model: ImageHostModel
     @State private var asking = false
     @State private var picking = false
     @State private var picked: [PhotosPickerItem] = []
@@ -140,7 +137,7 @@ public struct ImageHostScreen: View {
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.onBack = onBack
         imageHost = forum.imageHost
-        _model = State(initialValue: ImageHostModel(host: forum.imageHost))
+        _model = StateObject(wrappedValue: ImageHostModel(host: forum.imageHost))
     }
 
     public var body: some View {

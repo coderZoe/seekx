@@ -9,7 +9,7 @@ public struct CollectionsScreen: View {
     @ObservedObject private var history: History
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?) -> Void
-    @State private var posts: PagedList<MemberPost, Int>
+    @StateObject private var posts: PagedList<MemberPost, Int>
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void) {
@@ -17,7 +17,7 @@ public struct CollectionsScreen: View {
         history = forum.history
         self.onBack = onBack
         self.onOpenPost = onOpenPost
-        _posts = State(initialValue: PagedList(id: \.postId, errorText: { $0.userMessage }) { [collections = forum.collections] page in
+        _posts = StateObject(wrappedValue: PagedList(id: \.postId, errorText: { $0.userMessage }) { [collections = forum.collections] page in
             let result = try await collections.posts(page)
             return (result.items, result.next)
         })

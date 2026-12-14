@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -12,27 +11,26 @@ struct PublishedPost {
 }
 
 /// 发帖页：标题和正文接着这个账号的发帖草稿写，板块先选 categoryKey（首页正在看的分区），点发布照网页的顺序检查再发
-@Observable
-final class NewPostModel {
+final class NewPostModel: ObservableObject {
     let title: EditorBuffer
     /// 编辑的正文：顶栏不写标题，新帖还没有 ID
     let session: EditorSession
     /// 选中的板块的代号，在能发帖的板块里找到才算选了
-    var categoryKey: String?
-    var readLimit: ReadLimit?
+    @Published var categoryKey: String?
+    @Published var readLimit: ReadLimit?
     /// 发内版前的扣费确认
     let fee = FeeConfirm()
     let toasts: ToastState
     /// 上传图片、插入投票和收款码
     let editorTools: EditorTools
     /// 发出去以后不为 nil，页面收起并打开新帖子
-    private(set) var published: PublishedPost?
-    private(set) var submitting = false
+    @Published private(set) var published: PublishedPost?
+    @Published private(set) var submitting = false
 
-    @ObservationIgnored private let newPosts: NewPosts
-    @ObservationIgnored private let categories: Categories
-    @ObservationIgnored private let keeper: DraftKeeper
-    @ObservationIgnored private let work: Work
+    private let newPosts: NewPosts
+    private let categories: Categories
+    private let keeper: DraftKeeper
+    private let work: Work
 
     init(forum: Forum, categoryKey: String?) {
         newPosts = forum.newPosts
@@ -97,7 +95,7 @@ public struct NewPostScreen: View {
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var categories: Categories
     private let onPublished: (_ postId: Int, _ title: String) -> Void
-    @State private var model: NewPostModel
+    @StateObject private var model: NewPostModel
     @State private var picking = false
 
     /// category 是先选好的板块（首页正在看的分区），没有时为 nil
@@ -106,7 +104,7 @@ public struct NewPostScreen: View {
         sessionStore = forum.sessionStore
         categories = forum.categories
         self.onPublished = onPublished
-        _model = State(initialValue: NewPostModel(forum: forum, categoryKey: category))
+        _model = StateObject(wrappedValue: NewPostModel(forum: forum, categoryKey: category))
     }
 
     public var body: some View {

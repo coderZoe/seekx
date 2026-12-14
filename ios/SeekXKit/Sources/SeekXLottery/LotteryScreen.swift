@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -20,14 +19,13 @@ enum LotteryState {
 }
 
 /// 打开时看一次时间：没到开奖时间就停在等待，和网页一样不自己刷新；到了就算名单
-@Observable
-final class LotteryModel {
-    private(set) var state = LotteryState.waiting
+final class LotteryModel: ObservableObject {
+    @Published private(set) var state = LotteryState.waiting
     let toasts = ToastState()
 
-    @ObservationIgnored private let lotteries: Lotteries
-    @ObservationIgnored let draw: LotteryDraw
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private let lotteries: Lotteries
+    let draw: LotteryDraw
+    private var task: Task<Void, Never>?
 
     init(lotteries: Lotteries, draw: LotteryDraw) {
         self.lotteries = lotteries
@@ -57,13 +55,13 @@ final class LotteryModel {
 public struct LotteryScreen: View {
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
-    @State private var model: LotteryModel
+    @StateObject private var model: LotteryModel
     @State private var scrolled = false
 
     public init(forum: Forum, draw: LotteryDraw, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ floor: Int?) -> Void) {
         self.onBack = onBack
         self.onOpenPost = onOpenPost
-        _model = State(initialValue: LotteryModel(lotteries: forum.lotteries, draw: draw))
+        _model = StateObject(wrappedValue: LotteryModel(lotteries: forum.lotteries, draw: draw))
     }
 
     public var body: some View {
