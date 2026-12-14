@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -9,22 +8,21 @@ private let fieldGap: CGFloat = 10
 
 /// 改邮箱的表单，照网页：交之前先看验证码再看密码，没过的原因是网页的原话。发验证码的结果写在验证码框下面，交不了的原因写在确定按钮上面，改成了弹提示。
 /// 页面出现时（`open`）读绑定的邮箱，并打开一份人机验证令牌提前在后台验证，页面没了时一起关掉
-@Observable
-final class EmailForm {
+final class EmailForm: ObservableObject {
     let toasts = ToastState()
-    var newEmail = ""
-    var password = ""
+    @Published var newEmail = ""
+    @Published var password = ""
 
     /// 写在确定按钮上面的原因
-    private(set) var errorText: String?
-    private(set) var submitting = false
+    @Published private(set) var errorText: String?
+    @Published private(set) var submitting = false
 
     /// 发到新邮箱的验证码
-    @ObservationIgnored private(set) var code: EmailCode!
+    private(set) var code: EmailCode!
 
-    @ObservationIgnored private let security: AccountSecurity
-    @ObservationIgnored private let verification: HumanVerification
-    @ObservationIgnored private var tokens: VerificationTokens?
+    private let security: AccountSecurity
+    private let verification: HumanVerification
+    private var tokens: VerificationTokens?
 
     init(forum: Forum) {
         security = forum.accountSecurity
@@ -85,14 +83,14 @@ public struct EmailScreen: View {
     private let forum: Forum
     @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
-    @State private var form: EmailForm
+    @StateObject private var form: EmailForm
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
         accountSecurity = forum.accountSecurity
         self.onBack = onBack
-        _form = State(initialValue: EmailForm(forum: forum))
+        _form = StateObject(wrappedValue: EmailForm(forum: forum))
     }
 
     public var body: some View {

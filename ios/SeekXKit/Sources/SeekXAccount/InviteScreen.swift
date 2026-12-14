@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -23,23 +22,22 @@ private struct PendingPurchase {
 
 /// 邀请页的数据：价格和我的邀请码。页面第一次出现时取价格（同时重新读余额），邀请码的第一页由它的占位出现时取；
 /// 下拉时都重新取，买完不管成没成都重新取邀请码
-@Observable
-final class InviteModel {
+final class InviteModel: ObservableObject {
     let toasts = ToastState()
     let codes: PagedList<InviteCode, Int>
 
     /// 每种付法要多少，还没取到时为 nil
-    private(set) var prices: [InvitePayment: Int]?
+    @Published private(set) var prices: [InvitePayment: Int]?
 
     /// 一次都没取到价格时的原因
-    private(set) var pricesError: String?
+    @Published private(set) var pricesError: String?
 
     /// 正在买的那一种，没在买时为 nil
-    private(set) var buying: InvitePayment?
+    @Published private(set) var buying: InvitePayment?
 
-    @ObservationIgnored private let invites: Invites
-    @ObservationIgnored private var pricing: Task<Void, Never>?
-    @ObservationIgnored private var opened = false
+    private let invites: Invites
+    private var pricing: Task<Void, Never>?
+    private var opened = false
 
     init(invites: Invites) {
         self.invites = invites
@@ -107,7 +105,7 @@ public struct InviteScreen: View {
     private let forum: Forum
     @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
-    @State private var model: InviteModel
+    @StateObject private var model: InviteModel
     @State private var confirming: PendingPurchase?
     @State private var scrolled = false
 
@@ -115,7 +113,7 @@ public struct InviteScreen: View {
         self.forum = forum
         wallet = forum.wallet
         self.onBack = onBack
-        _model = State(initialValue: InviteModel(invites: forum.invites))
+        _model = StateObject(wrappedValue: InviteModel(invites: forum.invites))
     }
 
     public var body: some View {

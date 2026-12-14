@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -14,13 +14,15 @@ private let previewAvatar: CGFloat = 28
 private let previewCorner: CGFloat = 14
 
 /// 编辑资料页：改三项文字和换头像各是一件事，这里只把它们放在一起
-@Observable
-final class EditProfileModel {
+final class EditProfileModel: ObservableObject {
     let toasts: ToastState
     let introduction: IntroductionEditor
     let avatar: AvatarChange
     /// Readme 用的整页编辑器的工具：表情、图片上传
     let tools: EditorTools
+
+    /// 页面读三项文字的编辑状态（取没取到、在改哪一项、在不在存），变了跟着通知
+    private var introductionChanges: AnyCancellable?
 
     init(forum: Forum) {
         let toasts = ToastState()
@@ -28,6 +30,7 @@ final class EditProfileModel {
         introduction = IntroductionEditor(myProfile: forum.myProfile) { toasts.show($0) }
         avatar = AvatarChange(myProfile: forum.myProfile) { toasts.show($0) }
         tools = EditorTools(forum: forum)
+        introductionChanges = introduction.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
     }
 }
 
@@ -36,14 +39,14 @@ public struct EditProfileScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     private let onBack: () -> Void
-    @State private var model: EditProfileModel
+    @StateObject private var model: EditProfileModel
     @State private var picking = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
         sessionStore = forum.sessionStore
         self.onBack = onBack
-        _model = State(initialValue: EditProfileModel(forum: forum))
+        _model = StateObject(wrappedValue: EditProfileModel(forum: forum))
     }
 
     public var body: some View {
@@ -173,7 +176,7 @@ private func oneLine(_ text: String) -> String {
 /// 签名的输入框里下面是格式工具，框下面多一块"预览"。存好后自己收起
 private struct FieldLayer: View {
     let field: IntroductionField
-    let editor: IntroductionEditor
+    @ObservedObject var editor: IntroductionEditor
     let uid: Int?
     let name: String
     @ObservedObject private var text: EditorBuffer

@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -27,38 +27,37 @@ private let credentialsMissing = "用户名及密码不能为空"
 /// 登录页的状态，随页面关闭一起结束：一次登录（`SignIn`），按站点的回复在账号密码、两步验证、邮箱验证码、短信动态验证之间换，
 /// 人机验证由 app 统一的验证卡片露出来。账号密码只放在内存里，登录成功且勾选记住时才加密保存；uid 是要重新登录的账号，填好它记住的账号密码。
 /// 建它不做事：SwiftUI 重新生成页面时会再建一个、马上扔掉，登录由页面出现时的 `open` 开始
-@Observable
-final class LoginModel {
-    var username = ""
-    var password = ""
-    var otp = ""
-    var email = ""
-    var countryCode = defaultCountryCode
-    var phone = ""
-    var rememberPassword = true
+final class LoginModel: ObservableObject {
+    @Published var username = ""
+    @Published var password = ""
+    @Published var otp = ""
+    @Published var email = ""
+    @Published var countryCode = defaultCountryCode
+    @Published var phone = ""
+    @Published var rememberPassword = true
     let toasts = ToastState()
 
-    private(set) var hasSaved = false
-    private(set) var step = LoginStep.password
+    @Published private(set) var hasSaved = false
+    @Published private(set) var step = LoginStep.password
 
     /// 交给站点了、在等它回话
-    private(set) var busy = false
-    private(set) var error: String?
+    @Published private(set) var busy = false
+    @Published private(set) var error: String?
 
     /// 两步验证码没通过时站点给的改用邮箱登录的入口，没给时为 nil
-    private(set) var emailFallback: EmailSignIn?
+    @Published private(set) var emailFallback: EmailSignIn?
 
     /// 登录成了，页面该关了
-    private(set) var finished = false
+    @Published private(set) var finished = false
 
     /// 邮箱登录的验证码：发到邮箱，过 60 秒才能再发，结果写在验证码框下面
-    @ObservationIgnored private(set) var emailCode: EmailCode!
+    private(set) var emailCode: EmailCode!
 
-    @ObservationIgnored private let forum: Forum
-    @ObservationIgnored private let uid: Int?
+    private let forum: Forum
+    private let uid: Int?
     /// 这次登录，页面出现以前为 nil
-    @ObservationIgnored private var signIn: SignIn?
-    @ObservationIgnored private var talking: Task<Void, Never>?
+    private var signIn: SignIn?
+    private var talking: Task<Void, Never>?
 
     init(forum: Forum, uid: Int?) {
         self.forum = forum

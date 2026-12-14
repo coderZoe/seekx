@@ -1,4 +1,4 @@
-import Observation
+import Combine
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -47,17 +47,16 @@ enum IntroductionField: String, CaseIterable, Identifiable {
 }
 
 /// 改 Bio、签名和 Readme：取到的三项、正在改的那一项和它的文字；保存时只换掉这一项，另两项用站点上现在的，存好后交给 onToast 网页的原话
-@Observable
-final class IntroductionEditor {
+final class IntroductionEditor: ObservableObject {
     /// 取到的三项，还没取到时为 nil
-    private(set) var loaded: Introduction?
+    @Published private(set) var loaded: Introduction?
     /// 取不到时给用户看的原因
-    private(set) var failure: String?
+    @Published private(set) var failure: String?
     /// 正在改的那一项，没在改时为 nil
-    private(set) var editing: IntroductionField?
+    @Published private(set) var editing: IntroductionField?
     /// 这一次改的已经存好了，编辑层看到后自己收起
-    private(set) var saved = false
-    private(set) var submitting = false
+    @Published private(set) var saved = false
+    @Published private(set) var submitting = false
     /// 正在改的那一项的文字
     let text = EditorBuffer()
     /// Readme 的整页编辑器编辑的就是 text
@@ -65,9 +64,9 @@ final class IntroductionEditor {
     /// 改某一项的那一层里的提示
     let toasts = ToastState()
 
-    @ObservationIgnored private let myProfile: MyProfile
-    @ObservationIgnored private let onToast: (Toast) -> Void
-    @ObservationIgnored private var loading: Task<Void, Never>?
+    private let myProfile: MyProfile
+    private let onToast: (Toast) -> Void
+    private var loading: Task<Void, Never>?
 
     init(myProfile: MyProfile, onToast: @escaping (Toast) -> Void) {
         self.myProfile = myProfile

@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -6,22 +5,21 @@ import SwiftUI
 
 /// 邮箱验证码：填码的框和发码，发码交给 sendTo（过人机验证再让站点发），和网页一样发之前查邮箱像不像邮箱、过 60 秒才能再发。
 /// 发码是表单的中间一步，结果写在验证码框下面（`EmailCodeNote`）：没发出去的原因，或者倒数期间的已经发送
-@Observable
-final class EmailCode {
+final class EmailCode: ObservableObject {
     /// 填的验证码
-    var code = ""
+    @Published var code = ""
 
     /// 还要过几秒才能再发，0 时可以发
-    private(set) var resendIn = 0
+    @Published private(set) var resendIn = 0
 
     /// 没发出去的原因，下次发码前一直留着
-    private(set) var error: String?
+    @Published private(set) var error: String?
 
     /// 正在发
-    private(set) var sending = false
+    @Published private(set) var sending = false
 
-    @ObservationIgnored private let sendTo: (String) async throws -> Void
-    @ObservationIgnored private var countdown: Task<Void, Never>?
+    private let sendTo: (String) async throws -> Void
+    private var countdown: Task<Void, Never>?
 
     init(sendTo: @escaping (String) async throws -> Void) {
         self.sendTo = sendTo
@@ -66,7 +64,7 @@ final class EmailCode {
 
 /// 填邮箱验证码的框，右边是发码的按钮，下面是发码的结果；note 是还没有结果时下面写的说明
 struct EmailCodeField: View {
-    @Bindable var code: EmailCode
+    @ObservedObject var code: EmailCode
     let onSend: () -> Void
     var note: String?
 
@@ -84,7 +82,7 @@ struct EmailCodeField: View {
 
 /// 验证码框下面的一行：没发出去的原因，倒数期间的已经发送，都没有时写 note
 struct EmailCodeNote: View {
-    let code: EmailCode
+    @ObservedObject var code: EmailCode
     var note: String?
 
     var body: some View {
@@ -94,7 +92,7 @@ struct EmailCodeNote: View {
 
 /// 发码的按钮："发送验证码"，发出后倒数"重新发送(Ns)"
 struct EmailCodeSendButton: View {
-    let code: EmailCode
+    @ObservedObject var code: EmailCode
     let onSend: () -> Void
 
     var body: some View {

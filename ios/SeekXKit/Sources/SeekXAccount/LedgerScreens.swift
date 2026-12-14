@@ -19,13 +19,13 @@ public struct CoinRecordsScreen: View {
     private let forum: Forum
     @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
-    @State private var list: PagedList<CoinRecord, Int>
+    @StateObject private var list: PagedList<CoinRecord, Int>
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
         wallet = forum.wallet
         self.onBack = onBack
-        _list = State(initialValue: PagedList(id: \.self, errorText: { $0.userMessage }) { [wallet = forum.wallet] page in
+        _list = StateObject(wrappedValue: PagedList(id: \.self, errorText: { $0.userMessage }) { [wallet = forum.wallet] page in
             let records = try await wallet.coins(page)
             return (records.items, records.next)
         })
@@ -46,14 +46,14 @@ public struct StardustRecordsScreen: View {
     @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     private let onOpenUser: OpenUser
-    @State private var list: PagedList<StardustRecord, Int>
+    @StateObject private var list: PagedList<StardustRecord, Int>
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenUser: @escaping OpenUser) {
         self.forum = forum
         wallet = forum.wallet
         self.onBack = onBack
         self.onOpenUser = onOpenUser
-        _list = State(initialValue: PagedList(id: \.id, errorText: { $0.userMessage }) { [wallet = forum.wallet] before in
+        _list = StateObject(wrappedValue: PagedList(id: \.id, errorText: { $0.userMessage }) { [wallet = forum.wallet] before in
             let records = try await wallet.stardust(before)
             return (records.items, records.next)
         })

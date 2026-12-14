@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -12,18 +11,17 @@ private let pillRadius: CGFloat = 6
 private let hiddenSecret = "*****"
 
 /// 两步验证页的数据：刚启用时站点给的密钥、输的账户密码、交不了的原因；开没开由数据层记着
-@Observable
-final class TwoFactorModel {
+final class TwoFactorModel: ObservableObject {
     let toasts = ToastState()
-    var password = ""
+    @Published var password = ""
 
     /// 刚启用时站点这一次给的密钥，显示加进验证器的两步时不为 nil
-    private(set) var secret: OtpSecret?
+    @Published private(set) var secret: OtpSecret?
 
-    private(set) var error: String?
-    private(set) var working = false
+    @Published private(set) var error: String?
+    @Published private(set) var working = false
 
-    @ObservationIgnored private let security: AccountSecurity
+    private let security: AccountSecurity
 
     init(security: AccountSecurity) {
         self.security = security
@@ -79,7 +77,7 @@ public struct TwoFactorScreen: View {
     private let forum: Forum
     @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
-    @State private var model: TwoFactorModel
+    @StateObject private var model: TwoFactorModel
     @State private var confirmingOff = false
     @State private var scrolled = false
 
@@ -87,7 +85,7 @@ public struct TwoFactorScreen: View {
         self.forum = forum
         accountSecurity = forum.accountSecurity
         self.onBack = onBack
-        _model = State(initialValue: TwoFactorModel(security: forum.accountSecurity))
+        _model = StateObject(wrappedValue: TwoFactorModel(security: forum.accountSecurity))
     }
 
     public var body: some View {
@@ -151,7 +149,7 @@ extension View {
 
 /// 输账户密码的一组：密码框、交不了的原因、下面的按钮
 private struct PasswordStep<Action: View>: View {
-    @Bindable var model: TwoFactorModel
+    @ObservedObject var model: TwoFactorModel
     @ViewBuilder let button: () -> Action
 
     var body: some View {

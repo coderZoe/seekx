@@ -36,7 +36,7 @@ public struct LoginScreen: View {
     private let forum: Forum
     private let note: String?
     private let onClose: () -> Void
-    @State private var model: LoginModel
+    @StateObject private var model: LoginModel
     @State private var appeared = false
     @State private var web: WebSignIn?
 
@@ -44,7 +44,7 @@ public struct LoginScreen: View {
         self.forum = forum
         self.note = note
         self.onClose = onClose
-        _model = State(initialValue: LoginModel(forum: forum, uid: uid))
+        _model = StateObject(wrappedValue: LoginModel(forum: forum, uid: uid))
     }
 
     public var body: some View {
@@ -105,7 +105,7 @@ public struct LoginScreen: View {
         switch model.step {
         case .password: PasswordStep(model: model, note: note, appeared: appeared)
         case .twoFactor: TwoFactorStep(model: model)
-        case .email(let fixed, let required): EmailStep(model: model, fixedEmail: fixed, required: required)
+        case .email(let fixed, let required): EmailStep(model: model, code: model.emailCode, fixedEmail: fixed, required: required)
         case .sms(let challenge): SmsStep(model: model, challenge: challenge)
         }
     }
@@ -122,7 +122,7 @@ extension View {
 
 /// 登录首页：标志、名字，账号密码，记住密码，登录，下面换邮箱、短信登录。note 是为什么来登录页（比如登录已失效），红字放在名字下面
 private struct PasswordStep: View {
-    @Bindable var model: LoginModel
+    @ObservedObject var model: LoginModel
     let note: String?
     let appeared: Bool
 
@@ -214,7 +214,7 @@ private struct StepTitle: View {
 
 /// 两步验证：6 个格子，填满自己提交；站点给了改用邮箱的入口时下面多一行
 private struct TwoFactorStep: View {
-    @Bindable var model: LoginModel
+    @ObservedObject var model: LoginModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -233,7 +233,8 @@ private struct TwoFactorStep: View {
 
 /// 邮箱验证码登录：自己选的要填邮箱，发码按钮在邮箱框里；站点带过来邮箱的只填验证码，发码按钮在验证码框里，发到哪个邮箱打码写在上面；发码的结果写在验证码框下面
 private struct EmailStep: View {
-    @Bindable var model: LoginModel
+    @ObservedObject var model: LoginModel
+    @ObservedObject var code: EmailCode
     let fixedEmail: String?
     let required: Bool
 
@@ -251,26 +252,26 @@ private struct EmailStep: View {
             VStack(spacing: fieldGap) {
                 if fixedEmail == nil {
                     FormField(text: $model.email, placeholder: "邮箱") {
-                        EmailCodeSendButton(code: model.emailCode, onSend: model.sendEmailCode)
+                        EmailCodeSendButton(code: code, onSend: model.sendEmailCode)
                     }
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     VStack(spacing: 0) {
-                        FormField(text: Bindable(model.emailCode).code, placeholder: "验证码")
+                        FormField(text: $code.code, placeholder: "验证码")
                             .keyboardType(.numberPad)
                             .textContentType(.oneTimeCode)
-                        EmailCodeNote(code: model.emailCode)
+                        EmailCodeNote(code: code)
                     }
                 } else {
-                    EmailCodeField(code: model.emailCode, onSend: model.sendEmailCode)
+                    EmailCodeField(code: code, onSend: model.sendEmailCode)
                 }
             }
             .padding(.top, 22)
             if let error = model.error { ErrorText(message: error) }
             PrimaryButton("登录", working: model.busy, action: model.submitEmailCode)
-                .disabled(model.emailCode.code.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(code.code.trimmingCharacters(in: .whitespaces).isEmpty)
                 .padding(.top, 18)
         }
     }
@@ -278,7 +279,7 @@ private struct EmailStep: View {
 
 /// 短信动态验证：填手机号，用这个手机把 challenge 的内容发到站点的号码，再问站点收到没有
 private struct SmsStep: View {
-    @Bindable var model: LoginModel
+    @ObservedObject var model: LoginModel
     let challenge: SmsChallenge
     @Environment(\.openURL) private var openURL
 

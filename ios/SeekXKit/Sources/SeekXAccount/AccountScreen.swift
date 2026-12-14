@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -26,22 +25,21 @@ private let clearCacheScope = "清空图片和网页的缓存、通知里存的�
 
 /// "我"页的数据：每次页面出现时悄悄重新取自己的资料和今天的进度，下拉时等取完；出错原因提示在底部标签共用的 toasts 里。
 /// 登录着时顺带在后台取一遍首页显示的版块，通用设置页打开就有
-@Observable
-final class AccountModel {
+final class AccountModel: ObservableObject {
     /// 正在取今天的进度
-    private(set) var todayLoading = false
+    @Published private(set) var todayLoading = false
 
     /// 正在用记住的密码自动重新登录当前账号
-    private(set) var relogging = false
+    @Published private(set) var relogging = false
 
     /// 本机缓存占多少字节，还没算出来时为 nil
-    private(set) var cacheBytes: Int?
+    @Published private(set) var cacheBytes: Int?
 
-    @ObservationIgnored private let forum: Forum
-    @ObservationIgnored private let toasts: ToastState
-    @ObservationIgnored private var info: Task<Void, Never>?
-    @ObservationIgnored private var today: Task<Void, Never>?
-    @ObservationIgnored private var cacheWork: Task<Void, Never>?
+    private let forum: Forum
+    private let toasts: ToastState
+    private var info: Task<Void, Never>?
+    private var today: Task<Void, Never>?
+    private var cacheWork: Task<Void, Never>?
 
     init(forum: Forum, toasts: ToastState) {
         self.forum = forum
@@ -137,7 +135,7 @@ public struct AccountScreen: View {
     private let onLogin: (_ uid: Int?, _ note: String?) -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onSearch: () -> Void
-    @State private var model: AccountModel
+    @StateObject private var model: AccountModel
     @State private var scrolled = false
     @State private var visible = false
     @State private var switching = false
@@ -169,7 +167,7 @@ public struct AccountScreen: View {
         self.onLogin = onLogin
         self.onOpenProfile = onOpenProfile
         self.onSearch = onSearch
-        _model = State(initialValue: AccountModel(forum: forum, toasts: toasts))
+        _model = StateObject(wrappedValue: AccountModel(forum: forum, toasts: toasts))
     }
 
     public var body: some View {

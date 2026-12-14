@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -18,16 +17,15 @@ private let friendAvatarGap: CGFloat = 12
 private let outsideIcon: CGFloat = 18
 
 /// 合作商家和友站链接这两页的数据：第一次出现时取一次，取不到时记下原因、能重试
-@Observable
-final class PartnerModel<Page> {
-    private(set) var page: Page?
+final class PartnerModel<Page>: ObservableObject {
+    @Published private(set) var page: Page?
 
     /// 取不到时给用户看的原因
-    private(set) var failure: String?
+    @Published private(set) var failure: String?
 
-    @ObservationIgnored private let fetch: () async throws -> Page
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var opened = false
+    private let fetch: () async throws -> Page
+    private var task: Task<Void, Never>?
+    private var opened = false
 
     init(fetch: @escaping () async throws -> Page) {
         self.fetch = fetch
@@ -63,7 +61,7 @@ public struct ProvidersScreen: View {
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
-    @State private var model: PartnerModel<ProvidersPage>
+    @StateObject private var model: PartnerModel<ProvidersPage>
 
     public init(
         forum: Forum,
@@ -74,7 +72,7 @@ public struct ProvidersScreen: View {
         self.onBack = onBack
         self.onOpenProfile = onOpenProfile
         self.onOpenPost = onOpenPost
-        _model = State(initialValue: PartnerModel { [partners = forum.partners] in try await partners.providers() })
+        _model = StateObject(wrappedValue: PartnerModel { [partners = forum.partners] in try await partners.providers() })
     }
 
     public var body: some View {
@@ -100,7 +98,7 @@ public struct FriendsScreen: View {
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
-    @State private var model: PartnerModel<FriendsPage>
+    @StateObject private var model: PartnerModel<FriendsPage>
 
     public init(
         forum: Forum,
@@ -111,7 +109,7 @@ public struct FriendsScreen: View {
         self.onBack = onBack
         self.onOpenProfile = onOpenProfile
         self.onOpenPost = onOpenPost
-        _model = State(initialValue: PartnerModel { [partners = forum.partners] in try await partners.friends() })
+        _model = StateObject(wrappedValue: PartnerModel { [partners = forum.partners] in try await partners.friends() })
     }
 
     public var body: some View {

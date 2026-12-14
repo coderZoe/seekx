@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -28,22 +27,21 @@ private enum PasswordError: Equatable {
 /// 改密码的表单，照网页设置页的"修改密码"：选一种验证身份的方式，填新密码两遍，交之前照网页检查；邮箱验证码发到绑定的邮箱。
 /// 发验证码的结果写在验证码框下面，交不了的原因写在确定按钮上面，改成了弹提示。
 /// 页面出现时（`open`）读绑定的邮箱，并打开一份人机验证令牌提前在后台验证，页面没了时一起关掉
-@Observable
-final class PasswordForm {
+final class PasswordForm: ObservableObject {
     let toasts = ToastState()
-    var oldPassword = ""
-    var password = ""
-    var again = ""
-    fileprivate var proof = PasswordProof.password
-    fileprivate private(set) var error: PasswordError?
-    private(set) var submitting = false
+    @Published var oldPassword = ""
+    @Published var password = ""
+    @Published var again = ""
+    @Published fileprivate var proof = PasswordProof.password
+    @Published fileprivate private(set) var error: PasswordError?
+    @Published private(set) var submitting = false
 
     /// 发到绑定邮箱的验证码
-    @ObservationIgnored private(set) var code: EmailCode!
+    private(set) var code: EmailCode!
 
-    @ObservationIgnored private let security: AccountSecurity
-    @ObservationIgnored private let verification: HumanVerification
-    @ObservationIgnored private var tokens: VerificationTokens?
+    private let security: AccountSecurity
+    private let verification: HumanVerification
+    private var tokens: VerificationTokens?
 
     init(forum: Forum) {
         security = forum.accountSecurity
@@ -130,14 +128,14 @@ public struct ChangePasswordScreen: View {
     private let forum: Forum
     @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
-    @State private var form: PasswordForm
+    @StateObject private var form: PasswordForm
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
         accountSecurity = forum.accountSecurity
         self.onBack = onBack
-        _form = State(initialValue: PasswordForm(forum: forum))
+        _form = StateObject(wrappedValue: PasswordForm(forum: forum))
     }
 
     public var body: some View {

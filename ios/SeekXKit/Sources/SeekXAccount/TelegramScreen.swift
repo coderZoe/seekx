@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -16,12 +15,11 @@ private let unboundNote = "暂未绑定 Telegram，绑定 Telegram 后可以及�
 
 /// Telegram 页的数据：进来时还不知道绑没绑就读一次；绑定和解绑同时只做一件，结果用网页的原话提示。
 /// 是用户自己要做的，页面关掉时已经发出的照样做完
-@Observable
-final class TelegramModel {
+final class TelegramModel: ObservableObject {
     let toasts = ToastState()
-    private(set) var working = false
+    @Published private(set) var working = false
 
-    @ObservationIgnored private let security: AccountSecurity
+    private let security: AccountSecurity
 
     init(security: AccountSecurity) {
         self.security = security
@@ -68,14 +66,14 @@ final class TelegramModel {
 public struct TelegramScreen: View {
     private let forum: Forum
     private let onBack: () -> Void
-    @State private var model: TelegramModel
+    @StateObject private var model: TelegramModel
     @State private var confirmingUnbind = false
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
         self.forum = forum
         self.onBack = onBack
-        _model = State(initialValue: TelegramModel(security: forum.accountSecurity))
+        _model = StateObject(wrappedValue: TelegramModel(security: forum.accountSecurity))
     }
 
     public var body: some View {

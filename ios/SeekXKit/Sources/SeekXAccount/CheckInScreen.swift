@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -21,15 +20,14 @@ private let checkInWays: [CheckInKind?] = [nil] + checkInKinds
 private let manual = "手动"
 
 /// 签到页的数据：排行榜一页页取，第一页和今天的进度一起取（`Attendance.refreshToday`），由排行榜的占位出现时去取；签到后重新取第一页
-@Observable
-final class CheckInModel {
+final class CheckInModel: ObservableObject {
     let toasts = ToastState()
     let list: PagedList<CheckInEntry, Int>
 
     /// 正在签到
-    private(set) var busy = false
+    @Published private(set) var busy = false
 
-    @ObservationIgnored private let attendance: Attendance
+    private let attendance: Attendance
 
     init(attendance: Attendance) {
         self.attendance = attendance
@@ -69,7 +67,7 @@ public struct CheckInScreen: View {
     private let focus: String?
     private let onBack: () -> Void
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
-    @State private var model: CheckInModel
+    @StateObject private var model: CheckInModel
     @State private var scrolled = false
 
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void) {
@@ -78,7 +76,7 @@ public struct CheckInScreen: View {
         self.focus = focus
         self.onBack = onBack
         self.onOpenProfile = onOpenProfile
-        _model = State(initialValue: CheckInModel(attendance: forum.attendance))
+        _model = StateObject(wrappedValue: CheckInModel(attendance: forum.attendance))
     }
 
     public var body: some View {
