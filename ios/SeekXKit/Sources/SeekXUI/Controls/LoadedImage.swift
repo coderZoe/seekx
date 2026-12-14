@@ -14,7 +14,8 @@ public struct LoadedImage: Sendable {
 }
 
 /// 显示一张站点的图：先显示静态的样子；是动图时放进窗口就开始播，离开窗口就停。
-/// 播放交给 ImageIO（支持 GIF 和 APNG）：它按每一帧自己的时长在主线程上交出下一帧，不把所有帧都留在内存里；解不了的只显示第一帧
+/// iOS 17 起播放交给 ImageIO（支持 GIF 和 APNG）：它按每一帧自己的时长在主线程上交出下一帧，不把所有帧都留在内存里；
+/// 更早的系统由 `FramePlayer` 播。解不了的只显示第一帧
 public class AnimatedImageView: UIImageView {
     var picture: LoadedImage? {
         didSet {
@@ -42,19 +43,28 @@ public class AnimatedImageView: UIImageView {
         let playback = Playback()
         self.playback = playback
         let scale = picture.still.scale
-        let status = CGAnimateImageDataWithBlock(data as CFData, nil) { [weak self] _, frame, stop in
-            guard let self, self.playback === playback else {
-                stop.pointee = true
-                return
-            }
+        // 换上一帧；这次播放已经被换掉时返回 false，播放停下
+        let show: (CGImage) -> Bool = { [weak self] frame in
+            guard let self, self.playback === playback else { return false }
             image = UIImage(cgImage: frame, scale: scale, orientation: .up)
+            return true
         }
-        if status != noErr { self.playback = nil }
+        if #available(iOS 17, *) {
+            let status = CGAnimateImageDataWithBlock(data as CFData, nil) { _, frame, stop in
+                if !show(frame) { stop.pointee = true }
+            }
+            if status != noErr { self.playback = nil }
+        } else {
+            playback.player = FramePlayer(data, show: show)
+            if playback.player == nil { self.playback = nil }
+        }
     }
 }
 
-/// 一次播放，只用来认出是不是同一次
-private final class Playback {}
+/// 一次播放，用来认出是不是同一次；iOS 17 之前还拿着这次的 `FramePlayer`，这次播放放掉时它跟着停
+private final class Playback {
+    var player: FramePlayer?
+}
 
 /// SwiftUI 里显示一张站点的图，动图会动；大小由外面定，contentMode 是填满后裁掉（头像）还是完整放下（正文图片）
 public struct LoadedImageView: UIViewRepresentable {
