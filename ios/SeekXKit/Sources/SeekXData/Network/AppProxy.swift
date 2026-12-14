@@ -30,7 +30,8 @@ public struct ProxyServer: Equatable, Sendable, CustomStringConvertible {
 
     public var description: String { "\(kind.rawValue) \(address)" }
 
-    /// 系统网络库和网页用的代理设置：HTTP 代理用 CONNECT 转接，SOCKS5 把域名交给代理去查；要登录时带上用户名和密码
+    /// 系统网络库和网页用的代理设置（iOS 17 起才有）：HTTP 代理用 CONNECT 转接，SOCKS5 把域名交给代理去查；要登录时带上用户名和密码
+    @available(iOS 17, *)
     var configuration: ProxyConfiguration {
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(integerLiteral: UInt16(port)))
         var configuration = kind == .http ? ProxyConfiguration(httpCONNECTProxy: endpoint) : ProxyConfiguration(socksv5Proxy: endpoint)

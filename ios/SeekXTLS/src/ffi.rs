@@ -11,7 +11,8 @@ use reqwest::{Method, Url};
 
 use crate::client::{Client, Request, Response};
 use crate::failure::{self, Failure};
-use crate::probe::{self, Outcome, Proxy, Route, Spec, Step};
+use crate::probe::{self, Outcome, Route, Spec, Step};
+use crate::proxy::AppProxy;
 use crate::tasks;
 
 #[repr(C)]
@@ -68,7 +69,7 @@ pub struct SeekxStepResult {
 pub type SeekxResponded = extern "C" fn(context: *mut c_void, response: *const SeekxResponse, failure: Failure, detail: *const c_char);
 pub type SeekxProbed = extern "C" fn(context: *mut c_void, steps: *const SeekxStepResult, count: usize);
 
-/// 直连客户端，交给 Swift 的是它的指针
+/// 发请求的客户端（直连或经 App 代理），交给 Swift 的是它的指针
 pub struct SeekxClient(Arc<Client>);
 
 /// 调用的地方给的上下文，原样交回给回调
@@ -87,6 +88,31 @@ pub unsafe extern "C" fn seekx_client_new(node: *const c_char, ech: *const u8, e
         let _entered = tasks::runtime().ok_or(Failure::Other)?.enter();
         Client::new(node, ech, Duration::from_millis(timeout_ms.into()))
     })();
+    unsafe { hand_over(made, failure) }
+}
+
+/// # Safety
+/// address、username、password 是 C 字符串（username、password 可以为 NULL），failure 可写
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn seekx_client_new_proxy(
+    route: u32,
+    address: *const c_char,
+    port: u16,
+    username: *const c_char,
+    password: *const c_char,
+    timeout_ms: u32,
+    failure: *mut Failure,
+) -> *mut SeekxClient {
+    let made = (|| {
+        let proxy = unsafe { read_proxy(route, address, port, username, password) }.ok_or(Failure::Other)?;
+        let _entered = tasks::runtime().ok_or(Failure::Other)?.enter();
+        Client::through(&proxy, Duration::from_millis(timeout_ms.into()))
+    })();
+    unsafe { hand_over(made, failure) }
+}
+
+/// 建好的客户端交给 Swift；没建成时返回 NULL，原因写进 failure
+unsafe fn hand_over(made: Result<Client, Failure>, failure: *mut Failure) -> *mut SeekxClient {
     match made {
         Ok(client) => Box::into_raw(Box::new(SeekxClient(Arc::new(client)))),
         Err(reason) => {
@@ -171,16 +197,25 @@ unsafe fn read_request(request: &SeekxRequest) -> Result<Request, Failure> {
     Ok(Request { method, url, headers, body })
 }
 
+/// App 代理：route 是 `SeekxRoute` 里经 HTTP 代理（2）或 SOCKS5 代理（3）的那两种，别的不收
+unsafe fn read_proxy(route: u32, address: *const c_char, port: u16, username: *const c_char, password: *const c_char) -> Option<AppProxy> {
+    let socks = match route {
+        2 => false,
+        3 => true,
+        _ => return None,
+    };
+    let host = unsafe { text(address) }?;
+    let login = unsafe { text(username) }.map(|username| (username, unsafe { text(password) }.unwrap_or_default()));
+    Some(AppProxy { socks, host, port, login })
+}
+
 unsafe fn read_probe(probe: &SeekxProbe) -> Option<Spec> {
     let host = unsafe { text(probe.host) }?;
     let address = unsafe { text(probe.address) };
-    let login = unsafe { text(probe.username) }.map(|username| (username, unsafe { text(probe.password) }.unwrap_or_default()));
     let route = match probe.route {
         0 => Route::Direct { node: address?.parse().ok()?, ech: unsafe { bytes(probe.ech, probe.ech_length) }.to_vec() },
         1 => Route::System { proxy: address.map(|host| (host, probe.port)) },
-        2 => Route::HttpProxy(Proxy { host: address?, port: probe.port, login }),
-        3 => Route::SocksProxy(Proxy { host: address?, port: probe.port, login }),
-        _ => return None,
+        _ => Route::AppProxy(unsafe { read_proxy(probe.route, probe.address, probe.port, probe.username, probe.password) }?),
     };
     let last = match probe.last {
         0 => Step::Dns,

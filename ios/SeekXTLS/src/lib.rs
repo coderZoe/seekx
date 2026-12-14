@@ -5,5 +5,6 @@ mod client;
 mod failure;
 mod ffi;
 mod probe;
+mod proxy;
 mod tasks;
 mod tls;

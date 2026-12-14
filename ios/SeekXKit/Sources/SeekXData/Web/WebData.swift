@@ -5,9 +5,12 @@ import WebKit
 /// 本机记着要删的网页数据
 private let discardedKey = "web-data.discarded"
 
-/// 网页数据：每个账号一套（`WKWebsiteDataStore` 按标识分开，iOS 17 起有），Cookie、网页存储、网页缓存都分开，没登录时用默认那套（标识为 nil）。
+/// 网页数据：每个账号一套，Cookie、网页存储、网页缓存都分开，没登录时用默认那套（标识为 nil）。
+/// 按标识分开（`WKWebsiteDataStore(forIdentifier:)`）要 iOS 17 起，更早的系统所有账号都用默认那套（`separate` 为 false）。
 /// `selected` 是现在用的那套，新建的站点网页和原生请求都用它
 final class WebData {
+    /// 能不能每个账号一套
+    let separate: Bool
     private let tokens: SiteTokenStore
     private let defaults = UserDefaults.standard
     private var stores: [UUID: WKWebsiteDataStore] = [:]
@@ -17,17 +20,18 @@ final class WebData {
 
     init(tokens: SiteTokenStore) {
         self.tokens = tokens
+        if #available(iOS 17, *) { separate = true } else { separate = false }
         Task { await deleteDiscarded() }
     }
 
-    /// 给一次登录开一套新的网页数据
-    func create() -> UUID {
-        UUID()
+    /// 给一次登录开一套新的网页数据；不能分开时为 nil，用默认那套
+    func create() -> UUID? {
+        separate ? UUID() : nil
     }
 
     /// 这一套网页数据，nil 是默认那套
     func store(_ id: UUID?) -> WKWebsiteDataStore {
-        guard let id else { return .default() }
+        guard #available(iOS 17, *), let id else { return .default() }
         if let store = stores[id] { return store }
         let store = WKWebsiteDataStore(forIdentifier: id)
         stores[id] = store
@@ -59,11 +63,13 @@ final class WebData {
 
     /// 现在还在的每一套，默认那套是 nil
     func all() async -> [UUID?] {
-        [nil] + (await WKWebsiteDataStore.allDataStoreIdentifiers).map(Optional.some)
+        guard #available(iOS 17, *) else { return [nil] }
+        return [nil] + (await WKWebsiteDataStore.allDataStoreIdentifiers).map(Optional.some)
     }
 
     /// 删掉上次记下不用的那几套，删不掉的留到下次
     private func deleteDiscarded() async {
+        guard #available(iOS 17, *) else { return }
         let names = defaults.stringArray(forKey: discardedKey) ?? []
         guard !names.isEmpty else { return }
         var left: [String] = []

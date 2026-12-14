@@ -7,8 +7,8 @@ private let spinnerSize: CGFloat = 28
 private let blockedIcon: CGFloat = 48
 
 /// 站点的网页，在网页中登录和注册用，从下面升起盖住登录页：顶上是这一页叫什么和"关闭"，下面是站点的网页由用户自己操作；
-/// 登录成功后调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始。网页不走直连：打开前先问一次连不连得上站点（`webSignInReachable`），
-/// 直连时连不上就说明要开代理，不让网页干等
+/// 登录成功后调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始。网页只照手机的网络连时（直连；iOS 17 之前走 App 代理），
+/// 打开前先问一次连不连得上站点（`webSignInReachable`），连不上就说明要在手机上开代理，不让网页干等
 struct LoginWebPage: View {
     let forum: Forum
     let way: WebSignIn
@@ -46,13 +46,13 @@ struct LoginWebPage: View {
     }
 }
 
-/// 直连时站点的网页连不上：页面中间说明，要开代理
+/// 站点的网页连不上：页面中间说明，要在手机上开代理
 private struct PagesBlocked: View {
     var body: some View {
         VStack(spacing: 0) {
             Image(decorative: "publicOff", bundle: .module).sized(blockedIcon).foregroundStyle(Theme.outline)
-            Text("直连时打不开站点的网页").textStyle(.titleMedium).fontWeight(.semibold).foregroundStyle(Theme.onSurface).padding(.top, 12)
-            Text("请开代理后再试").textStyle(.bodyMedium).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 6)
+            Text("打不开站点的网页").textStyle(.titleMedium).fontWeight(.semibold).foregroundStyle(Theme.onSurface).padding(.top, 12)
+            Text("网页只照手机的网络连，请在手机上开代理后再试").textStyle(.bodyMedium).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 6)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 24)

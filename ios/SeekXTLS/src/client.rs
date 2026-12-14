@@ -1,4 +1,4 @@
-//! 直连的请求
+//! 原生请求：免代理直连，或者经 App 代理
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -10,10 +10,11 @@ use reqwest::header::HeaderMap;
 use reqwest::{Method, Url};
 
 use crate::failure::Failure;
+use crate::proxy::AppProxy;
 use crate::tls;
 
-/// 直连客户端：所有请求都连同一个节点的 443 端口，握手用同一份 ECH 公钥把域名加密，HTTP/2 和 HTTP/1.1 由站点挑；
-/// 连接按域名留着接着用。不跟着跳转、不存 Cookie，这些由 app 自己管
+/// 发请求的客户端：直连时所有请求都连同一个节点的 443 端口，握手用同一份 ECH 公钥把域名加密；经 App 代理时域名交给代理，握手照常。
+/// HTTP/2 和 HTTP/1.1 由站点挑，连接按域名留着接着用。不跟着跳转、不存 Cookie，这些由 app 自己管
 pub struct Client {
     http: reqwest::Client,
 }
@@ -41,6 +42,20 @@ impl Client {
             .dns_resolver(Arc::new(Node(node)))
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
+            .connect_timeout(timeout)
+            .read_timeout(timeout)
+            .build()
+            .map_err(|_| Failure::Other)?;
+        Ok(Client { http })
+    }
+
+    /// 经 App 代理 proxy 的客户端，证书照系统的信任校验；连接和每段回复之间最多等 timeout。要在运行时里建
+    pub fn through(proxy: &AppProxy, timeout: Duration) -> Result<Client, Failure> {
+        let tls = tls::config(None, &[b"h2", b"http/1.1"])?;
+        let http = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
+            .proxy(proxy.reqwest().ok_or(Failure::Other)?)
+            .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(timeout)
             .read_timeout(timeout)
             .build()

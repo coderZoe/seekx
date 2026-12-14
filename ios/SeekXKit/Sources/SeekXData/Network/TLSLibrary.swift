@@ -2,38 +2,48 @@ import Foundation
 import os
 import SeekXTLS
 
-/* 调 Rust 写的连接库（ios/SeekXTLS）：直连的请求、一步步测连接。库在自己的线程上做事，做完调回这里，这里转成 Swift 的异步调用 */
+/* 调 Rust 写的连接库（ios/SeekXTLS）：免代理直连和 iOS 16 上经 App 代理的请求、一步步测连接。库在自己的线程上做事，做完调回这里，这里转成 Swift 的异步调用 */
 
 /// 直连握手被站点拒了：Cloudflare 换了 ECH 公钥。这次握手停在发出请求之前，换上新公钥再发不会重复
 nonisolated struct EchRejected: Error {}
 
-/// 直连客户端：所有请求都连 node 这个 Cloudflare 节点，握手用 keys 这份 ECH 公钥把域名加密，证书照系统的信任校验；
-/// 不跟着跳转、不存 Cookie、不用缓存。连接按域名留着接着用，节点或公钥换了就建一个新的，旧的放掉时还没做完的请求照常做完
-nonisolated final class DirectClient: @unchecked Sendable {
-    let node: String
-    let keys: Data
+/// 连接库的客户端：免代理直连（`direct`）或者经 App 代理（`through`），证书照系统的信任校验；不跟着跳转、不存 Cookie、不用缓存。
+/// 连接按域名留着接着用，放掉时还没做完的请求照常做完
+nonisolated final class LibraryClient: @unchecked Sendable {
     private let client: OpaquePointer
 
-    /// 节点不是 IP 地址、公钥读不出来时为 nil；timeout 是连接和每段回复之间最多等多久
-    init?(node: String, keys: Data, timeout: TimeInterval) {
+    private init(_ client: OpaquePointer) {
+        self.client = client
+    }
+
+    /// 直连：所有请求都连 node 这个 Cloudflare 节点，握手用 keys 这份 ECH 公钥把域名加密；节点不是 IP 地址、公钥读不出来时为 nil。
+    /// timeout 是连接和每段回复之间最多等多久
+    static func direct(node: String, keys: Data, timeout: TimeInterval) -> LibraryClient? {
         var failure = SeekxFailure.none
         let made = keys.withUnsafeBytes { bytes in
             seekx_client_new(node, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, UInt32(timeout * 1000), &failure)
         }
-        guard let made else {
-            Diagnostics.failed("建直连客户端", URLError(failure.code, detail: nil))
-            return nil
-        }
-        self.node = node
-        self.keys = keys
-        client = made
+        return made.map(LibraryClient.init) ?? failed("建直连客户端", failure)
+    }
+
+    /// 经 App 代理 server，域名交给代理；代理地址用不了时为 nil。timeout 是连接和每段回复之间最多等多久
+    static func through(_ server: ProxyServer, timeout: TimeInterval) -> LibraryClient? {
+        var failure = SeekxFailure.none
+        let route: SeekxRoute = server.kind == .http ? .httpProxy : .socksProxy
+        let made = seekx_client_new_proxy(route.rawValue, server.host, UInt16(clamping: server.port), server.username, server.password, UInt32(timeout * 1000), &failure)
+        return made.map(LibraryClient.init) ?? failed("建经 App 代理的客户端", failure)
+    }
+
+    private static func failed(_ what: String, _ failure: SeekxFailure) -> LibraryClient? {
+        Diagnostics.failed(what, URLError(failure.code, detail: nil))
+        return nil
     }
 
     deinit {
         seekx_client_free(client)
     }
 
-    /// 发一个请求，收回站点的回复。连不上、握手失败时抛出 URLError（和系统网络库的一样处理），公钥被拒时抛出 `EchRejected`；
+    /// 发一个请求，收回站点的回复。连不上、握手失败时抛出 URLError（和系统网络库的一样处理），直连时公钥被拒抛出 `EchRejected`；
     /// 所在的任务取消时停下，抛出 `.cancelled` 的 URLError
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }

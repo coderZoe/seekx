@@ -125,7 +125,11 @@ let echKeysTimeout: TimeInterval = 10
 /// ECH 公钥最少留多久（秒）。DNS 记录的有效期一般一两分钟，太短时也留够一分钟，免得接连的请求一次次去查；公钥换了握手会被拒，那时马上重查
 let echKeysMinTTL = 60
 
-/// 免代理直连时，打开站点网页之前照网页会走的路试连站点，最多等多久。国内连 Cloudflare 往返常在 200 到 400 毫秒，
+/// 在本机回环地址上量系统网络库加的请求头（`LibraryHeaders`），最多等多久。不出手机，平常几毫秒就收到；2 秒还没收到就是量不了，
+/// 这次的请求先不带语言照常发，下一个请求再量
+let systemHeadersTimeout: TimeInterval = 2
+
+/// 网页和原生请求不走同一条路时（直连；iOS 17 之前走 App 代理），打开站点网页之前照网页会走的路试连站点，最多等多久。国内连 Cloudflare 往返常在 200 到 400 毫秒，
 /// 第一个包丢了系统 1 秒后重发、再丢 3 秒，5 秒还连不上就是连不到；被污染的地址常常不回应，不先试的话网页要干等到加载超时
 let sitePageReachTimeout: TimeInterval = 5
 

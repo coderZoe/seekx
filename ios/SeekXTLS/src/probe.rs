@@ -17,6 +17,7 @@ use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 
 use crate::failure::Failure;
+use crate::proxy::AppProxy;
 use crate::tls;
 
 const HTTPS_PORT: u16 = 443;
@@ -42,15 +43,7 @@ pub enum Route {
     Direct { node: IpAddr, ech: Vec<u8> },
     /// 问系统 DNS；proxy 是系统设的 HTTP 代理
     System { proxy: Option<(String, u16)> },
-    HttpProxy(Proxy),
-    SocksProxy(Proxy),
-}
-
-/// App 代理：地址、端口，要登录时的用户名和密码
-pub struct Proxy {
-    pub host: String,
-    pub port: u16,
-    pub login: Option<(String, String)>,
+    AppProxy(AppProxy),
 }
 
 pub struct Spec {
@@ -106,13 +99,13 @@ async fn walk(spec: &Spec, steps: &mut Vec<Outcome>) -> Option<()> {
                 }
             }
         }
-        Route::HttpProxy(proxy) | Route::SocksProxy(proxy) => {
+        Route::AppProxy(proxy) => {
             let mut stream = attempt(steps, Step::ProxyConnect, limit, connect_host(&proxy.host, proxy.port)).await?;
             let login = proxy.login.as_ref().map(|(username, password)| (username.as_str(), password.as_str()));
-            if matches!(spec.route, Route::HttpProxy(_)) {
-                attempt(steps, Step::ProxyTunnel, limit, http_tunnel(&mut stream, &spec.host, login)).await?;
-            } else {
+            if proxy.socks {
                 attempt(steps, Step::ProxyTunnel, limit, socks_tunnel(&mut stream, &spec.host, login)).await?;
+            } else {
+                attempt(steps, Step::ProxyTunnel, limit, http_tunnel(&mut stream, &spec.host, login)).await?;
             }
             stream
         }

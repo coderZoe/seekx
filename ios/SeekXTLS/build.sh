@@ -10,7 +10,7 @@ output=../SeekXKit/Frameworks/SeekXTLS.xcframework
 licenses=../SeekXKit/Sources/SeekXAccount/Resources/Texts/license_rust_crates.txt
 targets=(aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin)
 
-export IPHONEOS_DEPLOYMENT_TARGET=17.0
+export IPHONEOS_DEPLOYMENT_TARGET=16.0
 export MACOSX_DEPLOYMENT_TARGET=14.0
 
 libraries=()

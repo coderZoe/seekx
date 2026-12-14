@@ -60,7 +60,7 @@ final class ChallengePass {
     }
 
     private func verify(_ url: URL) async throws {
-        try await webViews.ensureSiteReachable(directBlocksChallenge)
+        try await webViews.ensureSiteReachable(pagesBlockedChallenge)
         let page = ChallengePage(view: webViews.site(webData))
         self.page = page
         defer {

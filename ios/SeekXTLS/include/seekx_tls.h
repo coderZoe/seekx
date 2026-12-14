@@ -5,8 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* 免代理直连用的 HTTPS：连给定的 Cloudflare 节点，握手用 ECH 把域名加密，证书照系统的信任校验；
-   另外一步步测连接（网络配置页用）。回调都在后台线程上调，传进去的指针只在调用期间有效 */
+/* 原生请求用的 HTTPS：免代理直连时连给定的 Cloudflare 节点，握手用 ECH 把域名加密；系统没有能用的代理接口时经 App 代理连。
+   证书都照系统的信任校验。另外一步步测连接（网络配置页用）。回调都在后台线程上调，传进去的指针只在调用期间有效 */
 
 /** 一个请求头或回复头 */
 typedef struct {
@@ -41,7 +41,7 @@ typedef enum __attribute__((enum_extensibility(closed))) SeekxFailure : uint32_t
     SeekxFailureOther,
 } SeekxFailure;
 
-/* ---------- 直连的请求 ---------- */
+/* ---------- 发请求 ---------- */
 
 typedef struct {
     const char *method;
@@ -73,6 +73,12 @@ typedef struct SeekxClient SeekxClient;
  */
 SeekxClient *seekx_client_new(const char *node, const uint8_t *ech, size_t ech_length, uint32_t timeout_ms, SeekxFailure *failure);
 
+/**
+ * 新建经 App 代理的客户端：route 是 SeekxRouteHttpProxy 或 SeekxRouteSocksProxy，address、port 是代理，username、password 没有时为 NULL；
+ * 域名交给代理（SOCKS5 也由代理去查），握手照常，证书照系统的信任校验；不跟着跳转、不存 Cookie，连接和每段回复之间最多等 timeout_ms 毫秒。
+ * route 不对、代理地址用不了时返回 NULL，原因写进 failure
+ */
+SeekxClient *seekx_client_new_proxy(uint32_t route, const char *address, uint16_t port, const char *username, const char *password, uint32_t timeout_ms, SeekxFailure *failure);
 /** 不再用这个客户端；还没做完的请求照常做完 */
 void seekx_client_free(SeekxClient *client);
 

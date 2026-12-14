@@ -186,7 +186,7 @@ final class SiteClient {
     }
 
     /// 发原生请求：带上网页的浏览器标识，每一跳领到名额再发，Cookie 用这套网页数据的（见 `transfer`）。
-    /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过），直连时照系统加的补上
+    /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过），经连接库发的照系统加的补上（`LibraryHeaders`）
     private func execute(_ request: URLRequest, on: WebSession, followRedirects: Bool, page: Bool) async throws -> SiteReply {
         var request = request
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")

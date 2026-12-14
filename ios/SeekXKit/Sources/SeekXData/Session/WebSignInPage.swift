@@ -25,7 +25,7 @@ public final class WebSignInPage {
     private var reported = false
     private var loading: Task<Void, Never>?
 
-    init(webViews: WebViews, pacer: RequestPacer, way: WebSignIn, webData: UUID, onUnused: @escaping () -> Void, onLoggedIn: @escaping (MyAccount) -> Void, onGone: @escaping () -> Void) {
+    init(webViews: WebViews, pacer: RequestPacer, way: WebSignIn, webData: UUID?, onUnused: @escaping () -> Void, onLoggedIn: @escaping (MyAccount) -> Void, onGone: @escaping () -> Void) {
         self.onUnused = onUnused
         view = webViews.site(webData)
         navigation.onGone = onGone
