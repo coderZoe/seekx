@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -11,9 +10,8 @@ private let estimatedRowHeight: CGFloat = 60
 private let bottomSlack: CGFloat = 2
 
 /// 对话列表的滚动状态：上面有藏到顶栏后面的消息时，顶栏画分界线
-@Observable
-final class ChatListState {
-    fileprivate(set) var scrolled = false
+final class ChatListState: ObservableObject {
+    @Published fileprivate(set) var scrolled = false
 }
 
 /// 对话的消息，最新的在最下面：打开时停在最下面；停在最下面时来了新消息、或者最新一条是我刚发的，接着停在最下面，往上翻着时不动；

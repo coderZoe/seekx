@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -6,40 +5,39 @@ import SeekXUI
 import SwiftUI
 
 /// 一个通知列表：列表里第一次见到的没看过的通知记成新的、标为已读，有新通知时先只显示新的；评论可以直接回复和点赞
-@Observable
-final class NoticeModel {
+final class NoticeModel: ObservableObject {
     let toasts: ToastState
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
     /// 点过赞的评论
-    private(set) var upvoted: Set<Int> = []
+    @Published private(set) var upvoted: Set<Int> = []
 
     /// 正在回复的那条评论，和回复用的编辑面板；没在回复时为 nil
-    private(set) var replyTo: CommentNotice?
-    private(set) var editor: EditorSession?
-    private(set) var sending = false
+    @Published private(set) var replyTo: CommentNotice?
+    @Published private(set) var editor: EditorSession?
+    @Published private(set) var sending = false
     /// 回复时上传图片、插入投票和收款码
     let editorTools: EditorTools
 
     /// 这一页开着时见到的还没看过的通知
-    private var fresh: Set<Int> = []
+    @Published private var fresh: Set<Int> = []
 
     /// 用户点了"查看历史消息"或者下拉过
-    private var showingAll = false
+    @Published private var showingAll = false
 
-    @ObservationIgnored let tab: NoticeTab
-    @ObservationIgnored private let notices: Notices
-    @ObservationIgnored private let reactions: Reactions
-    @ObservationIgnored private let replies: Replies
-    @ObservationIgnored private let drafts: Drafts
-    @ObservationIgnored private let actions: Work
+    let tab: NoticeTab
+    private let notices: Notices
+    private let reactions: Reactions
+    private let replies: Replies
+    private let drafts: Drafts
+    private let actions: Work
 
     /// 正在回复的帖子的回复草稿，和在帖子页回复这个帖子是同一份
-    @ObservationIgnored private var replyDraft: ReplyDraft?
+    private var replyDraft: ReplyDraft?
 
     /// 这一页现在给哪个账号看，换了账号时新旧通知、点过的赞都从头算
-    @ObservationIgnored private var owner: Int?
+    private var owner: Int?
 
     init(forum: Forum, tab: NoticeTab) {
         self.tab = tab
@@ -177,7 +175,7 @@ public struct NoticeScreen: View {
     private let onOpenUser: OpenUser
     private let onOpenChat: (_ uid: Int) -> Void
     private let onOpenLottery: (LotteryDraw) -> Void
-    @State private var model: NoticeModel
+    @StateObject private var model: NoticeModel
     @State private var scrolled = false
     @State private var viewing: ViewedImage?
     @Environment(\.openURL) private var openURL
@@ -200,7 +198,7 @@ public struct NoticeScreen: View {
         self.onOpenUser = onOpenUser
         self.onOpenChat = onOpenChat
         self.onOpenLottery = onOpenLottery
-        _model = State(initialValue: NoticeModel(forum: forum, tab: tab))
+        _model = StateObject(wrappedValue: NoticeModel(forum: forum, tab: tab))
     }
 
     public var body: some View {

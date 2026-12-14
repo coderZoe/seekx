@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXUI
@@ -16,14 +15,13 @@ private let conversationBones = 6
 private let previewBone: CGFloat = 0.7
 
 /// 消息页：对话和通知由 `Chats`、`Notices` 保持最新，这里只在还没取过时取一次，以及用户下拉时重新取
-@Observable
-final class MessagesModel {
-    private(set) var error: String?
+final class MessagesModel: ObservableObject {
+    @Published private(set) var error: String?
 
-    @ObservationIgnored private let notices: Notices
-    @ObservationIgnored private let chats: Chats
-    @ObservationIgnored private var loading: Task<Void, Never>?
-    @ObservationIgnored private var round = 0
+    private let notices: Notices
+    private let chats: Chats
+    private var loading: Task<Void, Never>?
+    private var round = 0
 
     init(notices: Notices, chats: Chats) {
         self.notices = notices
@@ -106,7 +104,7 @@ public struct MessagesScreen: View {
     private let onOpenNotices: (NoticeTab) -> Void
     private let onOpenChat: (_ uid: Int, _ name: String?) -> Void
     private let onFindMembers: () -> Void
-    @State private var model: MessagesModel
+    @StateObject private var model: MessagesModel
     @State private var scrolled = false
     @State private var visible = false
     @State private var notificationsAllowed = true
@@ -130,7 +128,7 @@ public struct MessagesScreen: View {
         self.onOpenNotices = onOpenNotices
         self.onOpenChat = onOpenChat
         self.onFindMembers = onFindMembers
-        _model = State(initialValue: MessagesModel(notices: forum.notices, chats: forum.chats))
+        _model = StateObject(wrappedValue: MessagesModel(notices: forum.notices, chats: forum.chats))
     }
 
     public var body: some View {

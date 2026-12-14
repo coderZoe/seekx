@@ -1,4 +1,3 @@
-import Observation
 import SeekXCore
 import SeekXData
 import SeekXEditor
@@ -9,8 +8,7 @@ private let titleAvatar: CGFloat = 26
 
 /// 和一个人的私信：先显示内存里的对话，每次显示时从站点取一次，之后跟着私信那边取到的新内容显示，对方发来的标为已读；
 /// 发私信交给 `Chats`，发出去还没在对话里出现的另外显示
-@Observable
-final class ChatModel {
+final class ChatModel: ObservableObject {
     let uid: Int
     let toasts: ToastState
     let imageSizes = ImageSizes()
@@ -19,14 +17,14 @@ final class ChatModel {
     let draft = EditorBuffer()
     /// 输入框上方的格式工具和上传图片
     let editorTools: EditorTools
-    private(set) var error: String?
+    @Published private(set) var error: String?
 
     /// 用户关掉了风险提醒，这次对话里不再显示
-    private(set) var riskDismissed = false
+    @Published private(set) var riskDismissed = false
 
-    @ObservationIgnored private let chats: Chats
-    @ObservationIgnored private let choices: EditorChoices
-    @ObservationIgnored private var loading = false
+    private let chats: Chats
+    private let choices: EditorChoices
+    private var loading = false
 
     init(forum: Forum, uid: Int) {
         self.uid = uid
@@ -119,8 +117,8 @@ public struct ChatScreen: View {
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
     private let onLogin: () -> Void
     private let onOpenLottery: (LotteryDraw) -> Void
-    @State private var model: ChatModel
-    @State private var list = ChatListState()
+    @StateObject private var model: ChatModel
+    @StateObject private var list = ChatListState()
     @State private var viewing: ViewedImage?
     @State private var failed: FailedMessage?
     @State private var alertHeight: CGFloat = 0
@@ -151,7 +149,7 @@ public struct ChatScreen: View {
         self.onOpenProfile = onOpenProfile
         self.onLogin = onLogin
         self.onOpenLottery = onOpenLottery
-        _model = State(initialValue: ChatModel(forum: forum, uid: uid))
+        _model = StateObject(wrappedValue: ChatModel(forum: forum, uid: uid))
     }
 
     public var body: some View {
