@@ -79,7 +79,7 @@ class Login internal constructor(
         }
     }
 
-    /** 站点的登录、注册网页连不连得上站点：直连时网页照系统网络连，常常连不上，打开之前问一次，见 [WebViews.reachesSite] */
+    /** 站点的登录、注册网页连不连得上站点：网页和原生请求不走同一条路时网页照手机的网络连，常常连不上，打开之前问一次，见 [WebViews.reachesSite] */
     suspend fun webSignInReachable(): Boolean = webViews.reachesSite()
 
     /** 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone */

@@ -39,6 +39,14 @@ internal class Connections(val direct: DirectConnection, val proxy: AppProxy, pr
         scope.launch(Dispatchers.IO) { pool.evictAll() }
     }
 
+    /** 网页和原生请求走不走同一条路：直连只管原生请求，网页照系统网络连；走 App 代理时，WebView 不支持设代理就不经它 */
+    val pagesFollowRoute: Boolean
+        get() = when (route) {
+            is Route.System -> true
+            is Route.Direct -> false
+            is Route.Proxy -> proxy.reachesPages
+        }
+
     fun applyTo(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
         .connectionPool(pool)
         .dns(direct.dns)

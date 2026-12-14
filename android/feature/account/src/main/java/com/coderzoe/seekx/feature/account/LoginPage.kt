@@ -39,7 +39,7 @@ private val SPINNER_SIZE = 24.dp
 private val BLOCKED_ICON = 44.dp
 
 /**
- * 站点的网页，在网页中登录和注册用。打开之前先问网页连不连得上站点（直连时网页照系统网络连，常常连不上），连不上时说明要开代理；
+ * 站点的网页，在网页中登录和注册用。打开之前先问网页连不连得上站点（网页和原生请求不走同一条路时网页照手机的网络连，常常连不上），连不上时说明要在手机上开代理；
  * 登录成功后回调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始
  */
 @Composable
@@ -69,15 +69,15 @@ internal fun LoginPage(forum: Forum, way: WebSignIn, onClose: () -> Unit, onLogg
     }
 }
 
-/** 直连时站点的网页连不上：页面中间说明，要开代理 */
+/** 站点的网页连不上：页面中间说明，要在手机上开代理 */
 @Composable
 private fun PagesBlocked() {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(painterResource(R.drawable.ic_public_off), contentDescription = null, tint = scheme.outline, modifier = Modifier.size(BLOCKED_ICON))
         Spacer(Modifier.height(12.dp))
-        Text("直连时打不开站点的网页", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+        Text("打不开站点的网页", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
         Spacer(Modifier.height(6.dp))
-        Text("请开代理后再试", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        Text("网页只照手机的网络连，请在手机上开代理后再试", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
     }
 }

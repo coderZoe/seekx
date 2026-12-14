@@ -43,11 +43,11 @@ internal class TelegramAuthorization(private val context: Context, private val w
     val page: StateFlow<WebView?> = shown
 
     /**
-     * 用 botId 取一次授权，组件没拿到授权时抛出带网页原话的 [SiteRefusal]，直连时连不上站点抛出带原因的 SiteError；
+     * 用 botId 取一次授权，组件没拿到授权时抛出带网页原话的 [SiteRefusal]，网页连不上站点时抛出带原因的 SiteError；
      * 授权页 [TELEGRAM_PAGE_TIMEOUT_MS] 内没交给用户时抛出 [TELEGRAM_UNREACHABLE]，交出来以后等用户操作，不计时
      */
     suspend fun run(botId: String): TelegramAuth = withContext(Dispatchers.Main) {
-        webViews.ensureSiteReachable(DIRECT_BLOCKS_TELEGRAM)
+        webViews.ensureSiteReachable(PAGES_BLOCKED_TELEGRAM)
         val result = CompletableDeferred<TelegramAuth>()
         closing = result
         val host = hostPage(result, botId)

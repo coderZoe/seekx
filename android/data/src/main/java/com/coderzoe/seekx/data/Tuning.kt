@@ -104,7 +104,7 @@ internal const val VERIFICATION_QUIET_MS = 1_200L
 internal const val ECH_KEYS_MIN_TTL_S = 60L
 
 /**
- * 免代理直连时，打开站点网页之前照网页会走的路试连站点，最多等多久。国内连 Cloudflare 往返常在 200 到 400 毫秒，
+ * 网页和原生请求不走同一条路时（直连；WebView 走不了 App 代理），打开站点网页之前照网页会走的路试连站点，最多等多久。国内连 Cloudflare 往返常在 200 到 400 毫秒，
  * 第一个包丢了系统 1 秒后重发、再丢 3 秒，5 秒还连不上就是连不到；被污染的地址常常不回应，不先试的话网页要干等到加载超时
  */
 internal const val SITE_PAGE_REACH_TIMEOUT_MS = 5_000

@@ -41,7 +41,7 @@ private const val HTTPS_PORT = 443
 
 /**
  * 建 app 里的 WebView，深浅色照建的那一刻 app 的外观设置：网页自己的深色样式按它，站点以外只有浅色样式的网页由 WebView 压暗；都用 webData 这套网页数据，默认是当前账号那一套。
- * 网页走 App 代理（见 [AppProxy]），不走免代理直连：直连时照系统网络连
+ * 网页走 App 代理（见 [AppProxy]，WebView 要支持设代理），不走免代理直连：直连时照系统网络连
  */
 internal class WebViews(private val context: Context, private val appSettings: Settings, private val data: WebData, private val connections: Connections) {
     /** 访问站点用的：开脚本和本地存储，Cookie 和这套网页数据上的原生请求共用一份，不用站点的 Service Worker */
@@ -66,11 +66,11 @@ internal class WebViews(private val context: Context, private val appSettings: S
     }
 
     /**
-     * 站点网页连不连得上站点：直连时照网页会走的路试连（系统 DNS 给的地址、443 端口）。国内系统 DNS 给的是被污染的地址，常常不回应，
-     * 不先试的话网页会干等到超时；不直连时网页和原生请求走一样的路，不用试
+     * 站点网页连不连得上站点：网页和原生请求不走同一条路时（直连；走 App 代理而 WebView 不支持设代理），照网页会走的路试连（系统 DNS 给的地址、443 端口）。
+     * 国内系统 DNS 给的是被污染的地址，常常不回应，不先试的话网页会干等到超时；走同一条路时原生请求连得上网页就连得上，不用试
      */
     suspend fun reachesSite(): Boolean {
-        if (connections.route !is Route.Direct) return true
+        if (connections.pagesFollowRoute) return true
         return withContext(Dispatchers.IO) {
             try {
                 Socket().use { it.connect(InetSocketAddress(NodeSeek.HOST, HTTPS_PORT), SITE_PAGE_REACH_TIMEOUT_MS) }

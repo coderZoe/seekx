@@ -27,6 +27,9 @@ private const val PROXY_AUTHORIZATION = "Proxy-Authorization"
  * 不开时原生请求照系统的代理设置，网页的代理设置清掉
  */
 internal class AppProxy(scope: CoroutineScope) {
+    /** 网页能不能走 App 代理：WebView 要支持设代理（[WebViewFeature.PROXY_OVERRIDE]），不支持时网页照系统网络连 */
+    val reachesPages: Boolean = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+
     private val relay = ProxyRelay { server }
     private val wanted = MutableStateFlow<ProxyServer?>(null)
 
@@ -71,14 +74,14 @@ internal class AppProxy(scope: CoroutineScope) {
     /** 开转发，网页的代理设成它 */
     private suspend fun startPages() {
         val address = withContext(Dispatchers.IO) { relay.start() }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return
+        if (!reachesPages) return
         val config = ProxyConfig.Builder().addProxyRule("http://${hostPort(address.address.hostAddress.orEmpty(), address.port)}").build()
         suspendCancellableCoroutine { done -> ProxyController.getInstance().setProxyOverride(config, Runnable::run) { done.resume(Unit) } }
     }
 
     /** 网页的代理设置清掉，转发不再收新的连接 */
     private suspend fun stopPages() {
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+        if (reachesPages) {
             suspendCancellableCoroutine { done -> ProxyController.getInstance().clearProxyOverride(Runnable::run) { done.resume(Unit) } }
         }
         withContext(Dispatchers.IO) { relay.stop() }

@@ -44,11 +44,11 @@ val Throwable.isGone: Boolean get() = this is PageGone
 /** 网页的渲染进程意外退出时给用户看的说明，见 [SiteWebViewClient] */
 internal const val PAGE_GONE = "网页意外退出，请重试"
 
-/** 免代理直连时被站点要求整页验证：过验证的网页不走直连，连不上站点 */
-internal const val DIRECT_BLOCKS_CHALLENGE = "直连时过不了站点的整页验证，请开代理后再试"
+/** 被站点要求整页验证，过验证的网页照手机的网络连不上站点（直连只管原生请求；WebView 不支持设代理时网页走不了 App 代理） */
+internal const val PAGES_BLOCKED_CHALLENGE = "网页连不上站点，过不了整页验证，请在手机上开代理后再试"
 
-/** 免代理直连时绑 Telegram：放登录组件的站点网页不走直连，连不上站点 */
-internal const val DIRECT_BLOCKS_TELEGRAM = "直连时绑不了 Telegram，请开代理后再试"
+/** 绑 Telegram，放登录组件的站点网页照手机的网络连不上站点 */
+internal const val PAGES_BLOCKED_TELEGRAM = "网页连不上站点，绑不了 Telegram，请在手机上开代理后再试"
 
 /** 绑 Telegram 时，登录组件在 [TELEGRAM_PAGE_TIMEOUT_MS] 内没把授权页交出来 */
 internal const val TELEGRAM_UNREACHABLE = "连不上 Telegram，请检查网络后再试"

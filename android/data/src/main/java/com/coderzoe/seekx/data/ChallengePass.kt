@@ -52,7 +52,7 @@ internal class ChallengePass(private val webViews: WebViews, private val pacer: 
     }
 
     private suspend fun verify(url: String) {
-        webViews.ensureSiteReachable(DIRECT_BLOCKS_CHALLENGE)
+        webViews.ensureSiteReachable(PAGES_BLOCKED_CHALLENGE)
         val page = open()
         try {
             load(page, url)
