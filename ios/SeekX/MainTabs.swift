@@ -15,7 +15,7 @@ private let barHeight: CGFloat = 52
 /// 主页面：底部栏和标签切换，每个标签看过以后一直留着，保留自己的滚动位置；首页右边那一格按设置放推荐阅读或邮箱；底部栏中间一直是发帖按钮，没登录时提示先登录
 struct MainTabs: View {
     let forum: Forum
-    let nav: Navigator
+    @ObservedObject var nav: Navigator
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
     @ObservedObject private var inbox: InboxSummary

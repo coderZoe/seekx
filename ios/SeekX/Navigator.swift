@@ -1,4 +1,3 @@
-import Observation
 import SeekXAccount
 import SeekXCore
 import SeekXData
@@ -52,19 +51,18 @@ struct CardTarget {
 }
 
 /// app 的页面跳转：主页面在看底部栏的哪一格，压在上面的页面，弹着的用户卡片
-@Observable
-final class Navigator {
+final class Navigator: ObservableObject {
     /// 主页面在看底部栏的哪一格
-    var tab = Tab.home
+    @Published var tab = Tab.home
 
     /// 压在主页面上的页面；iPad 分两栏时是右栏里的页面
-    var path: [Route] = []
+    @Published var path: [Route] = []
 
     /// 现在分没分两栏
-    var split = false
+    @Published var split = false
 
     /// 弹着的用户卡片，没有时为 nil
-    var card: CardTarget?
+    @Published var card: CardTarget?
 
     /// 从 column 那一栏打开 route：分两栏时从左栏打开的换掉右栏里所有的页面，从右栏打开的压在右栏上面；不分栏时都压在最上面
     func open(_ route: Route, from column: Column) {

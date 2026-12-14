@@ -21,7 +21,7 @@ struct AppRoot: View {
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
     @ObservedObject private var images: SiteImages
-    @State private var nav = Navigator()
+    @StateObject private var nav = Navigator()
     /// 不属于哪一页的提示，只交给最前面的那一页显示：没有打开的页面时是主页面，不然是最上面那一页（分两栏时是右栏最上面那一页）
     @State private var appToasts = ToastState()
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -130,7 +130,7 @@ struct AppRoot: View {
 private struct RoutePage: View {
     let route: Route
     let forum: Forum
-    let nav: Navigator
+    @ObservedObject var nav: Navigator
     let appToasts: ToastState
     @Environment(\.column) private var column
 
