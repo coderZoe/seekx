@@ -34,11 +34,9 @@ struct ChatList: UIViewRepresentable {
 
     func updateUIView(_ view: ChatListView, context: Context) {
         let content = self.context
-        let siteImage = context.environment.siteImage
         let (myUid, peerName, myName, onOpenSender, onFailed) = (myUid, peerName, myName, onOpenSender, onFailed)
         view.show(rows, topInset: topInset) { row in
             ChatRowView(row: row, myUid: myUid, peerName: peerName, myName: myName, context: content, onOpenSender: onOpenSender, onFailed: onFailed)
-                .environment(\.siteImage, siteImage)
         }
     }
 }

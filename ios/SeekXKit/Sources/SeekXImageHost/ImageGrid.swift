@@ -39,7 +39,7 @@ struct ImageGrid: UIViewRepresentable {
 
     func updateUIView(_ view: GridView, context: Context) {
         view.events = GridEvents(scrolled: { scrolled = $0 }, open: onOpen, select: onSelect, longPress: onLongPress)
-        view.show(images, selected: selected, uploading: uploading, siteImage: context.environment.siteImage)
+        view.show(images, selected: selected, uploading: uploading)
     }
 }
 
@@ -58,7 +58,6 @@ final class GridView: UIView, UICollectionViewDelegate {
     private var images: [String: HostedImage] = [:]
     private var order: [String] = []
     private var uploading = false
-    private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
 
     init() {
         let layout = UICollectionViewCompositionalLayout { section, environment in
@@ -111,9 +110,8 @@ final class GridView: UIView, UICollectionViewDelegate {
         collection.frame = bounds
     }
 
-    func show(_ images: [HostedImage], selected: Set<String>?, uploading: Bool, siteImage: @escaping @MainActor @Sendable (String, Int?) async -> LoadedImage?) {
+    func show(_ images: [HostedImage], selected: Set<String>?, uploading: Bool) {
         guard let dataSource else { return }
-        self.siteImage = siteImage
         self.images = Dictionary(images.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let ids = images.map(\.id)
         let idsChanged = ids != order || dataSource.snapshot().numberOfSections == 0
@@ -149,11 +147,9 @@ final class GridView: UIView, UICollectionViewDelegate {
 
     private func configureTile(_ cell: UICollectionViewCell, _ id: String) {
         guard let image = images[id] else { return }
-        let siteImage = siteImage
         cell.configurationUpdateHandler = { cell, state in
             cell.contentConfiguration = UIHostingConfiguration {
                 Thumbnail(image: image, checked: state.isEditing ? state.isSelected : nil)
-                    .environment(\.siteImage, siteImage)
             }
             .margins(.all, 0)
         }

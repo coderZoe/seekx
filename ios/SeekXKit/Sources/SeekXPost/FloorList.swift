@@ -180,7 +180,7 @@ private struct FloorCollection: UIViewRepresentable {
     }
 
     func updateUIView(_ view: FloorListView, context: Context) {
-        view.show(rows, pages: pages, jump: jump, content: self.context, actions: actions, levels: levels, siteImage: context.environment.siteImage)
+        view.show(rows, pages: pages, jump: jump, content: self.context, actions: actions, levels: levels)
         view.bottomSpace = bottomSpace
     }
 }
@@ -214,7 +214,6 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private var levelRange: LevelRange?
     /// 滑动中等范围稳定了再交出去的那一次
     private var pendingRange: Task<Void, Never>?
-    private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
     /// 上一次显示的是第几页到第几页，用来认出接上了前面的页
     private var shownPages: LoadedPages?
     /// 等列表有了尺寸、排好版再移过去的那一次；animated 是在已经显示着的楼层之间移动
@@ -287,13 +286,11 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         jump: Jump?,
         content: ContentContext,
         actions: FloorActions?,
-        levels: MemberLevels?,
-        siteImage: @escaping @MainActor @Sendable (String, Int?) async -> LoadedImage?
+        levels: MemberLevels?
     ) {
         guard let dataSource else { return }
         self.content = content
         self.actions = actions
-        self.siteImage = siteImage
         watchLevels(levels)
         let shownBefore = Set(rows.keys)
         rows = Dictionary(newRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -342,10 +339,8 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         let actions = actions
         let levels = levels
         let flash = flash
-        let siteImage = siteImage
         cell.contentConfiguration = UIHostingConfiguration {
             FloorListRow(row: row, feed: feed, onlyOp: onlyOp, riskAlert: riskAlert, context: content, actions: actions, levels: levels, flash: flash)
-                .environment(\.siteImage, siteImage)
                 // 格子拿去显示别的行时，SwiftUI 里的状态不跟过去
                 .id(id)
         }
