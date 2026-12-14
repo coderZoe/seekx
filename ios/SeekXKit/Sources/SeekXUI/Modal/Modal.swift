@@ -99,6 +99,8 @@ private struct ModalModifier<Layer: View>: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             ModalHost(isPresented: $isPresented, images: ModalImages(load: siteImage, file: siteImageFile, versions: siteImageVersions), enter: enter, exit: exit, layer: layer)
+                // 不参与点按判断：iOS 17 的 SwiftUI 会把点在前面按钮上的点按判给垫在后面的 UIKit 子页面，按钮就点不动
+                .allowsHitTesting(false)
         }
     }
 }

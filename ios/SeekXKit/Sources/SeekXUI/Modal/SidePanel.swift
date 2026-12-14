@@ -3,7 +3,7 @@ import SwiftUI
 private let sideRadius: CGFloat = 22
 
 /// 从左边滑出、贴着左边的面板，宽 width，放不下时上下滚动；点遮罩、往左拖都能收起。放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`。
-/// 往左拖由 `DragTracker` 认，在面板上拖：横拖归这里，竖拖归面板里的上下滚动，开始拖了手指下的那一行就不算点；往右拉过头越拉越拉不动。
+/// 往左拖由 `dragTracker` 认，在面板上拖：横拖归这里，竖拖归面板里的上下滚动，开始拖了手指下的那一行就不算点；往右拉过头越拉越拉不动。
 /// 松手时按速度算出会滑到哪：过了面板宽的一半就滑出去收起，否则弹回去。面板里的内容放得下时竖着也跟手回弹，和系统的列表一样，竖着拖也不算点
 public struct SidePanel<Content: View>: View {
     private let width: CGFloat
@@ -33,9 +33,7 @@ public struct SidePanel<Content: View>: View {
                     .zIndex(0)
                 panel
                     .offset(x: -shift)
-                    .background {
-                        DragTracker(axis: .horizontal, onBegan: began, onChanged: dragged, onEnded: released)
-                    }
+                    .dragTracker(axis: .horizontal, onBegan: began, onChanged: dragged, onEnded: released)
                     .transition(.move(edge: .leading))
                     .zIndex(1)
             }

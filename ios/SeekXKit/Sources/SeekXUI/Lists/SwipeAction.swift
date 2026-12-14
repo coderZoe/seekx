@@ -54,7 +54,7 @@ private struct ClosesSwipe: ViewModifier {
 
 /// 左滑露出一个操作的一块：停在露出 width 宽的操作处，点操作或拉过整行一半松手就执行，执行时先整个滑出去再调 onAction；
 /// 点内容时露着操作就合上，否则调 onClick。content 自己画底色，整块裁成 shape；id 在 group 里认出这一项；enabled 为 false 时（多选这类时候）不能左滑，点内容照样调 onClick。
-/// 拖动由 `DragTracker` 认：横着拖归这里，竖着滑归列表，开始拖了内容就不算点；往右拉过合上的位置越拉越拉不动。
+/// 拖动由 `dragTracker` 认：横着拖归这里，竖着滑归列表，开始拖了内容就不算点；往右拉过合上的位置越拉越拉不动。
 /// 松手时按速度算出会滑到哪，和系统的左滑一样：过了执行线就整个滑出去，过了操作宽度的一半就露出操作，否则合上；拖着时内容整个拉出去也执行
 public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
     private let id: ID
@@ -115,9 +115,7 @@ public struct SwipeAction<ID: Hashable, S: Shape, Content: View>: View {
             }
             .offset(x: -offset)
             .background(alignment: .leading) { actionLayer }
-            .background {
-                DragTracker(axis: .horizontal, enabled: enabled, onBegan: began, onChanged: dragged, onEnded: released)
-            }
+            .dragTracker(axis: .horizontal, enabled: enabled, onBegan: began, onChanged: dragged, onEnded: released)
             .clipShape(shape)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { rowWidth = $0 }
             .closesSwipe(in: group, except: AnyHashable(id))

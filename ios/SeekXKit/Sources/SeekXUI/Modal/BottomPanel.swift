@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 从底部升起、贴着底边的面板，放不下时面板里面上下滚动；点遮罩、往下拖都能收起，dismissible 为 false 时都不行，显示途中可以改（比如正在付款时不让关）。
 /// 放在 `.modal` 里，里面要关时调 `ModalPresentation.dismiss`。
-/// 往下拖由 `DragTracker` 认，在这一层哪里拖都行：面板跟着手往下走，整块拖出去就收起；往上拉过头越拉越拉不动；面板里的内容能上下滚时先滚内容。
+/// 往下拖由 `dragTracker` 认，在这一层哪里拖都行：面板跟着手往下走，整块拖出去就收起；往上拉过头越拉越拉不动；面板里的内容能上下滚时先滚内容。
 /// 松手时按速度算出会滑到哪：露出来不到 3/4 就滑出去收起，否则弹回去
 public struct BottomPanel<Content: View>: View {
     private let dismissible: Bool
@@ -41,9 +41,7 @@ public struct BottomPanel<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .background {
-            DragTracker(axis: .vertical, enabled: dismissible, onBegan: began, onChanged: dragged, onEnded: released)
-        }
+        .dragTracker(axis: .vertical, enabled: dismissible, onBegan: began, onChanged: dragged, onEnded: released)
         .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }) { bottomInset = $0 }
         .onReach(panelHeight, of: drop) { modal.dismiss() }
         .accessibilityAction(.escape) { close() }

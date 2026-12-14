@@ -68,6 +68,8 @@ public struct EditorScaffold<Page: View>: View {
                 .background {
                     if session != nil {
                         PageTouchWatcher(area: pageAbovePanel) { if focused { focused = false } }
+                            // 不参与点按判断：iOS 17 的 SwiftUI 会把点在前面按钮上的点按判给垫在后面的 UIKit 视图，按钮就点不动
+                            .allowsHitTesting(false)
                     }
                 }
             if session == nil {

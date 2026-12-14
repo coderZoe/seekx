@@ -1,18 +1,32 @@
 import SwiftUI
 import UIKit
 
-/// 一块 SwiftUI 内容上的拖动，放在这一块的 background 里，大小就是这一块的大小。
-/// 用 UIKit 的拖动手势，挂在这一块所在页面的视图上，只认手指落在这一块里、主要朝 axis 方向的拖动；开始拖了，手指下的按钮不再算点。
-/// 和别的手势谁先：从屏幕边缘往里滑的系统手势（滑动返回）先认；这一块里面能朝同一方向滚的滚动区域先滚；
-/// 包着这一块的滚动区域（比如列表上下滚）等这里先认方向，朝 axis 拖归这里，别的方向归滚动区域
-struct DragTracker: UIViewControllerRepresentable {
+extension View {
+    /// 这一块上的拖动：用 UIKit 的拖动手势，挂在这一块所在页面的视图上，只认手指落在这一块里、主要朝 axis 方向的拖动；开始拖了，手指下的按钮不再算点。
+    /// 和别的手势谁先：从屏幕边缘往里滑的系统手势（滑动返回）先认；这一块里面能朝同一方向滚的滚动区域先滚；
+    /// 包着这一块的滚动区域（比如列表上下滚）等这里先认方向，朝 axis 拖归这里，别的方向归滚动区域。
+    /// onBegan：开始拖了；onChanged：拖着，手指从开始拖的地方沿 axis 走了多远；onEnded：松手时沿 axis 的速度（点每秒），被系统打断时是 0。往右、往下是正
+    func dragTracker(
+        axis: Axis,
+        enabled: Bool = true,
+        onBegan: @escaping () -> Void,
+        onChanged: @escaping (CGFloat) -> Void,
+        onEnded: @escaping (CGFloat) -> Void
+    ) -> some View {
+        background {
+            DragTracker(axis: axis, enabled: enabled, onBegan: onBegan, onChanged: onChanged, onEnded: onEnded)
+                // 不参与点按判断：iOS 17 的 SwiftUI 会把点在前面按钮上的点按判给垫在后面的 UIKit 子页面，按钮就点不动
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// 垫在这一块后面、看不见的一个子页面，大小就是这一块的大小，由它把拖动手势挂到页面的视图上
+private struct DragTracker: UIViewControllerRepresentable {
     let axis: Axis
-    var enabled = true
-    /// 开始拖了
+    let enabled: Bool
     let onBegan: () -> Void
-    /// 拖着：手指从开始拖的地方沿 axis 走了多远，往右、往下是正
     let onChanged: (CGFloat) -> Void
-    /// 松手：手指离开时沿 axis 的速度（点每秒），往右、往下是正；被系统打断时是 0
     let onEnded: (CGFloat) -> Void
 
     func makeUIViewController(context: Context) -> DragTrackerController {
@@ -34,7 +48,7 @@ struct DragTracker: UIViewControllerRepresentable {
 
 /// SwiftUI 把它作为子页面挂在这一块所在的页面下面，手势就挂在那个页面的视图上：这一块上的触摸都经过那里；
 /// 盖在上面的另一层是另一个页面，那里的触摸到不了这里
-final class DragTrackerController: UIViewController, UIGestureRecognizerDelegate {
+private final class DragTrackerController: UIViewController, UIGestureRecognizerDelegate {
     var axis = Axis.horizontal
     var enabled = true
     var onBegan: () -> Void = {}
