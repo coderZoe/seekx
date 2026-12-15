@@ -71,7 +71,7 @@ struct AppRoot: View {
         .task {
             for await _ in forum.login.expirations() { appToasts.show(.hint(SessionState.expiredMessage)) }
         }
-        .preferredColorScheme(settings.appearance.colorScheme)
+        .windowStyle(settings.appearance.interfaceStyle)
         // app 在前台时定时查未读数，退到后台就停
         .task(id: scenePhase == .active) {
             if scenePhase == .active { await forum.unread.watch() }
@@ -384,10 +384,10 @@ private struct AccountPage: View {
 }
 
 private extension Appearance {
-    /// 交给系统的深浅模式，跟着系统时为 nil
-    var colorScheme: ColorScheme? {
+    /// 设在窗口上的深浅模式，跟着手机时是 `.unspecified`
+    var interfaceStyle: UIUserInterfaceStyle {
         switch self {
-        case .system: nil
+        case .system: .unspecified
         case .light: .light
         case .dark: .dark
         }

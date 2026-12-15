@@ -3,16 +3,13 @@ import SeekXTLS
 import UIKit
 import WebKit
 
-/// 建 app 里的网页：都用 webData 这套网页数据（默认是现在用的那一套），深浅色照建的那一刻 app 的外观设置。
+/// 建 app 里的网页：都用 webData 这套网页数据（默认是现在用的那一套），深浅色照所在的窗口（app 的外观设置）。
 /// iOS 的网页不让第三方 app 用站点的 Service Worker（只有声明了"app 绑定域名"的才能用），不用另外拦
 final class WebViews {
     private let data: WebData
     private let connections: Connections
     private var probe: WKWebView?
     private var cachedUserAgent: String?
-
-    /// 建网页那一刻的外观：跟随系统时是 `.unspecified`
-    var appearance: () -> UIUserInterfaceStyle = { .unspecified }
 
     init(data: WebData, connections: Connections) {
         self.data = data
@@ -45,9 +42,7 @@ final class WebViews {
         let store = data.store(webData)
         if #available(iOS 17, *) { store.proxyConfigurations = connections.webProxies }
         configuration.websiteDataStore = store
-        let view = WKWebView(frame: .zero, configuration: configuration)
-        view.overrideUserInterfaceStyle = appearance()
-        return view
+        return WKWebView(frame: .zero, configuration: configuration)
     }
 
     /// 网页自己的浏览器标识，原生请求也带它：Cloudflare 发的通行 Cookie 认浏览器标识，两边要一样

@@ -117,7 +117,6 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
     /// 组件用 window.open 打开的 Telegram 授权页放进新的网页交给界面，用给的设置建，授权页才能把结果交回组件
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         let popup = WKWebView(frame: .zero, configuration: configuration)
-        popup.overrideUserInterfaceStyle = webViews.appearance()
         popup.uiDelegate = self
         popup.navigationDelegate = self
         timeout?.cancel()
