@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// 盖在页面上面、铺满屏幕的一层，对话框、底部面板、看大图、用户卡片都放在它里面。
-/// 由 UIKit 以"盖在全屏之上"的方式盖到所有页面和栏的上面：不用系统的出现动画，底色透明，后面的页面照样看得见；
+/// 由 UIKit 以"盖在全屏之上"的方式盖到所有页面和栏的上面，从当时最上面的那一层弹出，挂在下面的（app 最外层的验证卡片、用户卡片）也盖在已经盖着的那层上面：
+/// 不用系统的出现动画，底色透明，后面的页面照样看得见；
 /// 出现和收起由里面的内容自己画（`ModalPresentation`）。这一层是另一个 UIKit 页面，弹出它的页面的环境不会自己带进来，
 /// 这一层要用的（取图）由弹出它的地方读出来交给它；不整套照搬：整套环境里带着读屏的设置，这一层会从读屏里消失。
 /// 不用 SwiftUI 的全屏盖层加透明底：iPadOS 17 上那种盖层里再挂一层盖层，app 每一帧都在重新排版，卡死
@@ -176,7 +177,7 @@ private final class ModalHostController<Layer: View>: UIViewController {
         host.modalPresentationCapturesStatusBarAppearance = true
         host.view.backgroundColor = .clear
         layer = host
-        present(host, animated: false)
+        topmost.present(host, animated: false)
         // 盖着时下面的页面（或下面那一层）读屏摸不到；再往上盖的一层、系统的分享面板都在它上面，照样读得到
         host.presentingViewController?.view.accessibilityElementsHidden = true
     }
@@ -188,8 +189,21 @@ private final class ModalHostController<Layer: View>: UIViewController {
         self.layer = nil
         let afterClose = afterClose
         self.afterClose = nil
-        layer.presentingViewController?.view.accessibilityElementsHidden = false
+        // 它下面的那一层先撤下时，UIKit 已经连它一起撤掉了
+        guard let below = layer.presentingViewController else {
+            afterClose?()
+            return
+        }
+        below.view.accessibilityElementsHidden = false
         layer.dismiss(animated: false) { afterClose?() }
+    }
+
+    /// 现在盖在最上面的页面：UIKit 只让它再往上弹，下面已经盖着一层时从这里弹不出来。
+    /// `presentedViewController` 连上层页面弹出的也算，一层层往上找到头；什么都没盖着时就是这个子页面自己
+    private var topmost: UIViewController {
+        var top: UIViewController = self
+        while let next = top.presentedViewController { top = next }
+        return top
     }
 
     /// 这一层的收起动画播完了：记下撤下以后要做的事，让外面把 isPresented 改回 false，随后撤下
