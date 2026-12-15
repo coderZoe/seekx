@@ -57,7 +57,7 @@ public final class PullRefresh: ObservableObject {
     /// 内容现在往下拉出了 distance：拉够了就用 refresh 刷新，refresh 为 nil 时只是回弹；合上后内容收回到顶，回到没在刷新
     public func pull(_ offset: CGFloat, refresh: (() async -> Void)?) {
         let pulled = max(offset, 0)
-        distance.value = pulled
+        if distance.value != pulled { distance.value = pulled }
         switch stage {
         case .off where pulled >= pullThreshold: if let refresh { start(refresh) }
         case .closed where pulled == 0: stage = .off
@@ -81,7 +81,8 @@ public final class PullRefresh: ObservableObject {
     }
 }
 
-/// 内容往下拉出了多远：拉的时候每一帧都变，和刷新走到哪一步分开放，只有圆弧跟着它重画，列表不跟着
+/// 内容往下拉出了多远：拉的时候每一帧都变，和刷新走到哪一步分开放，只有圆弧跟着它重画，列表不跟着。
+/// 列表每滚一帧都交来一次，没在下拉时都是 0，只在变了时才改：@Published 每次赋值都让圆弧重画，连带整页重新排版
 @MainActor
 final class PullDistance: ObservableObject {
     @Published fileprivate(set) var value: CGFloat = 0
