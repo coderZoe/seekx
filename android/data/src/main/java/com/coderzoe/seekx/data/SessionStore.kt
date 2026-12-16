@@ -98,13 +98,11 @@ internal class SessionStore(context: Context) {
         scope.launch { state.map { it.user?.uid }.distinctUntilChanged().collectLatest(onChange) }
     }
 
-    /** 登录成功：user 用 webData 这套网页数据登录着，没记着时加到最后，记着时换上这次的登录，再换成当前账号；返回它原来那套网页数据，没有或没换时为 null */
-    fun signIn(user: CurrentUser, webData: String?): String? = synchronized(lock) {
+    /** 登录成功：user 用 webData 这套网页数据登录着，没记着时加到最后，记着时换上这次的登录，再换成当前账号 */
+    fun signIn(user: CurrentUser, webData: String?) = synchronized(lock) {
         logins++
-        val old = stored.find(user.uid)
         val account = AccountRecord(user.uid, user.name, user.level, user.admin, expired = false, webData)
-        set(Accounts(if (old == null) stored.list + account else stored.replacing(account).list, user.uid))
-        old?.webData?.takeIf { it != webData }
+        set(Accounts(if (stored.find(user.uid) == null) stored.list + account else stored.replacing(account).list, user.uid))
     }
 
     /** 换成记着的 uid 这个账号，null 是没登录 */

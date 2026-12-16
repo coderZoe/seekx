@@ -30,11 +30,14 @@ private const val STILL_CHALLENGED = "站点仍要求人机验证，请稍后再
 /** 站点的一次回复。challenged 表示是 Cloudflare 的验证页，location 是要跳转去的地址 */
 internal class SiteReply(val code: Int, val text: String, val challenged: Boolean, val location: String?, val headers: Headers)
 
-/** 一套网页数据上的访问：它的 Cookie 库、带这个 Cookie 库的请求客户端，和被 Cloudflare 拦下时在这套网页数据里过验证的 [ChallengePass] */
-internal class WebSession(val webData: String?, val cookies: WebViewCookieJar, val http: OkHttpClient, private val challenge: ChallengePass) {
+/**
+ * 一个访问：它收发的 Cookie、发写请求要带的站点令牌、带这份 Cookie 的请求客户端，和被 Cloudflare 拦下时过验证的 [ChallengePass]。
+ * 账号的访问用账号那套网页数据、令牌存在本机；一次原生登录的访问 Cookie 和令牌都只在内存里，登录成了由 [Login] 交给账号
+ */
+internal class WebSession(val cookies: SessionCookies, val tokens: SessionTokens, val http: OkHttpClient, private val challenge: ChallengePass) {
     val noRedirects: OkHttpClient by lazy { http.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
-    /** 换了账号，这一套不再用了 */
+    /** 换了账号或登录结束了，这一套不再用了 */
     @Volatile var closed = false
         private set
 
@@ -53,7 +56,7 @@ internal class WebSession(val webData: String?, val cookies: WebViewCookieJar, v
 
 /**
  * 访问站点：读和写都由 app 直接发，带上站点网页发同样请求时浏览器会带的请求头；被 Cloudflare 拦下时在这套网页数据里过验证，过了再发一次。
- * 每个请求发出前都先领名额。默认在当前账号那套网页数据上（[session]），登录时在这次登录的那一套上；一个请求从发出到收到 Cookie 都用发出时的那一套
+ * 每个请求发出前都先领名额。默认在当前账号那套网页数据上（[session]），原生登录时在这次登录自己的访问上（[openSignIn]）；一个请求从发出到收到 Cookie 都用发出时的那一套
  */
 internal class SiteClient(
     private val context: Context,
@@ -103,19 +106,22 @@ internal class SiteClient(
         })
     }
 
-    /** 换成 next 这一套：之后的请求和新建的站点网页都用它；返回原来那一套，由调用的地方关掉。要在主线程调用 */
-    fun use(next: WebSession): WebSession {
+    /** 换成 name 这套网页数据（账号的，null 是默认那套）：之后的请求和新建的站点网页都用它；返回原来那一套的访问，由调用的地方关掉。要在主线程调用 */
+    fun use(name: String?): WebSession {
         val old = session
-        webData.selected = next.webData
-        session = next
+        webData.selected = name
+        session = open(name)
         return old
     }
 
-    /** name 这套网页数据上的访问，交给 [use] 换成它，或者用完由调用的地方关掉 */
-    fun open(name: String?): WebSession {
-        val cookies = WebViewCookieJar(webData.cookies(name))
-        return WebSession(name, cookies, base.newBuilder().cookieJar(cookies).build(), ChallengePass(webViews, pacer, verification, name))
-    }
+    /** name 这套网页数据（账号的，null 是默认那套）上的访问，用完由调用的地方关掉 */
+    fun open(name: String?): WebSession = session(WebViewCookieJar(webData.cookies(name)), tokens.session(name), name)
+
+    /** 一次原生登录自己的访问：Cookie 用 cookies（只在内存里），令牌只在内存里，过验证的网页在登录专用的那套网页数据里；用完由调用的地方关掉 */
+    fun openSignIn(cookies: SignInCookies): WebSession = session(cookies, SessionTokens.inMemory(), webData.signIn)
+
+    private fun session(cookies: SessionCookies, tokens: SessionTokens, pages: String?) =
+        WebSession(cookies, tokens, base.newBuilder().cookieJar(cookies).build(), ChallengePass(webViews, pacer, verification, pages))
 
     /** 读取一个地址，在后台线程用 parse 解析。on 是在哪一套网页数据上读，默认当前这一套 */
     suspend fun <T> read(address: SiteAddress, on: WebSession = session, parse: (String) -> T): T {
@@ -151,11 +157,11 @@ internal class SiteClient(
     suspend fun send(request: SiteRequest, on: WebSession = session): SiteReply {
         if (on.closed) throw SiteError(ACCOUNT_SWITCHED)
         val url = NodeSeek.BASE_URL + request.path
-        val stored = tokens.read(on.webData)
+        val stored = on.tokens.current
         val headers = NodeSeek.PAGE_HEADERS + request.headers + signature(request, url) + NodeSeek.tokenHeaders(request.tokens, stored)
         val post = Request.Builder().url(url).post(payload(request)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
         val reply = exchange(on, on.http, post, retries = 0, page = false)
-        NodeSeek.renewedTokens(request.tokens, stored) { reply.headers[it] }?.let { tokens.write(on.webData, it) }
+        NodeSeek.renewedTokens(request.tokens, stored) { reply.headers[it] }?.let(on.tokens::update)
         return reply
     }
 

@@ -7,29 +7,30 @@ import com.coderzoe.seekx.core.OtpRefusal
 import com.coderzoe.seekx.core.SignInReply
 import com.coderzoe.seekx.core.SmsChallenge
 import com.coderzoe.seekx.core.UnreadableReply
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** 站点接受了的账号密码，和登录成了以后要不要记住它 */
 internal class SubmittedForm(val credentials: Credentials, val remember: Boolean)
 
 /**
- * 一次登录，照站点的登录页由 app 直接发请求，都在这次登录的那套网页数据（session）上：账号密码（带验证框的令牌）、两步验证、
- * 邮箱验证码登录、短信动态验证。登录类请求带上设备令牌，回复里给了新令牌就存下（见 [SiteClient.send]）。
- * 登录成了读出是哪个账号交给 finish，账号密码这一路走完的连同站点接受了的账号密码；没登录成就销毁时调 onUnused
+ * 一次登录，照站点的登录页由 app 直接发请求，都在这次登录自己的访问（session，Cookie 和令牌只在内存里）上：账号密码（带验证框的令牌）、两步验证、
+ * 邮箱验证码登录、短信动态验证。登录类请求带上设备令牌，回复里给了新令牌就换上（见 [SiteClient.send]）。
+ * 登录成了读出是哪个账号交给 finish，账号密码这一路走完的连同站点接受了的账号密码；没登录成时这次登录的东西都不留下
  */
 class SignIn internal constructor(
     private val site: SiteClient,
     private val session: WebSession,
     private val tokens: VerificationTokens,
+    private val scope: CoroutineScope,
     private val knownDevice: (username: String) -> Unit,
-    private val onUnused: () -> Unit,
     private val finish: suspend (account: MyAccount, submitted: SubmittedForm?) -> Unit,
 ) {
     /** 站点接受了的账号密码，这次登录顺着它走完（两步验证、站点要求的邮箱验证）时一起交出去 */
     private var submitted: SubmittedForm? = null
     private var twoFactor: SignInReply.TwoFactor? = null
     private var emailRequired = false
-    private var signedIn = false
 
     /** 短信动态验证要发的短信，换到短信这一步时用 [newSmsChallenge] 换一条 */
     var smsChallenge: SmsChallenge = NodeSeek.smsChallenge()
@@ -96,10 +97,10 @@ class SignIn internal constructor(
         throw SiteError(NodeSeek.SMS_NOT_RECEIVED)
     }
 
-    /** 不用了：关掉验证框；没登录成时交还这套网页数据 */
+    /** 不用了：关掉验证框和这次登录的访问 */
     fun destroy() {
         tokens.close()
-        if (!signedIn) onUnused()
+        scope.launch { session.close() }
     }
 
     /** 站点让走到 reply 这一步，登录成了就读出是哪个账号 */
@@ -112,7 +113,6 @@ class SignIn internal constructor(
 
     private suspend fun signedIn(form: SubmittedForm?) {
         val account = site.read(NodeSeek.SETTING_PAGE, on = session) { NodeSeek.parsePageInfo(it)?.account } ?: throw UnreadableReply()
-        signedIn = true
         finish(account, form)
     }
 }

@@ -26,5 +26,24 @@ internal class SiteTokenStore(context: Context) {
         saved.edit().remove(key(webData, SECURITY)).remove(key(webData, CSRF)).apply()
     }
 
+    /** webData 这套网页数据上的访问用的令牌：读的是本机存的，换了新令牌就存下 */
+    fun session(webData: String?): SessionTokens = SessionTokens(read(webData)) { write(webData, it) }
+
     private fun key(webData: String?, kind: String) = "${webData ?: DEFAULT}/$kind"
+}
+
+/** 一个访问（[WebSession]）用的站点令牌：账号的访问换了新令牌就存进本机，一次原生登录的只留在这次登录的内存里，登录成了才交给账号 */
+internal class SessionTokens(initial: SiteTokens, private val save: (SiteTokens) -> Unit) {
+    @Volatile var current: SiteTokens = initial
+        private set
+
+    fun update(next: SiteTokens) {
+        current = next
+        save(next)
+    }
+
+    companion object {
+        /** 只在内存里的一份，开始时什么令牌都没有 */
+        fun inMemory() = SessionTokens(SiteTokens(null, null)) {}
+    }
 }

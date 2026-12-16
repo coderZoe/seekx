@@ -3,6 +3,7 @@ package com.coderzoe.seekx.data
 import com.coderzoe.seekx.core.MyAccount
 import com.coderzoe.seekx.core.NodeSeek
 import com.coderzoe.seekx.core.SignInReply
+import com.coderzoe.seekx.core.SiteTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,8 +32,9 @@ sealed interface SwitchResult {
 
 /**
  * 登录：手机上记着的账号和当前是哪一个，登录、切换和退出，各账号记住的密码。
- * 每次登录都在一套新的网页数据里进行（WebView 不能分开多套时用默认那套），这次登录的请求都在这一套上由 app 直接发（[SignIn]），
- * 登录成功后看是哪个账号，这套就给它；在网页中登录和注册打开站点的网页
+ * 原生登录（[SignIn]）收到的 Cookie 和站点令牌只在这次登录的内存里；在网页中登录和注册打开站点的网页，在登录专用的那套网页数据里（[WebData.signIn]）。
+ * 登录成了，才把这次的站点 Cookie（带有效期）和令牌一次交给这个账号、记下账号；没登录成，账号和手机上记着的东西都不变。
+ * WebView 不能分开多套时所有账号和登录都用默认那套，同一时间只有当前账号在手机上登录着
  */
 class Login internal constructor(
     private val site: SiteClient,
@@ -62,19 +64,20 @@ class Login internal constructor(
      * 登录成功后，账号密码这一路登录的记住或忘掉这个账号的密码（用别的方式时不动），换成这个账号，再调 onLoggedIn
      */
     fun openSignIn(uid: Long?, onLoggedIn: () -> Unit): SignIn {
-        val session = site.open(webData.create())
+        val cookies = SignInCookies(webData.cookies(webData.signIn))
+        val session = site.openSignIn(cookies)
         return SignIn(
             site,
             session,
-            verification.openTokens(),
+            verification.openTokens(webData.signIn),
+            scope,
             knownDevice = { username -> carryDeviceToken(uid, username, session) },
-            onUnused = { discard(session) },
         ) { account, submitted ->
             if (submitted != null) {
                 val id = account.user.uid
                 withContext(Dispatchers.IO) { if (submitted.remember) credentials.save(id, submitted.credentials) else credentials.clear(id) }
             }
-            withContext(Dispatchers.Main) { signedIn(account, session) }
+            signedIn(account, cookies.received, session.tokens.current)
             onLoggedIn()
         }
     }
@@ -82,14 +85,18 @@ class Login internal constructor(
     /** 站点的登录、注册网页连不连得上站点：网页和原生请求不走同一条路时网页照手机的网络连，常常连不上，打开之前问一次，见 [WebViews.reachesSite] */
     suspend fun webSignInReachable(): Boolean = webViews.reachesSite()
 
-    /** 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone */
-    fun openWebSignIn(way: WebSignIn, onLoggedIn: () -> Unit, onGone: () -> Unit): WebSignInPage {
-        val name = webData.create()
-        return WebSignInPage(webViews, scope, pacer, way, name, onUnused = { name?.let(webData::discard) }, onLoggedIn = { account ->
-            signedIn(account, site.open(name))
-            onLoggedIn()
+    /**
+     * 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后把那套网页数据里站点的 Cookie 交给这个账号、换成它再调 onLoggedIn，
+     * 交完清空登录专用的那套；网页意外退出时调 onGone
+     */
+    fun openWebSignIn(way: WebSignIn, onLoggedIn: () -> Unit, onGone: () -> Unit): WebSignInPage =
+        WebSignInPage(webViews, scope, pacer, way, webData.signIn, prepare = webData::clearSignIn, onLoggedIn = { account ->
+            scope.launch {
+                signedIn(account, WebViewCookieJar(webData.cookies(webData.signIn)).siteCookies(), SiteTokens(null, null))
+                webData.clearSignIn()
+                onLoggedIn()
+            }
         }, onGone = onGone)
-    }
 
     /**
      * 换成手机上记着的 uid 这个账号：WebView 能分开多套、它的登录也没失效时马上换过去；
@@ -112,7 +119,7 @@ class Login internal constructor(
     fun logout() {
         val uid = sessionStore.session.value.account?.uid ?: return
         val removed = sessionStore.remove(uid, selectNext = webData.separate) ?: return
-        val leaving = site.use(site.open(sessionStore.webData))
+        val leaving = site.use(sessionStore.webData)
         if (webData.separate) sessionStore.notifyLoginChanged()
         scope.launch {
             endLogin(leaving)
@@ -184,38 +191,36 @@ class Login internal constructor(
         }
     }
 
-    /** 要登录的是手机上记着的账号（名字是 username 的，或者要重新登录的 uid）时，把它那套网页数据的设备令牌带到这次登录，站点认得是同一台设备 */
+    /** 要登录的是手机上记着的账号（名字是 username 的，或者要重新登录的 uid）时，把它上次的设备令牌带到这次登录，站点认得是同一台设备 */
     private fun carryDeviceToken(uid: Long?, username: String, session: WebSession) {
         val named = sessionStore.accounts.value.firstOrNull { it.user.name.equals(username, ignoreCase = true) }?.user?.uid
         val account = (named ?: uid)?.let(sessionStore::account) ?: return
-        if (account.webData == session.webData) return
         val security = siteTokens.read(account.webData).security ?: return
-        siteTokens.write(session.webData, siteTokens.read(session.webData).copy(security = security))
+        session.tokens.update(session.tokens.current.copy(security = security))
     }
 
     /** 换成记着的 uid 这个账号，用它那套网页数据 */
     private fun use(uid: Long, name: String?) {
-        val leaving = site.use(site.open(name))
+        val leaving = site.use(name)
         sessionStore.select(uid)
         sessionStore.notifyLoginChanged()
         scope.launch { leaving.close() }
     }
 
-    /** 登录成功：account 在 session 这套网页数据里登录着，记在本机、换成当前账号，它原来那一套不再用 */
-    private fun signedIn(account: MyAccount, session: WebSession) {
-        session.cookies.flush()
-        val leaving = site.use(session)
-        sessionStore.signIn(account.user, session.webData)?.let(webData::discard)
-        pageInfo.take(account)
-        sessionStore.notifyLoginChanged()
-        scope.launch { leaving.close() }
-    }
-
-    /** 没登录成的一次：关掉这套网页数据上的访问，不再用这套网页数据 */
-    private fun discard(session: WebSession) {
-        scope.launch {
-            session.close()
-            session.webData?.let(webData::discard)
+    /**
+     * 登录成功：把这次登录的站点 Cookie（Set-Cookie 的写法，带有效期）和令牌一次交给 account。它原来就记在手机上时换掉它那套网页数据里的，
+     * 新账号用一套新的（不能分开多套时都是默认那套）；记下账号、换成当前账号
+     */
+    private suspend fun signedIn(account: MyAccount, cookies: List<String>, tokens: SiteTokens) {
+        val name = sessionStore.account(account.user.uid)?.webData ?: webData.newAccountData()
+        WebViewCookieJar(webData.cookies(name)).replace(cookies)
+        siteTokens.write(name, tokens)
+        withContext(Dispatchers.Main) {
+            val leaving = site.use(name)
+            sessionStore.signIn(account.user, name)
+            pageInfo.take(account)
+            sessionStore.notifyLoginChanged()
+            scope.launch { leaving.close() }
         }
     }
 }

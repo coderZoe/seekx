@@ -44,6 +44,9 @@ private const val HTTPS_PORT = 443
  * 网页走 App 代理（见 [AppProxy]，WebView 要支持设代理），不走免代理直连：直连时照系统网络连
  */
 internal class WebViews(private val context: Context, private val appSettings: Settings, private val data: WebData, private val connections: Connections) {
+    /** 现在用的那套网页数据（当前账号的，没登录时是默认那套） */
+    val current: String? get() = data.selected
+
     /** 访问站点用的：开脚本和本地存储，Cookie 和这套网页数据上的原生请求共用一份，不用站点的 Service Worker */
     @SuppressLint("SetJavaScriptEnabled")
     fun site(webData: String? = data.selected): WebView = WebView(themed()).apply {
