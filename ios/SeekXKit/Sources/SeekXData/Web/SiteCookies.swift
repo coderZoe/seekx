@@ -26,10 +26,23 @@ final class SiteCookies {
         }
     }
 
+    /// 这套网页数据里所有的 Cookie
+    func all() async -> [HTTPCookie] {
+        await store.allCookies()
+    }
+
     /// 清掉这套网页数据里所有的 Cookie
     func clear() async {
         for cookie in await store.allCookies() {
             await store.deleteCookie(cookie)
+        }
+    }
+
+    /// 这套网页数据里的 Cookie 整个换成 cookies
+    func replace(with cookies: [HTTPCookie]) async {
+        await clear()
+        for cookie in cookies {
+            await store.setCookie(cookie)
         }
     }
 }

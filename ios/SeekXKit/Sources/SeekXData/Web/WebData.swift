@@ -24,9 +24,14 @@ final class WebData {
         Task { await deleteDiscarded() }
     }
 
-    /// 给一次登录开一套新的网页数据；不能分开时为 nil，用默认那套
-    func create() -> UUID? {
+    /// 新登录进来的账号用的那套网页数据的标识：每个账号一套时是新的，不能分开时为 nil（默认那套）
+    func newAccountData() -> UUID? {
         separate ? UUID() : nil
+    }
+
+    /// 一次登录自己用的网页数据：只在内存里，这次登录结束就跟着消失，登录成了由 `Login` 把 Cookie 交给账号那套
+    func signInStore() -> WKWebsiteDataStore {
+        .nonPersistent()
     }
 
     /// 这一套网页数据，nil 是默认那套
@@ -108,7 +113,34 @@ final class SiteTokenStore {
         defaults.removeObject(forKey: key(webData, "csrf"))
     }
 
+    /// webData 这套网页数据上的访问用的令牌：读的是本机存的，换了新令牌就存下
+    func session(_ webData: UUID?) -> SessionTokens {
+        SessionTokens(read(webData)) { [weak self] in self?.write(webData, $0) }
+    }
+
     private func key(_ webData: UUID?, _ kind: String) -> String {
         "\(tokenKeyPrefix)/\(webData?.uuidString ?? "default")/\(kind)"
+    }
+}
+
+/// 一个访问（`WebSession`）用的站点令牌：账号的访问换了新令牌就存进本机，一次登录的只留在这次登录的内存里，登录成了才交给账号
+final class SessionTokens {
+    private(set) var current: SiteTokens
+    private let save: (SiteTokens) -> Void
+
+    init(_ current: SiteTokens, save: @escaping (SiteTokens) -> Void) {
+        self.current = current
+        self.save = save
+    }
+
+    /// 只在内存里的一份，开始时什么令牌都没有
+    static func inMemory() -> SessionTokens {
+        SessionTokens(SiteTokens(security: nil, csrf: nil)) { _ in }
+    }
+
+    /// 换成 next
+    func update(_ next: SiteTokens) {
+        current = next
+        save(next)
     }
 }

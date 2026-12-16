@@ -30,16 +30,18 @@ final class WebViews {
         if !(await reachesSite()) { throw DataError.site(blocked) }
     }
 
+    /// 现在用的那套网页数据（当前账号的，没登录时是默认那套）
+    var currentStore: WKWebsiteDataStore { data.store(data.selected) }
+
     /// 访问站点用的，在现在用的那套网页数据上
     func site() -> WKWebView {
-        site(data.selected)
+        site(currentStore)
     }
 
-    /// 访问站点用的：开脚本，Cookie 和这套网页数据上的原生请求共用一份。网页照现在走的路连：走 App 代理时经它（iOS 17 起才设得了），
+    /// 访问站点用的，在 store 这套网页数据上：开脚本，Cookie 和这套网页数据上的原生请求共用一份。网页照现在走的路连：走 App 代理时经它（iOS 17 起才设得了），
     /// 别的时候照系统网络（直连只管原生请求）。代理每次建网页时照现在的设，WebKit 自己比较，没变时什么都不做
-    func site(_ webData: UUID?) -> WKWebView {
+    func site(_ store: WKWebsiteDataStore) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        let store = data.store(webData)
         if #available(iOS 17, *) { store.proxyConfigurations = connections.webProxies }
         configuration.websiteDataStore = store
         return WKWebView(frame: .zero, configuration: configuration)

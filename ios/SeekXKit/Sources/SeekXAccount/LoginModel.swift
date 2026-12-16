@@ -73,7 +73,7 @@ final class LoginModel: ObservableObject {
         signIn?.destroy()
     }
 
-    /// 页面出现时开始这次登录：开一次登录（一套新的网页数据、提前在后台跑的人机验证），填好要重新登录的账号记住的账号密码；
+    /// 页面出现时开始这次登录：开一次登录（这次登录自己的访问、提前在后台跑的人机验证），填好要重新登录的账号记住的账号密码；
     /// 页面再出现（从后面的页面回来）时已经开过，不再开
     func open() {
         guard signIn == nil else { return }

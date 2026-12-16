@@ -68,9 +68,14 @@ public final class HumanVerification: ObservableObject {
         self.webViews = webViews
     }
 
-    /// 打开一份验证令牌，验证马上在后台开始，用完关掉
+    /// 给当前账号的表单（发邮箱验证码、改密码）打开一份验证令牌，验证马上在后台开始，用完关掉
     public func openTokens() -> VerificationTokens {
-        VerificationTokens(verification: self)
+        openTokens(on: webViews.currentStore)
+    }
+
+    /// 打开一份验证令牌，验证框的网页建在 store 这套网页数据上（登录用这次登录自己的那套）
+    func openTokens(on store: WKWebsiteDataStore) -> VerificationTokens {
+        VerificationTokens(verification: self, store: store)
     }
 
     /// 用户取消了 page 的验证
@@ -78,8 +83,8 @@ public final class HumanVerification: ObservableObject {
         cancelled.insert(ObjectIdentifier(page))
     }
 
-    func tokenPage() -> TokenPage {
-        TokenPage(webViews: webViews)
+    func tokenPage(on store: WKWebsiteDataStore) -> TokenPage {
+        TokenPage(webViews: webViews, store: store)
     }
 
     func attach(_ page: any VerificationPage) {
@@ -129,11 +134,13 @@ func nextChange<Changes: Publisher>(_ changes: Changes) async where Changes.Outp
 /// 发邮箱验证码这类接口要的验证令牌：打开时验证就在后台开始，用的时候多半已经通过；用完 `close`
 public final class VerificationTokens {
     private let verification: HumanVerification
+    private let store: WKWebsiteDataStore
     private var page: TokenPage
 
-    init(verification: HumanVerification) {
+    init(verification: HumanVerification, store: WKWebsiteDataStore) {
         self.verification = verification
-        page = verification.tokenPage()
+        self.store = store
+        page = verification.tokenPage(on: store)
         verification.attach(page)
     }
 
@@ -141,7 +148,7 @@ public final class VerificationTokens {
     func take() async throws -> String {
         if case .failed = page.status {
             stop(page)
-            page = verification.tokenPage()
+            page = verification.tokenPage(on: store)
             verification.attach(page)
         }
         try await verification.pass(page)

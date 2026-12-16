@@ -7,22 +7,20 @@ struct SubmittedForm {
     let remember: Bool
 }
 
-/// 一次登录，照站点的登录页由 app 直接发请求，都在这次登录的那套网页数据（session）上：账号密码（带验证框的令牌）、两步验证、
-/// 邮箱验证码登录、短信动态验证。登录类请求带上设备令牌，回复里给了新令牌就存下（见 `SiteClient.send`）。
-/// 登录成了读出是哪个账号交给 finish，账号密码这一路走完的连同站点接受了的账号密码；没登录成就销毁时调 onUnused
+/// 一次登录，照站点的登录页由 app 直接发请求，都在这次登录自己的访问（session，网页数据和令牌只在内存里）上：账号密码（带验证框的令牌）、两步验证、
+/// 邮箱验证码登录、短信动态验证。登录类请求带上设备令牌，回复里给了新令牌就换上（见 `SiteClient.send`）。
+/// 登录成了读出是哪个账号交给 finish，账号密码这一路走完的连同站点接受了的账号密码；没登录成时这次登录的东西都不留下
 public final class SignIn {
     private let site: SiteClient
     private let session: WebSession
     private let tokens: VerificationTokens
     private let knownDevice: (String) -> Void
-    private let onUnused: () -> Void
     private let finish: (MyAccount, SubmittedForm?) async -> Void
 
     /// 站点接受了的账号密码，这次登录顺着它走完（两步验证、站点要求的邮箱验证）时一起交出去
     private var submitted: SubmittedForm?
     private var twoFactor: TwoFactorSession?
     private var emailRequired = false
-    private var signedIn = false
 
     /// 短信动态验证要发的短信，换到短信这一步时用 `newSmsChallenge` 换一条
     public private(set) var smsChallenge = NodeSeek.smsChallenge()
@@ -32,14 +30,12 @@ public final class SignIn {
         session: WebSession,
         tokens: VerificationTokens,
         knownDevice: @escaping (String) -> Void,
-        onUnused: @escaping () -> Void,
         finish: @escaping (MyAccount, SubmittedForm?) async -> Void
     ) {
         self.site = site
         self.session = session
         self.tokens = tokens
         self.knownDevice = knownDevice
-        self.onUnused = onUnused
         self.finish = finish
     }
 
@@ -103,10 +99,10 @@ public final class SignIn {
         throw DataError.site(NodeSeek.smsNotReceived)
     }
 
-    /// 不用了：关掉验证框；没登录成时交还这套网页数据
+    /// 不用了：关掉验证框和这次登录的访问
     public func destroy() {
         tokens.close()
-        if !signedIn { onUnused() }
+        session.close()
     }
 
     /// 站点让走到 reply 这一步，登录成了就读出是哪个账号
@@ -120,7 +116,6 @@ public final class SignIn {
     private func signedIn(_ form: SubmittedForm?) async throws {
         let account = try await site.read(NodeSeek.settingPage, on: session) { NodeSeek.parsePageInfo($0)?.account }
         guard let account else { throw UnreadableReply() }
-        signedIn = true
         await finish(account, form)
     }
 }

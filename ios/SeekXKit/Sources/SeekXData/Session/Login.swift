@@ -18,8 +18,9 @@ public enum SwitchResult: Equatable, Sendable {
 }
 
 /// 登录：手机上记着的账号和当前是哪一个，登录、切换和退出，各账号记住的密码。
-/// 每次登录都在一套新的网页数据里进行，这次登录的请求都在这一套上由 app 直接发（`SignIn`），登录成功后看是哪个账号，这套就给它。
-/// 不能每个账号一套网页数据时（`WebData.separate`，iOS 17 之前）都在默认那套上，同一时间只有当前账号在手机上登录着
+/// 每次登录都在这次登录自己的访问上进行（`SiteClient.openSignIn`，网页数据和站点令牌都只在内存里）：登录成了，才把这次的 Cookie 和令牌
+/// 一次交给这个账号、记下账号；没登录成，这次登录的东西跟着它一起消失，手机上什么都不变。
+/// 不能每个账号一套网页数据时（`WebData.separate`，iOS 17 之前）所有账号都用默认那套，同一时间只有当前账号在手机上登录着
 public final class Login {
     private let site: SiteClient
     private let webData: WebData
@@ -60,20 +61,19 @@ public final class Login {
     /// 开始一次登录，用完要调用它的 destroy；uid 是要重新登录的手机上记着的账号，不是时为 nil。
     /// 登录成功后，账号密码这一路登录的记住或忘掉这个账号的密码（用别的方式时不动），换成这个账号，再调 onLoggedIn
     public func openSignIn(uid: Int?, onLoggedIn: @escaping () -> Void) -> SignIn {
-        let session = site.open(webData.create())
+        let session = site.openSignIn()
         return SignIn(
             site: site,
             session: session,
-            tokens: verification.openTokens(),
-            knownDevice: { [weak self] username in self?.carryDeviceToken(uid: uid, username: username, to: session) },
-            onUnused: { [weak self] in self?.discard(session) }
+            tokens: verification.openTokens(on: session.store),
+            knownDevice: { [weak self] username in self?.carryDeviceToken(uid: uid, username: username, to: session) }
         ) { [weak self] account, submitted in
             guard let self else { return }
             if let submitted {
                 let id = account.user.uid
                 if submitted.remember { credentials.save(id, submitted.credentials) } else { credentials.clear(id) }
             }
-            signedIn(account, on: session)
+            await signedIn(account, on: session)
             onLoggedIn()
         }
     }
@@ -85,10 +85,10 @@ public final class Login {
 
     /// 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone
     public func openWebSignIn(_ way: WebSignIn, onLoggedIn: @escaping () -> Void, onGone: @escaping () -> Void) -> WebSignInPage {
-        let id = webData.create()
-        return WebSignInPage(webViews: webViews, pacer: pacer, way: way, webData: id, onUnused: { [weak self] in if let id { self?.webData.discard(id) } }, onLoggedIn: { [weak self] account in
+        let session = site.openSignIn()
+        return WebSignInPage(webViews: webViews, pacer: pacer, way: way, session: session, onLoggedIn: { [weak self] account in
             guard let self else { return }
-            signedIn(account, on: site.open(id))
+            await signedIn(account, on: session)
             onLoggedIn()
         }, onGone: onGone)
     }
@@ -109,7 +109,7 @@ public final class Login {
     /// 每个账号一套网页数据时马上换成剩下的第一个账号；不能时清掉默认那套的 Cookie，再用记住的密码自动登录剩下的第一个，登录不了就留在没登录
     public func logout() {
         guard let uid = sessionStore.session.account?.uid, let removed = sessionStore.remove(uid, selectNext: webData.separate) else { return }
-        let leaving = site.use(site.open(sessionStore.webData))
+        let leaving = site.use(sessionStore.webData)
         if webData.separate { sessionStore.loginChanged.send() }
         Task {
             await endLogin(leaving)
@@ -178,36 +178,35 @@ public final class Login {
         }
     }
 
-    /// 要登录的是手机上记着的账号（名字是 username 的，或者要重新登录的 uid）时，把它那套网页数据的设备令牌带到这次登录，站点认得是同一台设备
+    /// 要登录的是手机上记着的账号（名字是 username 的，或者要重新登录的 uid）时，把它上次的设备令牌带到这次登录，站点认得是同一台设备
     private func carryDeviceToken(uid: Int?, username: String, to session: WebSession) {
         let named = sessionStore.accounts.first { $0.user.name?.caseInsensitiveCompare(username) == .orderedSame }?.user.uid
-        guard let account = (named ?? uid).flatMap(sessionStore.account), account.webData != session.webData,
+        guard let account = (named ?? uid).flatMap(sessionStore.account),
               let security = siteTokens.read(account.webData).security else { return }
-        var carried = siteTokens.read(session.webData)
+        var carried = session.tokens.current
         carried.security = security
-        siteTokens.write(session.webData, carried)
+        session.tokens.update(carried)
     }
 
     /// 换成记着的 uid 这个账号，用它那套网页数据
     private func use(_ uid: Int, _ id: UUID?) {
-        let leaving = site.use(site.open(id))
+        let leaving = site.use(id)
         sessionStore.select(uid)
         sessionStore.loginChanged.send()
         leaving.close()
     }
 
-    /// 登录成功：account 在 session 这套网页数据里登录着，记在本机、换成当前账号，它原来那一套不再用
-    private func signedIn(_ account: MyAccount, on session: WebSession) {
-        let leaving = site.use(session)
-        if let old = sessionStore.signIn(account.user, webData: session.webData) { webData.discard(old) }
+    /// 登录成功：把这次登录的 Cookie 和站点令牌一次交给 account。它原来就记在手机上时换掉它那套网页数据里的，新账号用一套新的
+    /// （不能每个账号一套时都是默认那套）；记下账号、换成当前账号
+    private func signedIn(_ account: MyAccount, on session: WebSession) async {
+        let uid = account.user.uid
+        let id = sessionStore.account(uid).map(\.webData) ?? webData.newAccountData()
+        await SiteCookies(webData.store(id).httpCookieStore).replace(with: await session.cookies.all())
+        siteTokens.write(id, session.tokens.current)
+        let leaving = site.use(id)
+        sessionStore.signIn(account.user, webData: id)
         pageInfo.take(account)
         sessionStore.loginChanged.send()
         leaving.close()
-    }
-
-    /// 没登录成的一次：关掉这套网页数据上的访问，不再用这套网页数据
-    private func discard(_ session: WebSession) {
-        session.close()
-        if let id = session.webData { webData.discard(id) }
     }
 }

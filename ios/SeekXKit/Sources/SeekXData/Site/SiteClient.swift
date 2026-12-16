@@ -1,5 +1,6 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
+import WebKit
 
 private let httpNotFound = 404
 /// 读网页时的 Accept，和 app 里的网页打开站点页面时发的一样（2026-12-07 实测）
@@ -20,18 +21,21 @@ struct SiteReply {
     func header(_ name: String) -> String? { response.value(forHTTPHeaderField: name) }
 }
 
-/// 一套网页数据上的访问：它的 Cookie，和被 Cloudflare 拦下时在这套网页数据里过验证的 `ChallengePass`
+/// 一套网页数据上的访问：这套网页数据和它的 Cookie、发写请求要带的站点令牌，和被 Cloudflare 拦下时在这套网页数据里过验证的 `ChallengePass`。
+/// 账号的访问用账号那套网页数据、令牌存在本机；一次登录的访问用只在内存里的一套、令牌也只在内存里，登录成了由 `Login` 交给账号
 final class WebSession {
-    let webData: UUID?
+    let store: WKWebsiteDataStore
     let cookies: SiteCookies
+    let tokens: SessionTokens
     private let challenge: ChallengePass
 
-    /// 换了账号，这一套不再用了
+    /// 换了账号或登录结束了，这一套不再用了
     private(set) var closed = false
 
-    init(webData: UUID?, cookies: SiteCookies, challenge: ChallengePass) {
-        self.webData = webData
-        self.cookies = cookies
+    init(store: WKWebsiteDataStore, tokens: SessionTokens, challenge: ChallengePass) {
+        self.store = store
+        cookies = SiteCookies(store.httpCookieStore)
+        self.tokens = tokens
         self.challenge = challenge
     }
 
@@ -49,7 +53,7 @@ final class WebSession {
 }
 
 /// 访问站点：读和写都由 app 直接发，带上站点网页发同样请求时浏览器会带的请求头；被 Cloudflare 拦下时在这套网页数据里过验证，过了再发一次。
-/// 每个请求发出前都先领名额。默认在当前账号那套网页数据上（`session`），登录时在这次登录的那一套上；一个请求从发出到收到 Cookie 都用发出时的那一套
+/// 每个请求发出前都先领名额。默认在当前账号那套网页数据上（`session`），登录时在这次登录自己的访问上（`openSignIn`）；一个请求从发出到收到 Cookie 都用发出时的那一套
 final class SiteClient {
     private let webViews: WebViews
     private let webData: WebData
@@ -68,28 +72,29 @@ final class SiteClient {
         self.pacer = pacer
         self.verification = verification
         self.connections = connections
-        session = Self.session(on: webData.selected, webViews: webViews, webData: webData, pacer: pacer, verification: verification)
+        session = Self.session(webData.store(webData.selected), tokens.session(webData.selected), webViews, pacer, verification)
     }
 
-    /// 换成 next 这一套：之后的请求和新建的站点网页都用它；返回原来那一套，由调用的地方关掉
-    func use(_ next: WebSession) -> WebSession {
+    /// 换成 id 这套网页数据（账号的，nil 是默认那套）：之后的请求和新建的站点网页都用它；返回原来那一套的访问，由调用的地方关掉
+    func use(_ id: UUID?) -> WebSession {
         let old = session
-        webData.selected = next.webData
-        session = next
+        webData.selected = id
+        session = open(id)
         return old
     }
 
-    /// 这套网页数据上的访问，交给 `use` 换成它，或者用完由调用的地方关掉
+    /// id 这套网页数据（账号的，nil 是默认那套）上的访问，用完由调用的地方关掉
     func open(_ id: UUID?) -> WebSession {
-        Self.session(on: id, webViews: webViews, webData: webData, pacer: pacer, verification: verification)
+        Self.session(webData.store(id), tokens.session(id), webViews, pacer, verification)
     }
 
-    private static func session(on id: UUID?, webViews: WebViews, webData: WebData, pacer: RequestPacer, verification: HumanVerification) -> WebSession {
-        WebSession(
-            webData: id,
-            cookies: SiteCookies(webData.store(id).httpCookieStore),
-            challenge: ChallengePass(webViews: webViews, pacer: pacer, verification: verification, webData: id)
-        )
+    /// 一次登录自己的访问：网页数据和令牌都只在内存里，登录结束跟着消失，用完由调用的地方关掉
+    func openSignIn() -> WebSession {
+        Self.session(webData.signInStore(), .inMemory(), webViews, pacer, verification)
+    }
+
+    private static func session(_ store: WKWebsiteDataStore, _ tokens: SessionTokens, _ webViews: WebViews, _ pacer: RequestPacer, _ verification: HumanVerification) -> WebSession {
+        WebSession(store: store, tokens: tokens, challenge: ChallengePass(webViews: webViews, pacer: pacer, verification: verification, store: store))
     }
 
     /// 读取一个地址，在后台用 parse 解析。on 是在哪一套网页数据上读，默认当前这一套
@@ -128,7 +133,7 @@ final class SiteClient {
         let on = on ?? session
         if on.closed { throw DataError.site(accountSwitched) }
         let url = NodeSeek.baseUrl + request.path
-        let stored = tokens.read(on.webData)
+        let stored = on.tokens.current
         var post = URLRequest(url: URL(string: url)!)
         post.httpMethod = "POST"
         for (name, value) in NodeSeek.pageHeaders { post.setValue(value, forHTTPHeaderField: name) }
@@ -142,7 +147,7 @@ final class SiteClient {
         post.setValue(type, forHTTPHeaderField: "Content-Type")
         let reply = try await exchange(on, post, retries: 0, followRedirects: true, page: false)
         if let renewed = NodeSeek.renewedTokens(request.tokens, stored, header: reply.header) {
-            tokens.write(on.webData, renewed)
+            on.tokens.update(renewed)
         }
         return reply
     }

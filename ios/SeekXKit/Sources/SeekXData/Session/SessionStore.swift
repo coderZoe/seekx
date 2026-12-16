@@ -154,16 +154,15 @@ public final class SessionStore: ObservableObject {
         }
     }
 
-    /// 登录成功：user 用 webData 这套网页数据登录着，没记着时加到最后，记着时换上这次的登录，再换成当前账号；返回它原来那套网页数据，没有或没换时为 nil
-    func signIn(_ user: CurrentUser, webData: UUID?) -> UUID? {
+    /// 登录成功：user 用 webData 这套网页数据登录着，没记着时加到最后，记着时换上这次的登录，再换成当前账号
+    func signIn(_ user: CurrentUser, webData: UUID?) {
         logins += 1
-        let old = stored.find(user.uid)
         let account = AccountRecord(uid: user.uid, name: user.name, level: user.level, admin: user.admin, expired: false, webData: webData)
-        var next = old == nil ? stored : stored.replacing(account)
-        if old == nil { next.list.append(account) }
+        let known = stored.find(user.uid) != nil
+        var next = known ? stored.replacing(account) : stored
+        if !known { next.list.append(account) }
         next.current = user.uid
         set(next)
-        return old?.webData.flatMap { $0 == webData ? nil : $0 }
     }
 
     /// 换成记着的 uid 这个账号，nil 是没登录
