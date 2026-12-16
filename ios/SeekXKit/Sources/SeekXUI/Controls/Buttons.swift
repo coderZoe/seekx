@@ -173,10 +173,13 @@ public struct PlainIconButton<Content: View>: View {
                 .frame(width: size ?? iconButtonSize, height: size ?? iconButtonSize)
                 .minimumTapTarget()
                 .environment(\.compactTapTargets, size != nil)
+                // 读屏念的名字挂在图标这一块上，它就是按钮里读屏能读的元素。图标是装饰图，名字只挂在按钮外面时，
+                // iOS 16 上第一次切到的根页里，顶栏这种按钮的读屏位置是零，读屏摸不到（2026-12-16 实测）
+                .accessibilityElement()
+                .accessibilityLabel(label)
         }
         .buttonStyle(.plainFade)
         .opacity(isEnabled ? 1 : Theme.disabledAlpha)
-        .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer {
             Label { Text(label) } icon: { content }
         }
