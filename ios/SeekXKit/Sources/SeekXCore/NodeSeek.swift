@@ -845,9 +845,9 @@ public enum NodeSeek {
     /// 只看是否成功的写操作，站点拒绝时抛出 [SiteRefusal]
     @_spi(SiteAccess) public static func checkAccepted(_ text: String) throws { try Responses.accepted(text) }
 
-    /// 判断响应是不是 Cloudflare 验证页
-    @_spi(SiteAccess) public static func isChallenge(status: Int, body: String, cfMitigated: String?) -> Bool {
-        Responses.isChallenge(status: status, body: body, cfMitigated: cfMitigated)
+    /// 回复头 cf-mitigated 是 cfMitigated 的回复是不是 Cloudflare 的验证页
+    @_spi(SiteAccess) public static func isChallenge(cfMitigated: String?) -> Bool {
+        Responses.isChallenge(cfMitigated: cfMitigated)
     }
 
     /// 不是验证页时，这个状态码表示请求太快、被站点拒绝了

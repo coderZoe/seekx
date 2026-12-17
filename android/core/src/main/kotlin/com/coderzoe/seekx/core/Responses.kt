@@ -10,10 +10,8 @@ class UnreadableReply : Exception()
 
 /** 站点的响应：接口是否接受了这次请求，是不是 Cloudflare 的验证页，是不是被限速拒绝 */
 internal object Responses {
-    /** Cloudflare 拦下请求时的响应头、状态码和页面标题 */
+    /** Cloudflare 的验证页不管哪一种，回复头 cf-mitigated 都是它（Cloudflare 文档，2026-12-17 核对） */
     private const val CHALLENGE_MITIGATED = "challenge"
-    private val CHALLENGE_CODES = setOf(403, 503)
-    private const val CHALLENGE_TITLE = "<title>Just a moment...</title>"
 
     /** 请求太快时源站的 nginx 直接返回的状态码，站点程序没收到这个请求 */
     private const val RATE_LIMITED = 503
@@ -37,8 +35,7 @@ internal object Responses {
         return json.text("message")?.let(::SiteRefusal)
     }
 
-    fun isChallenge(status: Int, body: String, cfMitigated: String?): Boolean =
-        cfMitigated == CHALLENGE_MITIGATED || (status in CHALLENGE_CODES && body.contains(CHALLENGE_TITLE))
+    fun isChallenge(cfMitigated: String?): Boolean = cfMitigated == CHALLENGE_MITIGATED
 
     /** 先排除了 Cloudflare 验证页之后，这个状态码表示请求太快、被站点拒绝 */
     fun isRateLimited(status: Int): Boolean = status == RATE_LIMITED

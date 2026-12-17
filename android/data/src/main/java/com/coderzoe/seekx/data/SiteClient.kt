@@ -211,7 +211,7 @@ internal class SiteClient(
             SiteReply(
                 code = response.code,
                 text = body,
-                challenged = NodeSeek.isChallenge(response.code, body, response.header("cf-mitigated")),
+                challenged = NodeSeek.isChallenge(response.header("cf-mitigated")),
                 location = response.header("Location").takeIf { response.isRedirect },
                 headers = response.headers,
             )

@@ -21,9 +21,6 @@ private const val CANCELLED = "人机验证已取消"
 /** 用户取消了人机验证 */
 internal class VerificationCancelled : SiteError(CANCELLED)
 
-/** 在页面里求值：现在是不是 Cloudflare 的整页验证 */
-internal const val CHALLENGE_TEST = "(!!window._cf_chl_opt || document.title.includes('Just a moment'))"
-
 /** 人机验证页现在的样子 */
 sealed interface VerificationStatus {
     /** 页面还在加载 */

@@ -1,7 +1,10 @@
 package com.coderzoe.seekx.data
 
 import android.os.SystemClock
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import com.coderzoe.seekx.core.NodeSeek
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +14,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.SocketTimeoutException
+
+/** 带着 Cloudflare 验证结论的回复头 */
+private const val CF_MITIGATED = "cf-mitigated"
 
 /**
  * 原生请求被 Cloudflare 拦下时过验证：隐藏网页在临时网页数据里打开被拦下的那个地址，开始前放进 cookies 当时的 Cookie，
@@ -123,12 +129,19 @@ internal class ChallengePass(
     }
 
     private inner class Watcher(private val page: Page) : SiteWebViewClient(webViews) {
-        /** 加载完先看是不是整页验证，再算这次加载完成 */
+        /** 正在加载的这一页整页的回复是不是 Cloudflare 的验证页：回复出错（验证页是 403 或 429）时 WebView 交出回复头，加载完时用掉 */
+        private var challenged = false
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+            if (!request.isForMainFrame) return
+            challenged = NodeSeek.isChallenge(errorResponse.responseHeaders.entries.firstOrNull { it.key.equals(CF_MITIGATED, ignoreCase = true) }?.value)
+        }
+
+        /** 按这一页整页的回复报告样子，再算这次加载完成 */
         override fun onPageFinished(view: WebView, url: String) {
-            view.evaluateJavascript(CHALLENGE_TEST) { result ->
-                page.state.report(if (result == "true") VerificationStatus.FullPage else VerificationStatus.Passed)
-                page.loading?.complete(Unit)
-            }
+            page.state.report(if (challenged) VerificationStatus.FullPage else VerificationStatus.Passed)
+            challenged = false
+            page.loading?.complete(Unit)
         }
 
         override fun onLoadFailed(view: WebView, reason: String) = page.fail(reason)

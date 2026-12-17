@@ -1,3 +1,4 @@
+@_spi(SiteAccess) import SeekXCore
 import Combine
 import Foundation
 import WebKit
@@ -96,11 +97,12 @@ final class ChallengePass {
     }
 }
 
-/// 过验证的网页：每次加载完先看是不是整页验证，再报告样子
+/// 过验证的网页：每次加载完，按这一页整页的回复是不是 Cloudflare 的验证页报告样子
 final class ChallengePage: VerificationPage, ObservableObject {
     let view: WKWebView
     let state = VerificationState()
     private let navigation = SiteNavigation()
+    private var challenged = false
 
     /// 第一次加载完了
     @Published private(set) var loaded = false
@@ -110,12 +112,13 @@ final class ChallengePage: VerificationPage, ObservableObject {
 
     init(view: WKWebView) {
         self.view = view
-        navigation.onFinished = { [weak self] view in
-            Task { @MainActor in
-                let full = (try? await view.evaluateJavaScript(challengeTest) as? Bool) ?? false
-                self?.state.report(full ? .fullPage : .passed)
-                self?.loaded = true
-            }
+        navigation.onMainResponse = { [weak self] response in
+            self?.challenged = NodeSeek.isChallenge(cfMitigated: response.value(forHTTPHeaderField: "cf-mitigated"))
+        }
+        navigation.onFinished = { [weak self] _ in
+            guard let self else { return }
+            state.report(challenged ? .fullPage : .passed)
+            loaded = true
         }
         navigation.onLoadFailed = { [weak self] reason in self?.fail(reason) }
         navigation.onGone = { [weak self] in self?.fail(pageGoneMessage) }

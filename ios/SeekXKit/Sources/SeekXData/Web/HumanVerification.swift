@@ -2,9 +2,6 @@ import Combine
 import Foundation
 import WebKit
 
-/// 在页面里求值：现在是不是 Cloudflare 的整页验证
-let challengeTest = "(!!window._cf_chl_opt || document.title.includes('Just a moment'))"
-
 /// 要令牌时验证框还没给出新的
 let notVerified = "人机验证还没通过"
 

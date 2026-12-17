@@ -973,9 +973,9 @@ object NodeSeek {
         Responses.accepted(text)
     }
 
-    /** 判断响应是不是 Cloudflare 验证页 */
+    /** 回复头 cf-mitigated 是 cfMitigated 的回复是不是 Cloudflare 的验证页 */
     @SiteAccess
-    fun isChallenge(status: Int, body: String, cfMitigated: String?): Boolean = Responses.isChallenge(status, body, cfMitigated)
+    fun isChallenge(cfMitigated: String?): Boolean = Responses.isChallenge(cfMitigated)
 
     /** 不是验证页时，这个状态码表示请求太快、被站点拒绝了 */
     @SiteAccess

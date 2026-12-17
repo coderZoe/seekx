@@ -65,9 +65,10 @@ final class WebViews {
     }
 }
 
-/// 站点网页的页面事件：加载完调 onFinished；页面没加载出来时调 onLoadFailed（给用户看的原因），网页的进程退出时调 onGone。
+/// 站点网页的页面事件：每次整页的回复调 onMainResponse，加载完调 onFinished；页面没加载出来时调 onLoadFailed（给用户看的原因），网页的进程退出时调 onGone。
 /// 站点把整页跳去禁止扫描的提醒页也算没加载出来，原因是站点的原话，跳过去的那一页不打开
 final class SiteNavigation: NSObject, WKNavigationDelegate {
+    var onMainResponse: (HTTPURLResponse) -> Void = { _ in }
     var onFinished: (WKWebView) -> Void = { _ in }
     var onLoadFailed: (String) -> Void = { _ in }
     var onGone: () -> Void = {}
@@ -82,6 +83,11 @@ final class SiteNavigation: NSObject, WKNavigationDelegate {
         }
         if keepsPage, webView.url != nil, action.navigationType == .linkActivated { return .cancel }
         return .allow
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if response.isForMainFrame, let http = response.response as? HTTPURLResponse { onMainResponse(http) }
+        return response.canShowMIMEType ? .allow : .cancel
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

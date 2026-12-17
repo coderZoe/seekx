@@ -229,7 +229,7 @@ final class SiteClient {
         return SiteReply(
             code: http.statusCode,
             text: text,
-            challenged: NodeSeek.isChallenge(status: http.statusCode, body: text, cfMitigated: http.value(forHTTPHeaderField: "cf-mitigated")),
+            challenged: NodeSeek.isChallenge(cfMitigated: http.value(forHTTPHeaderField: "cf-mitigated")),
             location: http.redirectLocation,
             response: http
         )

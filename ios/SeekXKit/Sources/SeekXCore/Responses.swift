@@ -18,10 +18,8 @@ public struct UnreadableReply: Error, Sendable {
 
 /// 站点的响应：接口是否接受了这次请求，是不是 Cloudflare 的验证页，是不是被限速拒绝
 enum Responses {
-    /// Cloudflare 拦下请求时的响应头、状态码和页面标题
+    /// Cloudflare 的验证页不管哪一种，回复头 cf-mitigated 都是它（Cloudflare 文档，2026-12-17 核对）
     private static let challengeMitigated = "challenge"
-    private static let challengeCodes: Set<Int> = [403, 503]
-    private static let challengeTitle = "<title>Just a moment...</title>"
 
     /// 请求太快时源站的 nginx 直接返回的状态码，站点程序没收到这个请求
     private static let rateLimited = 503
@@ -45,8 +43,8 @@ enum Responses {
         return json.text("message").map(SiteRefusal.init)
     }
 
-    static func isChallenge(status: Int, body: String, cfMitigated: String?) -> Bool {
-        cfMitigated == challengeMitigated || (challengeCodes.contains(status) && body.contains(challengeTitle))
+    static func isChallenge(cfMitigated: String?) -> Bool {
+        cfMitigated == challengeMitigated
     }
 
     /// 先排除了 Cloudflare 验证页之后，这个状态码表示请求太快、被站点拒绝
