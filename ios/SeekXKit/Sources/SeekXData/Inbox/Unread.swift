@@ -2,7 +2,7 @@
 import Foundation
 
 /// 没看过的私信（含系统通知）、回复和 @我，分项记，只放在内存里：站点页面都带着这几个数，app 显示期间离上次知道满 `unreadCheckInterval` 才单独查；
-/// 哪一项和记着的不一样就让跟着它的地方重取，app 自己标的已读先在这里减掉
+/// 哪一项和记着的不一样就让跟着它的地方重取，app 标的已读站点收下后在这里减掉
 public final class Unread {
     private let site: SiteClient
     private let sessionStore: SessionStore
@@ -61,9 +61,9 @@ public final class Unread {
         commentFollowers.add(action)
     }
 
-    /// 这些看过了：先在记着的数里减掉 seen，再在后台告诉站点
-    func reportViewed(_ seen: UnreadCounts, _ requests: [SiteRequest]) {
-        counts = counts.without(seen)
+    /// 告诉站点看过了：在后台发 requests，站点都收下了、账号也没换，才调 accepted 改本机的列表，再在记着的数里减掉它返回的；没收下时什么都不变
+    func reportViewed(_ requests: [SiteRequest], accepted: @escaping () -> UnreadCounts) {
+        let owner = sessionStore.identity
         Task { [site] in
             do {
                 try await SiteWork.run(.prefetch("告诉站点已读")) {
@@ -71,7 +71,10 @@ public final class Unread {
                 }
             } catch {
                 Diagnostics.failed("告诉站点已读", error)
+                return
             }
+            guard owner == sessionStore.identity else { return }
+            counts = counts.without(accepted())
         }
     }
 

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 没看过的私信（含系统通知）、回复和 @我，分项记，只放在内存里：站点页面都带着这几个数，app 显示期间离上次知道满 [UNREAD_CHECK_MS] 才单独查；哪一项和记着的不一样就让跟着它的地方重取，app 自己标的已读先在这里减掉 */
+/** 没看过的私信（含系统通知）、回复和 @我，分项记，只放在内存里：站点页面都带着这几个数，app 显示期间离上次知道满 [UNREAD_CHECK_MS] 才单独查；哪一项和记着的不一样就让跟着它的地方重取，app 标的已读站点收下后在这里减掉 */
 class Unread internal constructor(private val site: SiteClient, private val sessionStore: SessionStore, private val scope: CoroutineScope) {
     private val state = AccountState(sessionStore, scope) { UnreadCounts() }
 
@@ -57,9 +57,9 @@ class Unread internal constructor(private val site: SiteClient, private val sess
     /** 回复或 @我变了就做 action，几件事按登记的先后做 */
     internal fun followComments(action: suspend () -> Unit) = commentFollowers.add(action)
 
-    /** 这些看过了：先在记着的数里减掉 seen，再在后台告诉站点 */
-    internal fun reportViewed(seen: UnreadCounts, vararg requests: SiteRequest) {
-        state.update(sessionStore.identity) { it.without(seen) }
+    /** 告诉站点看过了：在后台发 requests，站点都收下了、账号也没换，才调 accepted 改本机的列表，再在记着的数里减掉它返回的；没收下时什么都不变 */
+    internal fun reportViewed(vararg requests: SiteRequest, accepted: () -> UnreadCounts) {
+        val owner = sessionStore.identity
         scope.launch(SiteWork.prefetch("告诉站点已读")) {
             try {
                 requests.forEach { NodeSeek.checkAccepted(site.post(it)) }
@@ -67,7 +67,11 @@ class Unread internal constructor(private val site: SiteClient, private val sess
                 throw e
             } catch (e: Exception) {
                 Diagnostics.failed("告诉站点已读", e)
+                return@launch
             }
+            if (sessionStore.identity != owner) return@launch
+            val seen = accepted()
+            state.update(owner) { it.without(seen) }
         }
     }
 

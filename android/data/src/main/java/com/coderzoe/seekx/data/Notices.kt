@@ -69,14 +69,14 @@ class Notices internal constructor(
     /** 不是用户在等的：未读数或系统通知那一行变了时在后台重取 */
     private val background = SiteWork.prefetch("通知")
 
-    /** 已经标为已读、站点可能还没处理完的通知。取回的列表里照样算已读，站点也显示已读后就不再记 */
+    /** 站点收下了已读的通知：取回的列表还没跟上时照样算已读，站点也显示已读后就不再记 */
     private val markedSystem = mutableSetOf<Long>()
     private val markedComments = mutableSetOf<Long>()
 
     /** 每个通知列表要取楼层内容的条数：滑到哪一批，就取到那一批和下一批 */
     private val reading = mutableMapOf<NoticeTab, Int>()
 
-    /** 楼主在自己帖子里看到、还没告诉站点的楼层（评论编号），已经告诉过的，和等着发的那一次 */
+    /** 楼主在自己帖子里看到、还没告诉站点的楼层（评论编号），站点收下了的，和等着发的那一次 */
     private val seenFloors = mutableSetOf<Long>()
     private val toldFloors = mutableSetOf<Long>()
     private var tellingFloors: Job? = null
@@ -112,7 +112,7 @@ class Notices internal constructor(
         requestFloors(tab)
     }
 
-    /** 这些通知看过了：先在列表里标成已读，再在后台告诉站点 */
+    /** 这些通知看过了：告诉站点，站点收下了再在列表里标成已读 */
     fun markViewed(notices: List<Notice>) {
         val system = notices.filterIsInstance<SystemNotice>()
         val comments = notices.filterIsInstance<CommentNotice>()
@@ -138,18 +138,22 @@ class Notices internal constructor(
         }
     }
 
-    /** 把攒下的楼层告诉站点，回复的未读数减掉这些楼层上还没看的回复通知，列表里只把回复我的通知标成已读 */
+    /** 把攒下的楼层告诉站点；站点收下后，回复的未读数减掉这些楼层上还没看的回复通知，列表里只把回复我的通知标成已读 */
     private fun tellFloorsSeen() {
-        val ids = seenFloors.toSet()
+        val ids = seenFloors - toldFloors
         seenFloors.clear()
-        toldFloors += ids
-        val replies = lists.value.comments.orEmpty().filter { it.replyId != null && !it.viewed && it.commentId in ids }
-        val onlyReplies = replies.filter { it.mentionId == null }
-        if (onlyReplies.isNotEmpty()) {
-            markedComments += onlyReplies.map { it.commentId }
-            state.update(sessionStore.identity) { lists -> lists.copy(comments = lists.comments?.withReadComments()) }
+        if (ids.isEmpty()) return
+        unread.reportViewed(NodeSeek.markFloorRepliesViewed(ids.toList())) {
+            val newly = ids - toldFloors
+            toldFloors += newly
+            val replies = lists.value.comments.orEmpty().filter { it.replyId != null && !it.viewed && it.commentId in newly }
+            val onlyReplies = replies.filter { it.mentionId == null }
+            if (onlyReplies.isNotEmpty()) {
+                markedComments += onlyReplies.map { it.commentId }
+                state.update(sessionStore.identity) { lists -> lists.copy(comments = lists.comments?.withReadComments()) }
+            }
+            UnreadCounts(reply = replies.size)
         }
-        unread.reportViewed(UnreadCounts(reply = replies.size), NodeSeek.markFloorRepliesViewed(ids.toList()))
     }
 
     /** 跟着登录的账号走：换了账号或退出时清掉已读标记和要取的条数，楼层内容换成这个账号存的 */
@@ -203,25 +207,29 @@ class Notices internal constructor(
     private fun markSystemViewed(ids: List<Long>) {
         val fresh = ids.filterNot { it in markedSystem }
         if (fresh.isEmpty()) return
-        markedSystem += fresh
-        state.update(sessionStore.identity) { lists -> lists.copy(system = lists.system?.withReadSystem()) }
-        unread.reportViewed(UnreadCounts(message = fresh.size), NodeSeek.markMessagesViewed(fresh))
+        unread.reportViewed(NodeSeek.markMessagesViewed(fresh)) {
+            val newly = fresh.filterNot { it in markedSystem }
+            markedSystem += newly
+            state.update(sessionStore.identity) { lists -> lists.copy(system = lists.system?.withReadSystem()) }
+            UnreadCounts(message = newly.size)
+        }
     }
 
     private fun markCommentsViewed(notices: List<CommentNotice>) {
         val fresh = notices.filterNot { it.commentId in markedComments }
         if (fresh.isEmpty()) return
-        markedComments += fresh.map { it.commentId }
-        state.update(sessionStore.identity) { lists -> lists.copy(comments = lists.comments?.withReadComments()) }
         val replies = fresh.mapNotNull { it.replyId }
         val mentions = fresh.mapNotNull { it.mentionId }
-        unread.reportViewed(
-            UnreadCounts(atMe = mentions.size, reply = replies.size),
-            *listOfNotNull(
-                NodeSeek.markRepliesViewed(replies).takeIf { replies.isNotEmpty() },
-                NodeSeek.markMentionsViewed(mentions).takeIf { mentions.isNotEmpty() },
-            ).toTypedArray(),
+        val requests = listOfNotNull(
+            NodeSeek.markRepliesViewed(replies).takeIf { replies.isNotEmpty() },
+            NodeSeek.markMentionsViewed(mentions).takeIf { mentions.isNotEmpty() },
         )
+        unread.reportViewed(*requests.toTypedArray()) {
+            val newly = fresh.filterNot { it.commentId in markedComments }
+            markedComments += newly.map { it.commentId }
+            state.update(sessionStore.identity) { lists -> lists.copy(comments = lists.comments?.withReadComments()) }
+            UnreadCounts(atMe = newly.count { it.mentionId != null }, reply = newly.count { it.replyId != null })
+        }
     }
 
     private fun requestFloors(tab: NoticeTab) {

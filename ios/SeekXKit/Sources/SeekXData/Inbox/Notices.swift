@@ -82,14 +82,14 @@ public final class Notices: ObservableObject {
     private let refreshingSystem = AsyncLock()
     private let refreshingComments = AsyncLock()
 
-    /// 已经标为已读、站点可能还没处理完的通知。取回的列表里照样算已读，站点也显示已读后就不再记
+    /// 站点收下了已读的通知：取回的列表还没跟上时照样算已读，站点也显示已读后就不再记
     private var markedSystem: Set<Int> = []
     private var markedComments: Set<Int> = []
 
     /// 每个通知列表要取楼层内容的条数：滑到哪一批，就取到那一批和下一批
     private var reading: [NoticeTab: Int] = [:]
 
-    /// 楼主在自己帖子里看到、还没告诉站点的楼层（评论编号），已经告诉过的，和等着发的那一次
+    /// 楼主在自己帖子里看到、还没告诉站点的楼层（评论编号），站点收下了的，和等着发的那一次
     private var seenFloors: Set<Int> = []
     private var toldFloors: Set<Int> = []
     private var tellingFloors: Task<Void, Never>?
@@ -130,7 +130,7 @@ public final class Notices: ObservableObject {
         requestFloors(tab)
     }
 
-    /// 这些通知看过了：先在列表里标成已读，再在后台告诉站点
+    /// 这些通知看过了：告诉站点，站点收下了再在列表里标成已读
     public func markViewed(_ notices: [Notice]) {
         var system: [Int] = []
         var comments: [CommentNotice] = []
@@ -163,18 +163,22 @@ public final class Notices: ObservableObject {
         }
     }
 
-    /// 把攒下的楼层告诉站点，回复的未读数减掉这些楼层上还没看的回复通知，列表里只把回复我的通知标成已读
+    /// 把攒下的楼层告诉站点；站点收下后，回复的未读数减掉这些楼层上还没看的回复通知，列表里只把回复我的通知标成已读
     private func tellFloorsSeen() {
-        let ids = seenFloors
+        let ids = seenFloors.subtracting(toldFloors)
         seenFloors = []
-        toldFloors.formUnion(ids)
-        let replies = (lists.comments ?? []).filter { $0.replyId != nil && !$0.viewed && ids.contains($0.commentId) }
-        let onlyReplies = replies.filter { $0.mentionId == nil }
-        if !onlyReplies.isEmpty {
-            markedComments.formUnion(onlyReplies.map(\.commentId))
-            lists.comments = lists.comments.map(withReadComments)
+        guard !ids.isEmpty else { return }
+        unread.reportViewed([NodeSeek.markFloorRepliesViewed(Array(ids))]) { [self] in
+            let newly = ids.subtracting(toldFloors)
+            toldFloors.formUnion(newly)
+            let replies = (lists.comments ?? []).filter { $0.replyId != nil && !$0.viewed && newly.contains($0.commentId) }
+            let onlyReplies = replies.filter { $0.mentionId == nil }
+            if !onlyReplies.isEmpty {
+                markedComments.formUnion(onlyReplies.map(\.commentId))
+                lists.comments = lists.comments.map(withReadComments)
+            }
+            return UnreadCounts(reply: replies.count)
         }
-        unread.reportViewed(UnreadCounts(reply: replies.count), [NodeSeek.markFloorRepliesViewed(Array(ids))])
     }
 
     /// 换了账号或退出：清掉通知、已读标记和要取的条数，楼层内容换成这个账号存的
@@ -234,22 +238,28 @@ public final class Notices: ObservableObject {
     private func markSystemViewed(_ ids: [Int]) {
         let fresh = ids.filter { !markedSystem.contains($0) }
         guard !fresh.isEmpty else { return }
-        markedSystem.formUnion(fresh)
-        lists.system = lists.system.map(withReadSystem)
-        unread.reportViewed(UnreadCounts(message: fresh.count), [NodeSeek.markMessagesViewed(fresh)])
+        unread.reportViewed([NodeSeek.markMessagesViewed(fresh)]) { [self] in
+            let newly = fresh.filter { !markedSystem.contains($0) }
+            markedSystem.formUnion(newly)
+            lists.system = lists.system.map(withReadSystem)
+            return UnreadCounts(message: newly.count)
+        }
     }
 
     private func markCommentsViewed(_ notices: [CommentNotice]) {
         let fresh = notices.filter { !markedComments.contains($0.commentId) }
         guard !fresh.isEmpty else { return }
-        markedComments.formUnion(fresh.map(\.commentId))
-        lists.comments = lists.comments.map(withReadComments)
         let replies = fresh.compactMap(\.replyId)
         let mentions = fresh.compactMap(\.mentionId)
         var requests: [SiteRequest] = []
         if !replies.isEmpty { requests.append(NodeSeek.markRepliesViewed(replies)) }
         if !mentions.isEmpty { requests.append(NodeSeek.markMentionsViewed(mentions)) }
-        unread.reportViewed(UnreadCounts(atMe: mentions.count, reply: replies.count), requests)
+        unread.reportViewed(requests) { [self] in
+            let newly = fresh.filter { !markedComments.contains($0.commentId) }
+            markedComments.formUnion(newly.map(\.commentId))
+            lists.comments = lists.comments.map(withReadComments)
+            return UnreadCounts(atMe: newly.filter { $0.mentionId != nil }.count, reply: newly.filter { $0.replyId != nil }.count)
+        }
     }
 
     private func requestFloors(_ tab: NoticeTab) {

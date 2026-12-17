@@ -64,7 +64,7 @@ public final class Chats: ObservableObject {
     /// 站点收下私信的次数，重取对话时拿它分出哪些收下的已经在取回的对话里
     private var acceptances = 0
 
-    /// 对方 uid 到已读的最后一条消息，之后对方发来的新消息仍是未读
+    /// 对方 uid 到站点收下已读的最后一条消息：取回的列表还没跟上时照样算已读，之后对方发来的新消息仍是未读
     private var marked: [Int: Int] = [:]
 
     init(site: SiteClient, sessionStore: SessionStore, unread: Unread) {
@@ -141,14 +141,17 @@ public final class Chats: ObservableObject {
         kept[uid]
     }
 
-    /// 和某人的对话页显示着、对话内容变了时调：对方发来没看的都标成已读，先在对话列表里标，再在后台告诉站点
+    /// 和某人的对话页显示着、对话内容变了时调：对方发来没看的告诉站点看过了，站点收下了再在对话列表里标成已读
     public func markViewed(_ uid: Int) {
         guard let chat = kept[uid] else { return }
         let fresh = unreadMessages(in: chat, from: uid).map(\.id)
         guard let upTo = fresh.max() else { return }
-        marked[uid] = upTo
-        conversations = conversations?.map { $0.conversation.peer.uid == uid && $0.conversation.lastId <= upTo ? $0.read() : $0 }
-        unread.reportViewed(UnreadCounts(message: fresh.count), [NodeSeek.markMessagesViewed(fresh)])
+        unread.reportViewed([NodeSeek.markMessagesViewed(fresh)]) { [self] in
+            let before = marked[uid] ?? 0
+            marked[uid] = max(before, upTo)
+            conversations = conversations?.map { $0.conversation.peer.uid == uid && $0.conversation.lastId <= upTo ? $0.read() : $0 }
+            return UnreadCounts(message: fresh.filter { $0 > before }.count)
+        }
     }
 
     /// 和某人对话里我发出去、还没在取回的对话里出现的私信，按发出的先后

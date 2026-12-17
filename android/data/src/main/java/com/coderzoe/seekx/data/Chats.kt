@@ -70,7 +70,7 @@ class Chats internal constructor(
     /** 不是用户在等的：未读数变了、发完私信后在后台重取 */
     private val background = SiteWork.prefetch("私信")
 
-    /** 对方 uid 到已读的最后一条消息，之后对方发来的新消息仍是未读 */
+    /** 对方 uid 到站点收下已读的最后一条消息：取回的列表还没跟上时照样算已读，之后对方发来的新消息仍是未读 */
     private val marked = mutableMapOf<Long, Long>()
 
     /** 这次运行中看过或提前取过的对话，按最近用到的顺序排，超过上限时删掉最久没用的；每次变了都把一份拷贝放进 [kept] */
@@ -149,16 +149,19 @@ class Chats internal constructor(
         chat(uid).filterNotNull().collect { markViewed(uid, it) }
     }
 
-    /** 先在对话列表里标成已读，再在后台告诉站点 */
+    /** 对方发来没看的告诉站点看过了，站点收下了再在对话列表里标成已读 */
     private fun markViewed(uid: Long, chat: Chat) {
         val fresh = chat.unreadFrom(uid).map { it.id }
         if (fresh.isEmpty()) return
         val upTo = fresh.max()
-        marked[uid] = upTo
-        state.update(sessionStore.identity) { list ->
-            list?.map { if (it.conversation.peer.uid == uid && it.conversation.lastId <= upTo) it.read() else it }
+        unread.reportViewed(NodeSeek.markMessagesViewed(fresh)) {
+            val before = marked[uid] ?: 0
+            marked[uid] = maxOf(before, upTo)
+            state.update(sessionStore.identity) { list ->
+                list?.map { if (it.conversation.peer.uid == uid && it.conversation.lastId <= upTo) it.read() else it }
+            }
+            UnreadCounts(message = fresh.count { it > before })
         }
-        unread.reportViewed(UnreadCounts(message = fresh.size), NodeSeek.markMessagesViewed(fresh))
     }
 
     /** 和某人对话里我发出去、还没在取回的对话里出现的私信，按发出的先后 */
