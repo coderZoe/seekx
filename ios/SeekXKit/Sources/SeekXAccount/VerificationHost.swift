@@ -5,7 +5,6 @@ import WebKit
 
 private let widgetWidth: CGFloat = 320
 private let widgetHeight: CGFloat = 90
-private let fullPageHeight: CGFloat = 460
 private let cardPadding: CGFloat = 16
 private let cardRadius: CGFloat = 24
 
@@ -56,7 +55,8 @@ private struct ShownPage: Identifiable {
     var id: ObjectIdentifier { ObjectIdentifier(page) }
 }
 
-/// 盖在页面上的验证卡片：asked 变成 false（通过了）时收起；点取消、点外面都是取消
+/// 盖在页面上的验证卡片：asked 变成 false（通过了）时收起；点取消、点外面都是取消。
+/// Cloudflare 的整页验证撑到屏幕能用的高度，网页放不下时在里面上下滑；只有验证框时按内容的高度
 private struct VerificationCard: View {
     let page: any VerificationPage
     let asked: Bool
@@ -70,13 +70,24 @@ private struct VerificationCard: View {
     }
 
     var body: some View {
+        let fullPage = state.status == .fullPage
         FloatingDialog {
             VStack(spacing: 0) {
-                FitScroll { content }
+                if fullPage {
+                    heading
+                    PageView(page: page).frame(maxWidth: widgetWidth, maxHeight: .infinity).padding(.top, 12)
+                } else {
+                    FitScroll {
+                        VStack(spacing: 0) {
+                            heading
+                            PageView(page: page).frame(maxWidth: widgetWidth).frame(height: widgetHeight).padding(.top, 12)
+                        }
+                    }
+                }
                 PlainTextButton("取消") { modal.dismiss() }
             }
             .padding(cardPadding)
-            .frame(maxWidth: widgetWidth + cardPadding * 2)
+            .frame(maxWidth: widgetWidth + cardPadding * 2, maxHeight: fullPage ? .infinity : nil)
             .background(Theme.groupedCard, in: RoundedRectangle(cornerRadius: cardRadius))
             .padding(cardPadding)
         }
@@ -85,14 +96,11 @@ private struct VerificationCard: View {
         }
     }
 
-    private var content: some View {
+    /// 卡片上面的标题和说明
+    private var heading: some View {
         VStack(spacing: 0) {
             Text("人机验证").textStyle(.titleMedium).foregroundStyle(Theme.onSurface)
             Text("如果出现勾选框，请点击完成").textStyle(.bodySmall).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 4)
-            PageView(page: page)
-                .frame(maxWidth: widgetWidth)
-                .frame(height: state.status == .fullPage ? fullPageHeight : widgetHeight)
-                .padding(.top, 12)
         }
     }
 }

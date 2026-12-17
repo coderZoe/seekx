@@ -4,11 +4,12 @@ import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +41,6 @@ import com.coderzoe.seekx.ui.Spinner
 
 private val WIDGET_WIDTH = 320.dp
 private val WIDGET_HEIGHT = 90.dp
-private val FULL_PAGE_HEIGHT = 460.dp
 private val CARD_PADDING = 16.dp
 private val CARD_MAX_WIDTH = WIDGET_WIDTH + CARD_PADDING * 2
 private val CARD_SHAPE = RoundedCornerShape(24.dp)
@@ -59,29 +59,36 @@ fun VerificationHost(verification: HumanVerification) {
     }
 }
 
-/** 挂在界面里、不显示的验证页，验证照常进行 */
+/** 挂在界面里、不显示的验证页，按验证框的大小排，验证照常进行 */
 @Composable
 private fun KeptPage(page: VerificationPage) {
-    PageView(page, Modifier.offstage().width(WIDGET_WIDTH))
+    PageView(page, Modifier.offstage().size(WIDGET_WIDTH, WIDGET_HEIGHT))
 }
 
-/** 盖在页面上的验证卡片：asked 变成 false（通过了）时收起；点取消、点外面、按返回都是取消 */
+/**
+ * 盖在页面上的验证卡片：asked 变成 false（通过了）时收起；点取消、点外面、按返回都是取消。
+ * Cloudflare 的整页验证撑到屏幕能用的高度，网页放不下时在里面上下滑；只有验证框时按内容的高度
+ */
 @Composable
 private fun VerificationDialog(page: VerificationPage, asked: Boolean, onCancel: () -> Unit, onClosed: () -> Unit) {
+    val status by page.status.collectAsStateWithLifecycle()
+    val fullPage = status == VerificationStatus.FullPage
     val cancel = {
         onCancel()
         onClosed()
     }
     FloatingDialog(onDismiss = cancel) { modal ->
         LaunchedEffect(asked) { if (!asked) modal.dismiss(onClosed) }
-        Surface(shape = CARD_SHAPE, modifier = Modifier.padding(CARD_PADDING).widthIn(max = CARD_MAX_WIDTH)) {
+        Surface(shape = CARD_SHAPE, modifier = Modifier.padding(CARD_PADDING).widthIn(max = CARD_MAX_WIDTH).then(if (fullPage) Modifier.fillMaxHeight() else Modifier)) {
             Column(Modifier.padding(CARD_PADDING), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("人机验证", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
-                    Text("如果出现勾选框，请点击完成", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    PageView(page, Modifier.fillMaxWidth())
+                if (fullPage) {
+                    Heading()
+                    PageView(page, Modifier.fillMaxWidth().weight(1f))
+                } else {
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Heading()
+                        PageView(page, Modifier.fillMaxWidth().height(WIDGET_HEIGHT))
+                    }
                 }
                 PlainTextButton("取消", { modal.dismiss(cancel) })
             }
@@ -89,15 +96,21 @@ private fun VerificationDialog(page: VerificationPage, asked: Boolean, onCancel:
     }
 }
 
-/** 验证页的网页，按现在的样子定高；还没出验证框时转圈 */
+/** 卡片上面的标题和说明 */
+@Composable
+private fun Heading() {
+    Text("人机验证", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(4.dp))
+    Text("如果出现勾选框，请点击完成", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+}
+
+/** 验证页的网页，大小由放它的地方定；还没出验证框时转圈 */
 @Composable
 private fun PageView(page: VerificationPage, modifier: Modifier) {
     val status by page.status.collectAsStateWithLifecycle()
     val pageShown = status == VerificationStatus.Widget || status == VerificationStatus.FullPage
-    Box(
-        modifier.widthIn(max = WIDGET_WIDTH).height(if (status == VerificationStatus.FullPage) FULL_PAGE_HEIGHT else WIDGET_HEIGHT),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.widthIn(max = WIDGET_WIDTH), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { page.view.apply { (parent as? ViewGroup)?.removeView(this) } },
             modifier = Modifier.fillMaxSize().alpha(if (pageShown) 1f else 0f),
