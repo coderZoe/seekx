@@ -30,9 +30,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coderzoe.seekx.core.Comment
 import com.coderzoe.seekx.core.Reaction
+import com.coderzoe.seekx.ui.ArcSpinner
 import com.coderzoe.seekx.ui.Bone
 import com.coderzoe.seekx.ui.PlainPress
 import com.coderzoe.seekx.ui.R as UiR
@@ -63,6 +66,9 @@ internal interface FloorActions {
     /** 点赞、投喂鸡腿、反对 */
     fun react(comment: Comment, reaction: Reaction)
 
+    /** 这一层的这个表态发出去了、站点还没回话 */
+    fun reacting(comment: Comment, reaction: Reaction): Boolean
+
     fun quote(comment: Comment)
     fun reply(comment: Comment)
     fun edit(comment: Comment)
@@ -75,9 +81,9 @@ internal fun FloorFoot(row: FloorRow.Foot, actions: FloorActions?, onToggleRepli
     Row(FOOT_MODIFIER, verticalAlignment = Alignment.CenterVertically) {
         if (row.replyCount > 0) RepliesButton(row, onToggleReplies)
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            ReactionButton(UiR.drawable.ic_upvote, "点赞", comment.upvoteCount, comment.upvoted, actions?.let { { it.react(comment, Reaction.Upvote) } })
-            ReactionButton(UiR.drawable.ic_chicken, "投喂鸡腿", comment.likeCount, comment.liked, actions?.let { { it.react(comment, Reaction.Like) } })
-            ReactionButton(R.drawable.ic_dislike, "反对", comment.dislikeCount, comment.disliked, actions?.let { { it.react(comment, Reaction.Dislike) } })
+            ReactionButton(UiR.drawable.ic_upvote, "点赞", comment.upvoteCount, comment.upvoted, Reaction.Upvote, comment, actions)
+            ReactionButton(UiR.drawable.ic_chicken, "投喂鸡腿", comment.likeCount, comment.liked, Reaction.Like, comment, actions)
+            ReactionButton(R.drawable.ic_dislike, "反对", comment.dislikeCount, comment.disliked, Reaction.Dislike, comment, actions)
             if (actions != null && actions.writable) {
                 ActionButton(R.drawable.ic_quote, "引用") { actions.quote(comment) }
                 if (actions.isMine(comment)) {
@@ -120,15 +126,21 @@ private fun RepliesButton(row: FloorRow.Foot, onClick: () -> Unit) {
     }
 }
 
-/** 表态按钮：没操作过时是灰色，操作过时图标线条和数字变红，和网页一样，操作成功的瞬间图标弹一下。onClick 为 null 时只显示数字 */
+/**
+ * 表态按钮：没操作过时是灰色，操作过时图标线条和数字变红，和网页一样，站点收下的瞬间图标弹一下；
+ * 发出去、站点还没回话时图标换成同色的小转圈，点了不起作用。没登录时 actions 为 null，只显示数字
+ */
 @Composable
 private fun ReactionButton(
     @DrawableRes icon: Int,
     label: String,
     count: Int,
     active: Boolean,
-    onClick: (() -> Unit)?,
+    reaction: Reaction,
+    comment: Comment,
+    actions: FloorActions?,
 ) {
+    val busy = actions?.reacting(comment, reaction) == true
     val pop = remember { Animatable(1f) }
     var wasActive by remember { mutableStateOf(active) }
     LaunchedEffect(active) {
@@ -140,19 +152,23 @@ private fun ReactionButton(
     }
     val color = if (active) MaterialTheme.colorScheme.reacted else actionColor()
     Row(
-        if (onClick != null) Modifier.actionTarget(onClick) else Modifier.padding(ACTION_PADDING),
+        if (actions != null && !busy) Modifier.actionTarget { actions.react(comment, reaction) } else Modifier.padding(ACTION_PADDING),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(REACTION_GAP),
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = label,
-            tint = color,
-            modifier = Modifier.size(ACTION_ICON_SIZE).graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            },
-        )
+        if (busy) {
+            ArcSpinner(ACTION_ICON_SIZE, color, Modifier.semantics { contentDescription = label })
+        } else {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = label,
+                tint = color,
+                modifier = Modifier.size(ACTION_ICON_SIZE).graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                },
+            )
+        }
         Text(compactCount(count), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }

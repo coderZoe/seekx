@@ -416,6 +416,8 @@ struct FoldedFloor: View {
 struct FloorActions {
     /// 点赞、投喂鸡腿、反对
     let react: (Comment, Reaction) -> Void
+    /// 发出去、站点还没回话的表态
+    let sending: SendingReactions
     /// 能不能回复、引用、编辑：照网页，只读帖子里只有管理员能，普通用户的这几个按钮不显示
     let writable: Bool
     /// 这一层是不是现在登录的账号发的，是的话能编辑，不能回复
@@ -437,15 +439,11 @@ struct FloorFoot: View {
         HStack(spacing: 0) {
             if replyCount > 0 { repliesButton }
             Spacer(minLength: 0)
-            ReactionButton(icon: Image(icon: .upvote), label: "点赞", count: comment.upvoteCount, active: comment.upvoted, onTap: tap(.upvote))
-            ReactionButton(icon: Image(icon: .chicken), label: "投喂鸡腿", count: comment.likeCount, active: comment.liked, onTap: tap(.like))
-            ReactionButton(
-                icon: Image(decorative: "dislike", bundle: .module),
-                label: "反对",
-                count: comment.dislikeCount,
-                active: comment.disliked,
-                onTap: tap(.dislike)
-            )
+            if let actions {
+                LiveReactions(comment: comment, actions: actions, sending: actions.sending)
+            } else {
+                ReactionButtons(comment: comment, busy: { _ in false }, onTap: nil)
+            }
             if let actions, actions.writable {
                 ActionButton(icon: Image(decorative: "quote", bundle: .module), label: "引用") { actions.quote(comment) }
                 if actions.isMine(comment) {
@@ -457,10 +455,6 @@ struct FloorFoot: View {
         }
         .padding(.top, 2)
         .padding(.bottom, 4)
-    }
-
-    private func tap(_ reaction: Reaction) -> (() -> Void)? {
-        actions.map { actions in { actions.react(comment, reaction) } }
     }
 
     private var repliesButton: some View {
@@ -479,6 +473,41 @@ struct FloorFoot: View {
         .buttonStyle(.plainFade)
         .accessibilityLabel("\(replyCount) 条回复")
         .accessibilityHint(expanded ? "收起回复" : "展开回复")
+    }
+}
+
+/// 登录着时的表态按钮：盯着发出去、站点还没回话的表态
+private struct LiveReactions: View {
+    let comment: Comment
+    let actions: FloorActions
+    @ObservedObject var sending: SendingReactions
+
+    var body: some View {
+        ReactionButtons(comment: comment, busy: { sending.contains(comment, $0) }) { actions.react(comment, $0) }
+    }
+}
+
+/// 点赞、投喂鸡腿、反对；onTap 为 nil 时只显示数
+private struct ReactionButtons: View {
+    let comment: Comment
+    let busy: (Reaction) -> Bool
+    let onTap: ((Reaction) -> Void)?
+
+    var body: some View {
+        ReactionButton(icon: Image(icon: .upvote), label: "点赞", count: comment.upvoteCount, active: comment.upvoted, busy: busy(.upvote), onTap: tap(.upvote))
+        ReactionButton(icon: Image(icon: .chicken), label: "投喂鸡腿", count: comment.likeCount, active: comment.liked, busy: busy(.like), onTap: tap(.like))
+        ReactionButton(
+            icon: Image(decorative: "dislike", bundle: .module),
+            label: "反对",
+            count: comment.dislikeCount,
+            active: comment.disliked,
+            busy: busy(.dislike),
+            onTap: tap(.dislike)
+        )
+    }
+
+    private func tap(_ reaction: Reaction) -> (() -> Void)? {
+        onTap.map { onTap in { onTap(reaction) } }
     }
 }
 
@@ -501,12 +530,14 @@ private struct ActionButton: View {
     }
 }
 
-/// 表态按钮：没表过时是灰色，表过时图标和数字变红，和网页一样，变红的那一下图标弹一下；onTap 为 nil 时只显示数
+/// 表态按钮：没表过时是灰色，表过时图标和数字变红，和网页一样，变红的那一下图标弹一下；
+/// 发出去、站点还没回话（busy）时图标换成同色的小转圈，点了不起作用。onTap 为 nil 时只显示数
 private struct ReactionButton: View {
     let icon: Image
     let label: String
     let count: Int
     let active: Bool
+    let busy: Bool
     let onTap: (() -> Void)?
     /// 弹过几次，每多一次图标弹一下
     @State private var pops = 0
@@ -514,7 +545,7 @@ private struct ReactionButton: View {
 
     var body: some View {
         Group {
-            if let onTap {
+            if let onTap, !busy {
                 Button(action: onTap) { face }
                     .buttonStyle(.plainFade)
             } else {
@@ -531,8 +562,12 @@ private struct ReactionButton: View {
 
     private var face: some View {
         HStack(spacing: reactionGap) {
-            icon.resizable().scaledToFit().frame(width: actionIconSize, height: actionIconSize)
-                .modifier(Pop(count: CGFloat(pops)))
+            if busy {
+                ArcSpinner(size: actionIconSize)
+            } else {
+                icon.resizable().scaledToFit().frame(width: actionIconSize, height: actionIconSize)
+                    .modifier(Pop(count: CGFloat(pops)))
+            }
             Text(compactCount(count)).textStyle(.labelSmall).lineLimit(1)
         }
         .foregroundStyle(active ? Theme.reacted : Theme.fadedText)

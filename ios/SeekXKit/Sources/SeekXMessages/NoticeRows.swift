@@ -28,6 +28,7 @@ struct NoticeRowView: View {
     let notice: Notice
     let contents: FloorContents
     let upvoted: Set<Int>
+    let upvoting: Set<Int>
     let context: ContentContext
     let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
     let onReply: (CommentNotice) -> Void
@@ -40,6 +41,7 @@ struct NoticeRowView: View {
                 notice: comment,
                 contents: contents,
                 upvoted: upvoted.contains(comment.commentId),
+                upvoting: upvoting.contains(comment.commentId),
                 context: context,
                 onOpenPost: onOpenPost,
                 onReply: onReply,
@@ -167,6 +169,7 @@ private struct CommentRow: View {
     let notice: CommentNotice
     let contents: FloorContents
     let upvoted: Bool
+    let upvoting: Bool
     let context: ContentContext
     let onOpenPost: (_ postId: Int, _ title: String?, _ floor: Int?) -> Void
     let onReply: (CommentNotice) -> Void
@@ -192,7 +195,7 @@ private struct CommentRow: View {
             PostTitle(title: notice.title)
             HStack(spacing: pillGap) {
                 ActionPill(icon: .reply, label: "回复", active: false) { onReply(notice) }
-                ActionPill(icon: .upvote, label: "赞", active: upvoted) { onUpvote(notice) }
+                ActionPill(icon: .upvote, label: "赞", active: upvoted, busy: upvoting) { onUpvote(notice) }
             }
             .padding(.top, 2)
         }
@@ -265,18 +268,19 @@ private struct Placeholder: View {
     }
 }
 
-/// 评论下面的小胶囊按钮：图标和字，active 时是表态过的红色
+/// 评论下面的小胶囊按钮：图标和字，active 时是表态过的红色；发出去、站点还没回话（busy）时图标换成同色的小转圈，点了不起作用
 private struct ActionPill: View {
     let icon: Icon
     let label: String
     let active: Bool
+    var busy = false
     let action: () -> Void
 
     var body: some View {
         let color = active ? Theme.reacted : Theme.onSurfaceVariant
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(icon: icon).sized(pillIcon)
+                if busy { ArcSpinner(size: pillIcon) } else { Image(icon: icon).sized(pillIcon) }
                 Text(label).textStyle(.labelMedium)
             }
             .foregroundStyle(color)
@@ -285,6 +289,7 @@ private struct ActionPill: View {
             .background(Theme.surfaceContainerHigh, in: Capsule())
         }
         .buttonStyle(.fade)
+        .disabled(busy)
         .minimumTapTarget()
         .accessibilityAddTraits(active ? .isSelected : [])
     }

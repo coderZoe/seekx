@@ -10,8 +10,9 @@ final class NoticeModel: ObservableObject {
     let imageSizes = ImageSizes()
     let blockStates = BlockStates()
 
-    /// 点过赞的评论
+    /// 站点收下了赞的评论，和发出去、站点还没回话的
     @Published private(set) var upvoted: Set<Int> = []
+    @Published private(set) var upvoting: Set<Int> = []
 
     /// 正在回复的那条评论，和回复用的编辑面板；没在回复时为 nil
     @Published private(set) var replyTo: CommentNotice?
@@ -148,18 +149,15 @@ final class NoticeModel: ObservableObject {
         replyDraft?.flush()
     }
 
-    /// 给这条评论点赞，没点成时恢复
+    /// 给这条评论点赞：站点收下了才标成已赞，没收下时不变
     func upvote(_ comment: CommentNotice) {
         let id = comment.commentId
-        guard !upvoted.contains(id) else { return }
-        upvoted.insert(id)
+        guard !upvoted.contains(id), !upvoting.contains(id) else { return }
+        upvoting.insert(id)
         actions.launch { [weak self, reactions] in
-            do {
-                _ = try await reactions.react(commentId: id, reaction: .upvote)
-            } catch {
-                self?.upvoted.remove(id)
-                throw error
-            }
+            defer { self?.upvoting.remove(id) }
+            _ = try await reactions.react(commentId: id, reaction: .upvote)
+            self?.upvoted.insert(id)
         }
     }
 }
@@ -243,6 +241,7 @@ public struct NoticeScreen: View {
                                 notice: notice,
                                 contents: contents,
                                 upvoted: model.upvoted,
+                                upvoting: model.upvoting,
                                 context: context,
                                 onOpenPost: onOpenPost,
                                 onReply: model.startReply,

@@ -40,6 +40,7 @@ import com.coderzoe.seekx.core.SiteUser
 import com.coderzoe.seekx.core.SystemNotice
 import com.coderzoe.seekx.data.FloorContent
 import com.coderzoe.seekx.data.FloorContents
+import com.coderzoe.seekx.ui.ArcSpinner
 import com.coderzoe.seekx.ui.Avatar
 import com.coderzoe.seekx.ui.AvatarBone
 import com.coderzoe.seekx.ui.ButtonPress
@@ -82,13 +83,14 @@ internal fun NoticeRowView(
     row: Notice,
     contents: FloorContents,
     upvoted: Boolean,
+    upvoting: Boolean,
     context: ContentContext,
     onOpenPost: (PostTarget) -> Unit,
     onReply: (CommentNotice) -> Unit,
     onUpvote: (CommentNotice) -> Unit,
 ) {
     when (row) {
-        is CommentNotice -> CommentRow(row, contents, upvoted, context, onOpenPost, onReply, onUpvote)
+        is CommentNotice -> CommentRow(row, contents, upvoted, upvoting, context, onOpenPost, onReply, onUpvote)
         is SystemNotice.CommentReacted -> {
             val content = contents[row.floor]
             val title = content.snippet?.title
@@ -194,6 +196,7 @@ private fun CommentRow(
     notice: CommentNotice,
     contents: FloorContents,
     upvoted: Boolean,
+    upvoting: Boolean,
     context: ContentContext,
     onOpenPost: (PostTarget) -> Unit,
     onReply: (CommentNotice) -> Unit,
@@ -215,7 +218,7 @@ private fun CommentRow(
         PostTitle(notice.title)
         Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionPill(UiR.drawable.ic_reply, "回复", active = false) { onReply(notice) }
-            ActionPill(UiR.drawable.ic_upvote, "赞", active = upvoted) { onUpvote(notice) }
+            ActionPill(UiR.drawable.ic_upvote, "赞", active = upvoted, busy = upvoting) { onUpvote(notice) }
         }
     }
 }
@@ -266,19 +269,20 @@ private fun Placeholder() {
     Skeleton { TextBone(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(EXCERPT_BONE)) }
 }
 
+/** 评论通知下面的操作：发出去、站点还没回话（busy）时图标换成同色的小转圈，点了不起作用 */
 @Composable
-private fun ActionPill(@DrawableRes icon: Int, label: String, active: Boolean, onClick: () -> Unit) {
+private fun ActionPill(@DrawableRes icon: Int, label: String, active: Boolean, busy: Boolean = false, onClick: () -> Unit) {
     val color = if (active) MaterialTheme.colorScheme.reacted else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .minimumInteractiveComponentSize()
             .clip(CircleShape)
-            .clickable(interactionSource = null, indication = ButtonPress, role = Role.Button, onClick = onClick)
+            .clickable(enabled = !busy, interactionSource = null, indication = ButtonPress, role = Role.Button, onClick = onClick)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(PILL_ICON))
+        if (busy) ArcSpinner(PILL_ICON, color) else Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(PILL_ICON))
         Spacer(Modifier.width(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = color)
     }

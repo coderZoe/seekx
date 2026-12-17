@@ -78,6 +78,7 @@ fun NoticeScreen(
                                 row = row,
                                 contents = contents,
                                 upvoted = row is CommentNotice && row.commentId in vm.upvoted,
+                                upvoting = row is CommentNotice && row.commentId in vm.upvoting,
                                 context = context,
                                 onOpenPost = onOpenPost,
                                 onReply = vm::startReply,

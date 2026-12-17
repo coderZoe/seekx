@@ -109,7 +109,7 @@ public struct PostScreen: View {
             } actions: {
                 if !content.comments.isEmpty {
                     if loggedIn {
-                        CollectButton(collected: content.collected) { model.reactions.toggleCollected() }
+                        CollectButton(collected: content.collected, busy: model.reactions.collecting) { model.reactions.toggleCollected() }
                     }
                     PostMenu(
                         onEditPost: ownPost ? { [model] in model.editPost() } : nil,
@@ -183,6 +183,7 @@ public struct PostScreen: View {
         let model = model
         return FloorActions(
             react: { model.reactions.react($0, $1) },
+            sending: model.reactions.sending,
             writable: model.writable,
             isMine: { model.isMine($0) },
             quote: { model.quote($0) },
@@ -292,14 +293,18 @@ private struct PostMenu: View {
     }
 }
 
-/// 顶栏的收藏：收藏了是红色的星
+/// 顶栏的收藏：收藏了是红色的星；发出去、站点还没回话（busy）时星换成同色的小转圈，点了不起作用
 private struct CollectButton: View {
     let collected: Bool
+    let busy: Bool
     let action: () -> Void
 
     var body: some View {
         PlainIconButton("收藏", action: action) {
-            Image(icon: .star).sized(22).foregroundStyle(collected ? Theme.reacted : Theme.onSurface)
+            Group {
+                if busy { ArcSpinner(size: 22) } else { Image(icon: .star).sized(22) }
+            }
+            .foregroundStyle(collected ? Theme.reacted : Theme.onSurface)
         }
         .accessibilityAddTraits(collected ? .isSelected : [])
     }

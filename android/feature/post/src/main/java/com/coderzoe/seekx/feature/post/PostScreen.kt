@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +40,7 @@ import com.coderzoe.seekx.data.SessionState
 import com.coderzoe.seekx.editor.EditorScaffold
 import com.coderzoe.seekx.editor.FeeAlert
 import com.coderzoe.seekx.ui.Alert
+import com.coderzoe.seekx.ui.ArcSpinner
 import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.CardAnchor
 import com.coderzoe.seekx.ui.DialogAction
@@ -140,7 +143,7 @@ fun PostScreen(
                         navigation = { BackButton(onBack) },
                         actions = {
                             if (vm.feed.content.comments.isNotEmpty()) {
-                                if (loggedIn) CollectButton(vm.feed.content.collected, vm.reactions::toggleCollected)
+                                if (loggedIn) CollectButton(vm.feed.content.collected, vm.reactions.collecting, vm.reactions::toggleCollected)
                                 PostMenu(
                                     url = NodeSeek.postShareUrl(postId),
                                     onlyOp = vm.onlyOp.on,
@@ -206,15 +209,22 @@ fun PostScreen(
 
 }
 
+/** 收藏按钮：发出去、站点还没回话时星换成同色的小转圈，点了不起作用 */
 @Composable
-private fun CollectButton(collected: Boolean, onClick: () -> Unit) {
+private fun CollectButton(collected: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val label = if (collected) "取消收藏" else "收藏"
+    val color = if (collected) MaterialTheme.colorScheme.reacted else MaterialTheme.colorScheme.onSurface
     PlainIconButton(onClick = onClick) {
-        Icon(
-            painter = painterResource(UiR.drawable.ic_star),
-            contentDescription = if (collected) "取消收藏" else "收藏",
-            tint = if (collected) MaterialTheme.colorScheme.reacted else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(22.dp),
-        )
+        if (busy) {
+            ArcSpinner(22.dp, color, Modifier.semantics { contentDescription = label })
+        } else {
+            Icon(
+                painter = painterResource(UiR.drawable.ic_star),
+                contentDescription = label,
+                tint = color,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 

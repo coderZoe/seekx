@@ -10,9 +10,26 @@ struct PendingReaction {
     let message: String
 }
 
+/// 发出去、站点还没回话的表态，楼层底部的按钮盯着它
+final class SendingReactions: ObservableObject {
+    @Published fileprivate(set) var keys: Set<Key> = []
+
+    struct Key: Hashable {
+        let commentId: Int
+        let reaction: Reaction
+    }
+
+    func contains(_ comment: Comment, _ reaction: Reaction) -> Bool {
+        keys.contains(Key(commentId: comment.id, reaction: reaction))
+    }
+}
+
 /// 楼层的表态和帖子的收藏
 final class PostReactions: ObservableObject {
     @Published private(set) var pending: PendingReaction?
+    /// 收藏或取消收藏发出去了、站点还没回话
+    @Published private(set) var collecting = false
+    let sending = SendingReactions()
 
     private let reactions: Reactions
     private let collections: Collections
@@ -30,13 +47,13 @@ final class PostReactions: ObservableObject {
         self.notify = notify
     }
 
-    /// 表态：照数据层说的，已经表过时提示，要扣鸡腿时先问，点赞直接做
+    /// 表态：照数据层说的，已经表过时提示，要扣鸡腿时先问，点赞直接发
     func react(_ comment: Comment, _ reaction: Reaction) {
         actions.launch { [self] in
             switch try await reactions.step(comment, reaction) {
             case .already(let message): notify(.hint(message))
             case .ask(let message): pending = PendingReaction(comment: comment, reaction: reaction, message: message)
-            case .go: try await upvote(comment)
+            case .go: try await send(comment, reaction)
             }
         }
     }
@@ -48,54 +65,42 @@ final class PostReactions: ObservableObject {
     /// 确认了问的那次表态
     func confirm(_ confirmed: PendingReaction) {
         pending = nil
-        actions.launch { [self] in
-            let result = try await reactions.react(commentId: confirmed.comment.id, reaction: confirmed.reaction)
-            feed.updateComment(confirmed.comment.id) { comment in
-                switch confirmed.reaction {
-                case .like:
-                    comment.liked = true
-                    comment.likeCount = result.count ?? comment.likeCount
-                case .dislike:
-                    comment.disliked = true
-                    comment.dislikeCount = result.count ?? comment.dislikeCount
-                case .upvote:
-                    break
-                }
-            }
-        }
+        actions.launch { [self] in try await send(confirmed.comment, confirmed.reaction) }
     }
 
-    /// 收藏或取消收藏：先更新界面，失败时恢复
+    /// 收藏或取消收藏：站点收下了才改按钮和收藏数，没收下时界面不变
     func toggleCollected() {
-        let before = feed.content
-        let target = !before.collected
-        feed.setCollected(target, count: before.collectionCount + (target ? 1 : -1))
+        guard !collecting else { return }
+        let target = !feed.content.collected
+        collecting = true
         actions.launch { [self] in
-            do {
-                let result = try await collections.set(postId: postId, collected: target)
-                feed.setCollected(result.collected, count: result.count ?? feed.content.collectionCount)
-            } catch {
-                feed.setCollected(before.collected, count: before.collectionCount)
-                throw error
-            }
+            defer { collecting = false }
+            let result = try await collections.set(postId: postId, collected: target)
+            let now = feed.content
+            let count = now.collectionCount + (result.collected == now.collected ? 0 : result.collected ? 1 : -1)
+            feed.setCollected(result.collected, count: result.count ?? count)
         }
     }
 
-    /// 点赞：先更新界面，失败时恢复
-    private func upvote(_ comment: Comment) async throws {
+    /// 发出表态，站点收下了才在楼层上标出来、更新数字，没收下时楼层不变
+    private func send(_ comment: Comment, _ reaction: Reaction) async throws {
+        let key = SendingReactions.Key(commentId: comment.id, reaction: reaction)
+        guard !sending.keys.contains(key) else { return }
+        sending.keys.insert(key)
+        defer { sending.keys.remove(key) }
+        let result = try await reactions.react(commentId: comment.id, reaction: reaction)
         feed.updateComment(comment.id) { comment in
-            comment.upvoted = true
-            comment.upvoteCount += 1
-        }
-        do {
-            let result = try await reactions.react(commentId: comment.id, reaction: .upvote)
-            feed.updateComment(comment.id) { comment in comment.upvoteCount = result.count ?? comment.upvoteCount }
-        } catch {
-            feed.updateComment(comment.id) { comment in
-                comment.upvoted = false
-                comment.upvoteCount -= 1
+            switch reaction {
+            case .upvote:
+                comment.upvoted = true
+                comment.upvoteCount = result.count ?? comment.upvoteCount + 1
+            case .like:
+                comment.liked = true
+                comment.likeCount = result.count ?? comment.likeCount + 1
+            case .dislike:
+                comment.disliked = true
+                comment.dislikeCount = result.count ?? comment.dislikeCount + 1
             }
-            throw error
         }
     }
 }

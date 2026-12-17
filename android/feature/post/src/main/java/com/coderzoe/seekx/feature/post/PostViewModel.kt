@@ -83,6 +83,8 @@ internal class PostViewModel(
 
     override fun react(comment: Comment, reaction: Reaction) = reactions.react(comment, reaction)
 
+    override fun reacting(comment: Comment, reaction: Reaction) = reactions.reacting(comment, reaction)
+
     override fun quote(comment: Comment) = named(comment, "引用") { composer.quote(comment) }
 
     override fun reply(comment: Comment) = named(comment, "回复") { composer.reply(comment.floor, it) }

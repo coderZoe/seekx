@@ -50,7 +50,10 @@ internal class NoticeViewModel(private val forum: Forum, private val tab: Notice
     /** 用户下拉刷新中，只有这时显示下拉的转圈 */
     val pulling: Boolean get() = pulled && loading.running
     val toasts = ToastState()
+    /** 站点收下了赞的评论，和发出去、站点还没回话的 */
     var upvoted by mutableStateOf(emptySet<Long>())
+        private set
+    var upvoting by mutableStateOf(emptySet<Long>())
         private set
     var replyTo by mutableStateOf<CommentNotice?>(null)
         private set
@@ -94,15 +97,17 @@ internal class NoticeViewModel(private val forum: Forum, private val tab: Notice
         showingAll = true
     }
 
+    /** 给这条评论点赞：站点收下了才标成已赞，没收下时不变 */
     fun upvote(comment: CommentNotice) {
-        if (comment.commentId in upvoted) return
-        upvoted = upvoted + comment.commentId
+        val id = comment.commentId
+        if (id in upvoted || id in upvoting) return
+        upvoting = upvoting + id
         actions.launch {
             try {
-                forum.reactions.react(comment.commentId, Reaction.Upvote)
-            } catch (e: Exception) {
-                upvoted = upvoted - comment.commentId
-                throw e
+                forum.reactions.react(id, Reaction.Upvote)
+                upvoted = upvoted + id
+            } finally {
+                upvoting = upvoting - id
             }
         }
     }

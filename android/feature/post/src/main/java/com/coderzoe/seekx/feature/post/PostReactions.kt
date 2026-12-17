@@ -26,28 +26,25 @@ internal class PostReactions(
     var pending by mutableStateOf<PendingReaction?>(null)
         private set
 
-    /** 表态：照数据层说的，已经表过时提示，要扣鸡腿时先问，点赞直接做 */
+    /** 发出去、站点还没回话的表态：楼层编号和哪一种 */
+    private var sending by mutableStateOf(emptySet<Pair<Long, Reaction>>())
+
+    /** 收藏或取消收藏发出去了、站点还没回话 */
+    var collecting by mutableStateOf(false)
+        private set
+
+    /** 表态：照数据层说的，已经表过时提示，要扣鸡腿时先问，点赞直接发 */
     fun react(comment: Comment, reaction: Reaction) {
         actions.launch {
             when (val step = reactions.step(comment, reaction)) {
                 is ReactionStep.Already -> notify(Toast.hint(step.message))
                 is ReactionStep.Ask -> pending = PendingReaction(comment, reaction, step.message)
-                ReactionStep.Go -> upvote(comment)
+                ReactionStep.Go -> send(comment, reaction)
             }
         }
     }
 
-    /** 点赞：先更新界面，失败时恢复 */
-    private suspend fun upvote(comment: Comment) {
-        feed.updateComment(comment.id) { it.copy(upvoted = true, upvoteCount = it.upvoteCount + 1) }
-        try {
-            val result = reactions.react(comment.id, Reaction.Upvote)
-            feed.updateComment(comment.id) { it.copy(upvoteCount = result.count ?: it.upvoteCount) }
-        } catch (e: Exception) {
-            feed.updateComment(comment.id) { it.copy(upvoted = false, upvoteCount = it.upvoteCount - 1) }
-            throw e
-        }
-    }
+    fun reacting(comment: Comment, reaction: Reaction): Boolean = (comment.id to reaction) in sending
 
     fun cancel() {
         pending = null
@@ -56,31 +53,42 @@ internal class PostReactions(
     fun confirm() {
         val confirmed = pending ?: return
         pending = null
+        actions.launch { send(confirmed.comment, confirmed.reaction) }
+    }
+
+    /** 收藏或取消收藏：站点收下了才改按钮和收藏数，没收下时界面不变 */
+    fun toggleCollected() {
+        if (collecting) return
+        val target = !feed.content.collected
+        collecting = true
         actions.launch {
-            val result = reactions.react(confirmed.comment.id, confirmed.reaction)
-            feed.updateComment(confirmed.comment.id) {
-                when (confirmed.reaction) {
-                    Reaction.Like -> it.copy(liked = true, likeCount = result.count ?: it.likeCount)
-                    Reaction.Dislike -> it.copy(disliked = true, dislikeCount = result.count ?: it.dislikeCount)
-                    Reaction.Upvote -> it
-                }
+            try {
+                val result = collections.set(postId, target)
+                val now = feed.content
+                val count = now.collectionCount + if (result.collected == now.collected) 0 else if (result.collected) 1 else -1
+                feed.setCollected(result.collected, result.count ?: count)
+            } finally {
+                collecting = false
             }
         }
     }
 
-    /** 收藏或取消收藏：先更新界面，失败时恢复 */
-    fun toggleCollected() {
-        val before = feed.content
-        val target = !before.collected
-        feed.setCollected(target, before.collectionCount + if (target) 1 else -1)
-        actions.launch {
-            try {
-                val result = collections.set(postId, target)
-                feed.setCollected(result.collected, result.count ?: feed.content.collectionCount)
-            } catch (e: Exception) {
-                feed.setCollected(before.collected, before.collectionCount)
-                throw e
+    /** 发出表态，站点收下了才在楼层上标出来、更新数字，没收下时楼层不变 */
+    private suspend fun send(comment: Comment, reaction: Reaction) {
+        val key = comment.id to reaction
+        if (key in sending) return
+        sending = sending + key
+        try {
+            val result = reactions.react(comment.id, reaction)
+            feed.updateComment(comment.id) {
+                when (reaction) {
+                    Reaction.Upvote -> it.copy(upvoted = true, upvoteCount = result.count ?: (it.upvoteCount + 1))
+                    Reaction.Like -> it.copy(liked = true, likeCount = result.count ?: (it.likeCount + 1))
+                    Reaction.Dislike -> it.copy(disliked = true, dislikeCount = result.count ?: (it.dislikeCount + 1))
+                }
             }
+        } finally {
+            sending = sending - key
         }
     }
 }
