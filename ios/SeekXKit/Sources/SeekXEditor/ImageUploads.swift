@@ -115,6 +115,22 @@ public struct ImageAuthDialog: View {
     }
 }
 
+extension View {
+    /// 发送按钮用：tools 里还有图片没传完时不能点
+    public func disabledWhileUploading(_ tools: EditorTools) -> some View {
+        modifier(DisabledWhileUploading(uploads: tools.uploads))
+    }
+}
+
+/// 还有图片没传完时不能点
+struct DisabledWhileUploading: ViewModifier {
+    @ObservedObject var uploads: ImageUploads
+
+    func body(content: Content) -> some View {
+        content.disabled(uploads.waiting > 0)
+    }
+}
+
 /// 正在上传图片或上传失败时的一行说明，没有时不占地方
 public struct ImageUploadStatus: View {
     @ObservedObject var uploads: ImageUploads

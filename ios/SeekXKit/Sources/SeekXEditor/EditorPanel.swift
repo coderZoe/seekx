@@ -159,6 +159,7 @@ struct EditorPanel<Header: View, Accessory: View>: View {
                 formattingShown: choices.formattingShown,
                 needsText: needsText,
                 submitting: submitting,
+                uploads: tools.uploads,
                 onClose: onClose,
                 onPreview: showPreview,
                 onToggleFormatting: choices.toggleFormatting,
@@ -204,6 +205,7 @@ private struct PanelBar: View {
     let formattingShown: Bool
     let needsText: Bool
     let submitting: Bool
+    let uploads: ImageUploads
     let onClose: () -> Void
     let onPreview: (Bool) -> Void
     let onToggleFormatting: () -> Void
@@ -229,22 +231,24 @@ private struct PanelBar: View {
             if let onInsert {
                 InsertMenu(session: session, onInsert: onInsert).disabled(previewing)
             }
-            SendButton(session: session, needsText: needsText, submitting: submitting, action: onSubmit)
+            SendButton(session: session, uploads: uploads, needsText: needsText, submitting: submitting, action: onSubmit)
                 .padding(.leading, sendButtonGap)
         }
     }
 }
 
-/// 发送按钮：needsText 时框里有字才能点。盯着框里的字，打字时面板里只有它跟着变
+/// 发送按钮：needsText 时框里有字才能点，还有图片没传完时不能点。盯着框里的字，打字时面板里只有它跟着变
 private struct SendButton: View {
     let session: EditorSession
+    let uploads: ImageUploads
     let needsText: Bool
     let submitting: Bool
     let action: () -> Void
     @ObservedObject private var text: EditorBuffer
 
-    init(session: EditorSession, needsText: Bool, submitting: Bool, action: @escaping () -> Void) {
+    init(session: EditorSession, uploads: ImageUploads, needsText: Bool, submitting: Bool, action: @escaping () -> Void) {
         self.session = session
+        self.uploads = uploads
         self.needsText = needsText
         self.submitting = submitting
         self.action = action
@@ -254,6 +258,7 @@ private struct SendButton: View {
     var body: some View {
         CircleIconButton(session.kind.submitIcon, label: session.kind.submitLabel, size: sendButtonSize, busy: submitting, action: action)
             .disabled(needsText && text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .modifier(DisabledWhileUploading(uploads: uploads))
     }
 }
 

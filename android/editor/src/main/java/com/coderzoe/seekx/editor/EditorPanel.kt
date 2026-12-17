@@ -70,7 +70,7 @@ private val SEND_BUTTON_GAP = 10.dp
 /** 顶栏上格式、插入两个图标的大小 */
 private val BAR_ICON_SIZE = 20.dp
 
-/** 编辑面板的内容：顶栏、正文（header 在正文上面，accessory 在工具栏上方）、工具栏和表情；startFocus 是打开时光标先放在哪，canSubmit 为 false 时发送按钮变淡 */
+/** 编辑面板的内容：顶栏、正文（header 在正文上面，accessory 在工具栏上方）、工具栏和表情；startFocus 是打开时光标先放在哪，canSubmit 为 false 或者还有图片没传完时发送按钮变淡、不能点 */
 @Composable
 internal fun EditorPanel(
     session: EditorSession,
@@ -152,7 +152,7 @@ internal fun EditorPanel(
                     },
                     previewing = previewing,
                     formattingShown = formattingShown,
-                    canSubmit = canSubmit(),
+                    canSubmit = canSubmit() && uploads.waiting == 0,
                     submitting = submitting,
                     onClose = onClose,
                     onPreview = { show ->

@@ -281,7 +281,7 @@ internal fun RiskAlert(lines: List<String>, backdrop: Backdrop, onDismiss: () ->
     }
 }
 
-/** 底部的输入条：一条圆角长条，有字时右边出现发送按钮，跟着键盘上移；markdown 开着时上方有格式工具，toolsExpanded 是展开了其余的行；窗口矮时输入框最多 [SHORT_INPUT_MAX_LINES] 行，格式工具在顶栏里 */
+/** 底部的输入条：一条圆角长条，有字时右边出现发送按钮，还有图片没传完时它不能点，跟着键盘上移；markdown 开着时上方有格式工具，toolsExpanded 是展开了其余的行；窗口矮时输入框最多 [SHORT_INPUT_MAX_LINES] 行，格式工具在顶栏里 */
 @Composable
 internal fun ChatInput(
     draft: TextFieldState,
@@ -302,7 +302,7 @@ internal fun ChatInput(
             ) {
                 MessageField(draft, if (short) SHORT_INPUT_MAX_LINES else INPUT_MAX_LINES, Modifier.weight(1f))
                 AnimatedVisibility(draft.text.isNotBlank(), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                    SendButton(onSend)
+                    SendButton(enabled = uploads.waiting == 0, onSend)
                 }
             }
         }
@@ -334,6 +334,6 @@ private fun MessageField(draft: TextFieldState, maxLines: Int, modifier: Modifie
 
 /** 主题色的圆形发送按钮 */
 @Composable
-private fun SendButton(onSend: () -> Unit) {
-    CircleIconButton(rememberVectorPainter(Icons.AutoMirrored.Filled.Send), "发送", onSend, Modifier.size(SEND_BUTTON))
+private fun SendButton(enabled: Boolean, onSend: () -> Unit) {
+    CircleIconButton(rememberVectorPainter(Icons.AutoMirrored.Filled.Send), "发送", onSend, Modifier.size(SEND_BUTTON), enabled = enabled)
 }

@@ -214,7 +214,7 @@ struct ChatRiskAlert: View {
     }
 }
 
-/// 底部的输入条：一条圆角长条，有字时右边出现发送按钮，跟着键盘上移；markdown 开着时上方有格式工具。
+/// 底部的输入条：一条圆角长条，有字时右边出现发送按钮，还有图片没传完时它不能点，跟着键盘上移；markdown 开着时上方有格式工具。
 /// short（横着拿手机）时输入框最多两行，格式工具在顶栏里，这里只写上传进度
 struct ChatInput: View {
     @ObservedObject var draft: EditorBuffer
@@ -237,6 +237,7 @@ struct ChatInput: View {
                     .background(Theme.surfaceContainerHigh, in: RoundedRectangle(cornerRadius: fieldRadius))
                 if canSend {
                     CircleIconButton(Image(icon: .send), label: "发送", size: sendButton, action: onSend)
+                        .disabledWhileUploading(tools)
                         .transition(.opacity.combined(with: .scale))
                 }
             }
