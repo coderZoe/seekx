@@ -32,7 +32,7 @@ public final class PagedList<Item, Key>: ObservableObject {
         self.fetch = fetch
     }
 
-    /// 不写成 isolated：Xcode 26 的编译器在最低支持 iOS 17 时，优化泛型类的 isolated deinit 会崩溃，正式版编不出来；停掉任务在哪个线程上都行
+    /// 不写成 isolated：Xcode 26 的编译器在最低支持 iOS 16 时，优化泛型类的 isolated deinit 会崩溃，正式版编不出来；停掉任务在哪个线程上都行
     deinit {
         task?.cancel()
     }

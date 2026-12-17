@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "SeekXKit",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v16), .macOS(.v14)],
     products: [
         .library(name: "SeekXCore", targets: ["SeekXCore"]),
         .library(name: "SeekXUI", targets: ["SeekXUI"]),

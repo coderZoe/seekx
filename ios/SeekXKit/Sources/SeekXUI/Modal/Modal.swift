@@ -144,7 +144,7 @@ private final class ModalHostController<Layer: View>: UIViewController {
     /// 这一层撤下以后要做的事
     private var afterClose: (() -> Void)?
 
-    /// 写明普通的 deinit：Xcode 26 的编译器在最低支持 iOS 17 时，优化泛型类自动生成的 deinit 会崩溃，正式版编不出来
+    /// 写明普通的 deinit：Xcode 26 的编译器在最低支持 iOS 16 时，优化泛型类自动生成的 deinit 会崩溃，正式版编不出来
     deinit {}
 
     override func loadView() {
