@@ -230,7 +230,10 @@ public final class NetworkConfig: ObservableObject {
         guard let address = ipv4(text) else { return .notIPv4 }
         if addresses.contains(address) { return .listed }
         saveNodes(addresses + [address])
-        Task { await measure([address]) }
+        Task {
+            await measure([address])
+            pickBest()
+        }
         return .added
     }
 
@@ -264,7 +267,7 @@ public final class NetworkConfig: ObservableObject {
 
     /// 在这台手机的网络上找更快的节点：Cloudflare 公布的地址段每一块挑一个地址（`CloudflareRanges.spread`），先只测连接，
     /// 连得最快的 `scanHandshakes` 个再真握手，同时把列表里的也重测一遍；握得了手、比列表里最快的还快的，最多 `scanAddsMax` 个按快慢加到列表最后。
-    /// 只往列表里加，不删不换已有的；返回加了几个，正在测速或正在找时不找，返回 nil
+    /// 只往列表里加，不删不换已有的，找完再挑一次自动优选的；返回加了几个，正在测速或正在找时不找，返回 nil
     public func findFasterNodes() async -> Int? {
         guard !busy else { return nil }
         busy = true
@@ -302,9 +305,8 @@ public final class NetworkConfig: ObservableObject {
             .filter { found in !addresses.contains(found.address) && (fastest.map { found.ms < $0 } ?? true) }
             .sorted { $0.ms < $1.ms }
             .prefix(scanAddsMax)
-        guard !faster.isEmpty else { return 0 }
         for found in faster { results[found.address] = found.result }
-        saveNodes(addresses + faster.map(\.address))
+        if !faster.isEmpty { saveNodes(addresses + faster.map(\.address)) }
         pickBest()
         return faster.count
     }
@@ -334,6 +336,7 @@ public final class NetworkConfig: ObservableObject {
         busy = true
         Task {
             await measure(addresses)
+            pickBest()
             busy = false
         }
     }
@@ -377,7 +380,7 @@ public final class NetworkConfig: ObservableObject {
         measureCloudflare()
     }
 
-    /// 同时测这几个节点（正在测的不再测），测完一个出一个，再把最快的能用的记成自动优选的
+    /// 同时测这几个节点（正在测的不再测），测完一个出一个。不换自动优选的，由调用的地方测完再挑
     private func measure(_ targets: [String]) async {
         measuredAt = .now
         let started = targets.filter { !measuring.contains($0) }
@@ -391,7 +394,6 @@ public final class NetworkConfig: ObservableObject {
                 measuring.remove(address)
             }
         }
-        pickBest()
     }
 
     /// 同时连这几个地址（最多 `scanParallel` 个一起），只连不握手，测完一个调一次 progress；返回连上了的和用时

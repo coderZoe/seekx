@@ -200,7 +200,10 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         val address = ipv4(text) ?: return NodeAdding.NotIpv4
         if (address in addressesState.value) return NodeAdding.Listed
         saveNodes(addressesState.value + address)
-        scope.launch { measure(listOf(address)) }
+        scope.launch {
+            measure(listOf(address))
+            pickBest()
+        }
         return NodeAdding.Added
     }
 
@@ -236,7 +239,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
     /**
      * 在这台手机的网络上找更快的节点：Cloudflare 公布的地址段每一块挑一个地址（[CloudflareRanges.spread]），先只测连接，
      * 连得最快的 [SCAN_HANDSHAKES] 个再真握手一次，同时把列表里的也重测一遍；握得了手、比列表里最快的还快的，最多 [SCAN_ADDS_MAX] 个按快慢加到列表最后。
-     * 只往列表里加，不删不换已有的；返回加了几个，正在测速或正在找时不找，返回 null
+     * 只往列表里加，不删不换已有的，找完再挑一次自动优选的；返回加了几个，正在测速或正在找时不找，返回 null
      */
     suspend fun findFasterNodes(): Int? {
         if (!measuring.tryLock()) return null
@@ -265,8 +268,8 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
             if (faster.isNotEmpty()) {
                 resultsState.update { it + faster }
                 saveNodes(addressesState.value + faster.map { (address, _) -> address })
-                pickBest()
             }
+            pickBest()
             return faster.size
         } finally {
             scanState.value = null
@@ -304,6 +307,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         scope.launch {
             try {
                 measure(addressesState.value)
+                pickBest()
             } finally {
                 measuring.unlock()
             }
@@ -317,7 +321,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         measureCloudflare()
     }
 
-    /** 同时测这几个节点（正在测的不再测），测完一个出一个，再把最快的能用的记成自动优选的 */
+    /** 同时测这几个节点（正在测的不再测），测完一个出一个；不管怎样结束都去掉"测速中"。不换自动优选的，由调用的地方测完再挑 */
     private suspend fun measure(addresses: List<String>) {
         measuredAt = SystemClock.elapsedRealtime()
         var started = emptyList<String>()
@@ -328,13 +332,15 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         coroutineScope {
             started.forEach { address ->
                 launch {
-                    val result = probe.reach(InetAddress.getByName(address), NodeSeek.HOST, CLOUDFLARE_TIMEOUT_MS)
-                    resultsState.update { it + (address to result) }
-                    measuringState.update { it - address }
+                    try {
+                        val result = probe.reach(InetAddress.getByName(address), NodeSeek.HOST, CLOUDFLARE_TIMEOUT_MS)
+                        resultsState.update { it + (address to result) }
+                    } finally {
+                        measuringState.update { it - address }
+                    }
                 }
             }
         }
-        pickBest()
     }
 
     /** 列表里测得最快的能用的记成自动优选的；一个都不能用时留着原来的 */
