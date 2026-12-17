@@ -60,8 +60,11 @@ class Forum(context: Context) {
 
     private val pageInfo = PageInfoReader(sessionStore, wallet, collections, unread, categories)
 
+    /** 记住的账号密码：登录时记下或忘掉，改密码后换成新的 */
+    private val credentials = CredentialStore(context)
+
     /** 登录状态、登录和退出、记住的账号 */
-    val login = Login(site, webViews, webData, pacer, verification, CredentialStore(context), sessionStore, pageInfo, scope)
+    val login = Login(site, webViews, webData, pacer, verification, credentials, sessionStore, pageInfo, scope)
 
     /** 找人和搜帖子共用的站点搜索限速 */
     private val searches = SearchPacing()
@@ -79,7 +82,7 @@ class Forum(context: Context) {
     val myProfile = MyProfile(context, site, sessionStore, siteImages)
 
     /** 账号与安全：改密码、两步验证 */
-    val accountSecurity = AccountSecurity(context, webViews, webData, pacer, site, sessionStore, scope)
+    val accountSecurity = AccountSecurity(context, webViews, webData, pacer, site, sessionStore, credentials, scope)
 
     /** 自定义首页版块：哪些分区在首页"全部"里显示，存在站点上，取到的放在内存里 */
     val homeSections = HomeSections(site, categories, sessionStore, scope)

@@ -53,6 +53,7 @@ public final class AccountSecurity: ObservableObject {
     private let site: SiteClient
     private let sessionStore: SessionStore
     private let telegramAuth: TelegramAuthorization
+    private let credentials = CredentialStore()
     private let twoFactorLoading = AsyncLock()
     private let contactLoading = AsyncLock()
 
@@ -169,16 +170,18 @@ public final class AccountSecurity: ObservableObject {
         try NodeSeek.checkEmailCodeSent(try await site.post(NodeSeek.emailCodeRequest(email: address, use: use, token: token)))
     }
 
-    /// 用原密码验证身份改密码，交之前由页面照网页检查（`NodeSeek.passwordProblem`）
+    /// 用原密码验证身份改密码，交之前由页面照网页检查（`NodeSeek.passwordProblem`）；改成了时，记住的密码换成新的
     public func changePassword(old: String, new password: String) async throws {
-        _ = try sessionStore.requireUser(loginMessage)
+        let uid = try sessionStore.requireUser(loginMessage).uid
         try NodeSeek.checkPasswordChanged(try await site.post(NodeSeek.passwordRequest(oldPassword: old, password: password)))
+        credentials.passwordChanged(uid, to: password)
     }
 
-    /// 用发到绑定邮箱的验证码 code 验证身份改密码，交之前由页面照网页检查（`NodeSeek.passwordByEmailProblem`）
+    /// 用发到绑定邮箱的验证码 code 验证身份改密码，交之前由页面照网页检查（`NodeSeek.passwordByEmailProblem`）；改成了时，记住的密码换成新的
     public func changePasswordByEmail(code: String, new password: String) async throws {
-        _ = try sessionStore.requireUser(loginMessage)
+        let uid = try sessionStore.requireUser(loginMessage).uid
         try NodeSeek.checkPasswordChanged(try await site.post(NodeSeek.passwordByEmailRequest(code: code, password: password)))
+        credentials.passwordChanged(uid, to: password)
     }
 
     /// 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到两样都记成没读到

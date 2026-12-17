@@ -61,6 +61,7 @@ class AccountSecurity internal constructor(
     pacer: RequestPacer,
     private val site: SiteClient,
     private val sessionStore: SessionStore,
+    private val credentials: CredentialStore,
     scope: CoroutineScope,
 ) {
     private val twoFactorState = AccountState<TwoFactor>(sessionStore, scope) { TwoFactor.Unknown }
@@ -164,16 +165,18 @@ class AccountSecurity internal constructor(
         NodeSeek.checkEmailCodeSent(site.post(NodeSeek.emailCodeRequest(email, use, token)))
     }
 
-    /** 用原密码验证身份改密码，交之前由页面照网页检查（[NodeSeek.passwordProblem]） */
+    /** 用原密码验证身份改密码，交之前由页面照网页检查（[NodeSeek.passwordProblem]）；改成了时，记住的密码换成新的 */
     suspend fun changePassword(oldPassword: String, password: String) {
-        sessionStore.requireUser(LOGIN_MESSAGE)
+        val uid = sessionStore.requireUser(LOGIN_MESSAGE).uid
         NodeSeek.checkPasswordChanged(site.post(NodeSeek.passwordRequest(oldPassword, password)))
+        credentials.passwordChanged(uid, password)
     }
 
-    /** 用发到绑定邮箱的验证码 code 验证身份改密码，交之前由页面照网页检查（[NodeSeek.passwordByEmailProblem]） */
+    /** 用发到绑定邮箱的验证码 code 验证身份改密码，交之前由页面照网页检查（[NodeSeek.passwordByEmailProblem]）；改成了时，记住的密码换成新的 */
     suspend fun changePasswordByEmail(code: String, password: String) {
-        sessionStore.requireUser(LOGIN_MESSAGE)
+        val uid = sessionStore.requireUser(LOGIN_MESSAGE).uid
         NodeSeek.checkPasswordChanged(site.post(NodeSeek.passwordByEmailRequest(code, password)))
+        credentials.passwordChanged(uid, password)
     }
 
     /** 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到两样都记成没读到 */

@@ -37,5 +37,11 @@ internal class CredentialStore(context: Context) {
         secrets.remove(entry(uid))
     }
 
+    /** uid 这个账号的密码改成了 password：记住了它的账号密码时换成新密码，没记住时不动 */
+    fun passwordChanged(uid: Long, password: String) {
+        val saved = load(uid) ?: return
+        save(uid, saved.copy(password = password))
+    }
+
     private fun entry(uid: Long) = ENTRY_PREFIX + uid
 }

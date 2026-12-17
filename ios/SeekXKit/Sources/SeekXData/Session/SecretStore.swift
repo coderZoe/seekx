@@ -85,5 +85,11 @@ nonisolated struct CredentialStore: Sendable {
         secrets.remove(entry(uid))
     }
 
+    /// uid 这个账号的密码改成了 password：记住了它的账号密码时换成新密码，没记住时不动
+    func passwordChanged(_ uid: Int, to password: String) {
+        guard let saved = load(uid) else { return }
+        save(uid, Credentials(username: saved.username, password: password))
+    }
+
     private func entry(_ uid: Int) -> String { "login-\(uid)" }
 }
