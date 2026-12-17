@@ -93,8 +93,8 @@ enum class NodeAdding { Added, NotIpv4, Listed }
 /** 正在找更快的节点：测到第几个、一共要测几个 */
 data class NodeScan internal constructor(val done: Int, val total: Int)
 
-/** 删掉的几个节点，交给 [NetworkConfig.restoreNodes] 能撤销；removed 是删前的位置和地址，fixed 是删前固定用的、也被删了的那个 */
-class NodeRemoval internal constructor(internal val removed: List<IndexedValue<String>>, internal val fixed: String?) {
+/** 删掉的几个节点，交给 [NetworkConfig.restoreNodes] 能撤销；removed 是删前的位置和地址，fixed、best 是删前固定用的、自动优选挑中的、也被删了的那个 */
+class NodeRemoval internal constructor(internal val removed: List<IndexedValue<String>>, internal val fixed: String?, internal val best: String?) {
     val count: Int get() = removed.size
 }
 
@@ -213,23 +213,24 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         val removed = current.withIndex().filter { it.value in addresses }
         if (removed.isEmpty() || removed.size == current.size) return null
         val fixed = (choiceState.value as? CloudflareChoice.Fixed)?.address?.takeIf { it in addresses }
+        val best = bestState.value?.takeIf { it in addresses }
         saveNodes(current - addresses)
         if (fixed != null) chooseCloudflare(CloudflareChoice.Auto)
-        if (bestState.value?.let { it in addresses } == true) {
+        if (best != null) {
             preferences.edit().remove(BEST_KEY).apply()
             bestState.value = null
             pickBest()
         }
-        return NodeRemoval(removed, fixed)
+        return NodeRemoval(removed, fixed, best)
     }
 
-    /** 撤销删除：删掉的放回原来的位置；删前固定用的是其中一个时，改回固定用它 */
+    /** 撤销删除：删掉的放回原来的位置；删前固定用的、自动优选挑中的是其中一个时，改回用它 */
     fun restoreNodes(removal: NodeRemoval) {
         val restored = addressesState.value.toMutableList()
         removal.removed.forEach { (index, address) -> if (address !in restored) restored.add(index.coerceAtMost(restored.size), address) }
         saveNodes(restored)
         removal.fixed?.let { chooseCloudflare(CloudflareChoice.Fixed(it)) }
-        pickBest()
+        removal.best?.let(::keepBest)
     }
 
     /**
@@ -342,8 +343,13 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         val best = addressesState.value
             .mapNotNull { address -> (results[address] as? StepResult.Handshaken)?.let { address to it.ms } }
             .minByOrNull { (_, ms) -> ms }?.first ?: return
-        preferences.edit().putString(BEST_KEY, best).apply()
-        bestState.value = best
+        keepBest(best)
+    }
+
+    /** 自动优选用 address，记在本机 */
+    private fun keepBest(address: String) {
+        preferences.edit().putString(BEST_KEY, address).apply()
+        bestState.value = address
     }
 
     private fun saveNodes(addresses: List<String>) {

@@ -50,15 +50,15 @@ class History internal constructor(storage: AccountStorage, sessionStore: Sessio
         Visit(postId, title, category, ReadLimit.rankOf(readLimit), op?.uid, op?.name, System.currentTimeMillis())
     }
 
-    /** 删掉这些帖子的记录，返回删掉的那几条和它们在 [visits] 里原来的位置，撤销时交给 [restore] */
-    fun remove(postIds: Set<Long>): List<IndexedValue<Visit>> {
-        val removed = visits.value.all.withIndex().filter { it.value.postId in postIds }
+    /** 删掉这些帖子的记录，返回删掉的那几条，撤销时交给 [restore] */
+    fun remove(postIds: Set<Long>): List<Visit> {
+        val removed = visits.value.all.filter { it.postId in postIds }
         records.remove(postIds)
         return removed
     }
 
-    /** 把删掉的几条放回原来的位置：index 是删之前在 [visits] 里的位置（从 0 数） */
-    fun restore(visits: List<IndexedValue<Visit>>) = records.insert(visits)
+    /** 把删掉的几条按看的时间放回去，和没删过一样：删了以后又看的排在它们前面，超过上限时去掉最旧的 */
+    fun restore(visits: List<Visit>) = records.insert(visits, compareByDescending { it.time })
 
     /** 所有身份的浏览历史在本机占多少字节 */
     internal suspend fun storedBytes(): Long = records.storedBytes()

@@ -67,13 +67,16 @@ internal class IdentityRecords<K, T>(
         next
     }
 
-    /** 把几条放回各自的位置：index 是删之前在列表里的位置（从 0 数），已经有这个键的不放 */
-    fun insert(items: List<IndexedValue<T>>) = change { records ->
-        val back = items.filter { keyOf(it.value) !in records }.sortedBy { it.index }
+    /** 把几条放回去：插到比它旧的第一条前面（newerFirst 是记录本来的先后），已经有这个键的不放；超过上限时去掉最后面的 */
+    fun insert(items: List<T>, newerFirst: Comparator<T>) = change { records ->
+        val back = items.filter { keyOf(it) !in records }
         if (back.isEmpty()) return@change records
-        val entries = records.entries.mapTo(ArrayList(records.size + back.size)) { it.key to it.value }
-        back.forEach { (at, item) -> entries.add(minOf(at, entries.size), keyOf(item) to item) }
-        entries.take(limit).toMap(LinkedHashMap<K, T>())
+        val entries = records.values.toMutableList()
+        back.sortedWith(newerFirst).forEach { item ->
+            val at = entries.indexOfFirst { newerFirst.compare(item, it) < 0 }
+            entries.add(if (at < 0) entries.size else at, item)
+        }
+        entries.take(limit).associateByTo(LinkedHashMap(), keyOf)
     }
 
     fun remove(keys: Collection<K>) = change { records ->

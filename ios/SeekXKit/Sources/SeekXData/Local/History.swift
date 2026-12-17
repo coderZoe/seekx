@@ -67,15 +67,15 @@ public final class History: ObservableObject {
         records.clearAll()
     }
 
-    /// 删掉这些帖子的记录，返回删掉的那几条和它们在 `visits` 里原来的位置，撤销时交给 `restore`
-    public func remove(_ postIds: Set<Int>) -> [(offset: Int, element: Visit)] {
-        let removed = visits.all.enumerated().filter { postIds.contains($0.element.postId) }
+    /// 删掉这些帖子的记录，返回删掉的那几条，撤销时交给 `restore`
+    public func remove(_ postIds: Set<Int>) -> [Visit] {
+        let removed = visits.all.filter { postIds.contains($0.postId) }
         records.remove(postIds)
         return removed
     }
 
-    /// 把删掉的几条放回原来的位置
-    public func restore(_ removed: [(offset: Int, element: Visit)]) {
-        records.insert(removed)
+    /// 把删掉的几条按看的时间放回去，和没删过一样：删了以后又看的排在它们前面，超过上限时去掉最旧的
+    public func restore(_ removed: [Visit]) {
+        records.insert(removed) { $0.viewedAt > $1.viewedAt }
     }
 }

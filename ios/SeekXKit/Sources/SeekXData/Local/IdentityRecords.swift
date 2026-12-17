@@ -69,12 +69,12 @@ final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> 
         save(records.all.filter { !keys.contains(key($0)) })
     }
 
-    /// 把几条放回各自的位置：offset 是删之前在列表里的位置（从 0 数），已经有这个键的不放
-    func insert(_ items: [(offset: Int, element: Item)]) {
-        let back = items.filter { !records.contains(key($0.element)) }.sorted { $0.offset < $1.offset }
+    /// 把几条放回去：插到比它旧的第一条前面（newer(a, b) 说 a 是不是排在 b 前面，是记录本来的先后），已经有这个键的不放；超过上限时去掉最后面的
+    func insert(_ items: [Item], newer: (Item, Item) -> Bool) {
+        let back = items.filter { !records.contains(key($0)) }.sorted(by: newer)
         guard !back.isEmpty else { return }
         var all = records.all
-        for (at, item) in back { all.insert(item, at: min(at, all.count)) }
+        for item in back { all.insert(item, at: all.firstIndex { newer(item, $0) } ?? all.count) }
         save(Array(all.prefix(limit)))
     }
 

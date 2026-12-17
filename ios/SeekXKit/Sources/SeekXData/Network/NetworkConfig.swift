@@ -93,6 +93,7 @@ public final class NodeScanProgress: ObservableObject {
 public struct NodeRemoval: Sendable {
     let removed: [(offset: Int, element: String)]
     let fixed: String?
+    let best: String?
 
     public var count: Int { removed.count }
 }
@@ -239,17 +240,18 @@ public final class NetworkConfig: ObservableObject {
         let removed = addresses.enumerated().filter { targets.contains($0.element) }.map { (offset: $0.offset, element: $0.element) }
         if removed.isEmpty || removed.count == addresses.count { return nil }
         let fixed: String? = if case .fixed(let address) = cloudflare, targets.contains(address) { address } else { nil }
+        let removedBest = best.flatMap { targets.contains($0) ? $0 : nil }
         saveNodes(addresses.filter { !targets.contains($0) })
         if fixed != nil { chooseCloudflare(.auto) }
-        if let best, targets.contains(best) {
+        if removedBest != nil {
             defaults.removeObject(forKey: bestKey)
-            self.best = nil
+            best = nil
             pickBest()
         }
-        return NodeRemoval(removed: removed, fixed: fixed)
+        return NodeRemoval(removed: removed, fixed: fixed, best: removedBest)
     }
 
-    /// 撤销删除：删掉的放回原来的位置；删前固定用的是其中一个时，改回固定用它
+    /// 撤销删除：删掉的放回原来的位置；删前固定用的、自动优选挑中的是其中一个时，改回用它
     public func restoreNodes(_ removal: NodeRemoval) {
         var restored = addresses
         for (offset, address) in removal.removed where !restored.contains(address) {
@@ -257,7 +259,7 @@ public final class NetworkConfig: ObservableObject {
         }
         saveNodes(restored)
         if let fixed = removal.fixed { chooseCloudflare(.fixed(fixed)) }
-        pickBest()
+        if let best = removal.best { keepBest(best) }
     }
 
     /// 在这台手机的网络上找更快的节点：Cloudflare 公布的地址段每一块挑一个地址（`CloudflareRanges.spread`），先只测连接，
@@ -415,8 +417,13 @@ public final class NetworkConfig: ObservableObject {
     /// 列表里测得最快的能用的记成自动优选的；一个都不能用时留着原来的
     private func pickBest() {
         guard let fastest = addresses.compactMap({ address in results[address].flatMap(\.handshakeMs).map { (address, $0) } }).min(by: { $0.1 < $1.1 }) else { return }
-        defaults.set(fastest.0, forKey: bestKey)
-        best = fastest.0
+        keepBest(fastest.0)
+    }
+
+    /// 自动优选用 address，记在本机
+    private func keepBest(_ address: String) {
+        defaults.set(address, forKey: bestKey)
+        best = address
     }
 
     private func saveNodes(_ list: [String]) {
