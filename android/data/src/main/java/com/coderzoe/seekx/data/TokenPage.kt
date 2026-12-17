@@ -14,7 +14,7 @@ private const val CHECK_UNAVAILABLE = "人机验证没加载出来，请检查�
 
 /**
  * 发验证令牌的验证页：app 自己的页面里只放站点的验证框，页面地址算作站点首页（站点的 sitekey 只认 nodeseek.com），并不打开站点，
- * 验证框从 Cloudflare 加载。令牌用一次就作废，取走后验证框重新验证，换一个新的。网页建在 webData 这套网页数据上：谁要令牌就用谁的那套
+ * 验证框从 Cloudflare 加载。令牌用一次就作废，取走后验证框重新验证，换一个新的。网页建在 webData 这套网页数据上，它不放也不收账号的 Cookie
  */
 internal class TokenPage(private val webViews: WebViews, webData: String?) : VerificationPage {
     private val token = VerificationToken()

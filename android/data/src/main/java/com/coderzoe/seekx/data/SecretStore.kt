@@ -42,9 +42,6 @@ internal class SecretStore(context: Context, fileName: String) {
         preferences.edit().remove(entry).apply()
     }
 
-    /** 存着的每一项的名字 */
-    fun entries(): Set<String> = preferences.all.keys
-
     private fun encrypt(text: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)

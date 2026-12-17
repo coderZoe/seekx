@@ -98,7 +98,7 @@ interface VerificationPage {
 }
 
 /** 站点的 Cloudflare 人机验证：接口要的验证令牌（[openTokens]）和隐藏网页碰到的整页验证都交给这里 */
-class HumanVerification internal constructor(private val webViews: WebViews) {
+class HumanVerification internal constructor(private val webViews: WebViews, private val webData: WebData) {
     private val attachedPages = MutableStateFlow<List<VerificationPage>>(emptyList())
     private val askingPages = MutableStateFlow<List<VerificationPage>>(emptyList())
     private val cancels = MutableSharedFlow<VerificationPage>(extraBufferCapacity = 1)
@@ -109,18 +109,15 @@ class HumanVerification internal constructor(private val webViews: WebViews) {
     /** 等了一会儿还没通过、要用户点的验证页，界面亮出第一个 */
     val asking: StateFlow<List<VerificationPage>> = askingPages
 
-    /** 给当前账号的表单（发邮箱验证码、改密码）打开一份验证令牌，验证马上在后台开始，用完关掉 */
-    fun openTokens(): VerificationTokens = openTokens(webViews.current)
-
-    /** 打开一份验证令牌，验证框的网页建在 webData 这套网页数据上（登录用登录专用的那套） */
-    internal fun openTokens(webData: String?): VerificationTokens = VerificationTokens(this, webData)
+    /** 打开一份验证令牌（登录、发邮箱验证码、改密码用），验证马上在后台开始，用完关掉 */
+    fun openTokens(): VerificationTokens = VerificationTokens(this)
 
     /** 用户取消了 page 的验证 */
     fun cancel(page: VerificationPage) {
         cancels.tryEmit(page)
     }
 
-    internal fun tokenPage(webData: String?) = TokenPage(webViews, webData)
+    internal fun tokenPage() = TokenPage(webViews, webData.tokenPages)
 
     internal fun attach(page: VerificationPage) {
         attachedPages.update { it + page }
@@ -174,7 +171,7 @@ class HumanVerification internal constructor(private val webViews: WebViews) {
 }
 
 /** 发邮箱验证码这类接口要的验证令牌：打开时验证就在后台开始，用的时候多半已经通过；用完 [close] */
-class VerificationTokens internal constructor(private val verification: HumanVerification, private val webData: String?) : AutoCloseable {
+class VerificationTokens internal constructor(private val verification: HumanVerification) : AutoCloseable {
     private var page = start()
 
     /** 取一个令牌，页面出过错时换一个新的；取消、出错时抛出带原因的 SiteError */
@@ -191,7 +188,7 @@ class VerificationTokens internal constructor(private val verification: HumanVer
         stop(page)
     }
 
-    private fun start(): TokenPage = verification.tokenPage(webData).also(verification::attach)
+    private fun start(): TokenPage = verification.tokenPage().also(verification::attach)
 
     private fun stop(page: TokenPage) {
         verification.detach(page)

@@ -13,11 +13,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.SocketTimeoutException
 
 /**
- * 原生请求被 Cloudflare 拦下时，在 webData 这套网页数据里过验证：隐藏网页打开被拦下的那个地址，等 Cloudflare 的整页验证通过
- * （要用户点时交给 [HumanVerification] 亮出来），通过后发的通行 Cookie 就在这套网页数据里，原生请求共用。
+ * 原生请求被 Cloudflare 拦下时过验证：隐藏网页在临时网页数据里打开被拦下的那个地址，开始前放进 cookies 当时的 Cookie，
+ * 等 Cloudflare 的整页验证通过（要用户点时交给 [HumanVerification] 亮出来），通过后把网页里 Cookie 的变化合回 cookies；没通过时 cookies 不动。
  * 同一时间只过一次；排着队的请求发出以后已经过过一次的，跟着那一次的结果，不再打开。打开页面先领名额
  */
-internal class ChallengePass(private val webViews: WebViews, private val pacer: RequestPacer, private val verification: HumanVerification, private val webData: String?) {
+internal class ChallengePass(
+    private val webViews: WebViews,
+    private val pacer: RequestPacer,
+    private val verification: HumanVerification,
+    private val webData: WebData,
+    private val cookies: SessionCookies,
+) {
     private val lock = Mutex()
     private var last: Attempt? = null
     private var page: Page? = null
@@ -32,7 +38,7 @@ internal class ChallengePass(private val webViews: WebViews, private val pacer: 
         failure?.let { throw it }
     }
 
-    /** 这套网页数据不再用了：正在过的验证停下 */
+    /** 这个访问不再用了：正在过的验证停下 */
     suspend fun stop() = withContext(Dispatchers.Main) {
         page?.fail(ACCOUNT_SWITCHED)
     }
@@ -53,17 +59,24 @@ internal class ChallengePass(private val webViews: WebViews, private val pacer: 
 
     private suspend fun verify(url: String) {
         webViews.ensureSiteReachable(PAGES_BLOCKED_CHALLENGE)
-        val page = open()
+        val data = webData.page(PageUse.Challenge)
         try {
-            load(page, url)
-            verification.pass(page)
+            data.open(cookies.cookies)
+            val page = open(data.name)
+            try {
+                load(page, url)
+                verification.pass(page)
+            } finally {
+                if (this.page === page) this.page = null
+                page.destroy()
+            }
+            data.takeBack(cookies)
         } finally {
-            if (this.page === page) this.page = null
-            page.destroy()
+            data.close()
         }
     }
 
-    private fun open(): Page {
+    private fun open(webData: String?): Page {
         val view = webViews.site(webData).apply {
             settings.loadsImagesAutomatically = false
             settings.blockNetworkImage = true

@@ -37,7 +37,7 @@ import okhttp3.Request
 import okio.Path.Companion.toOkioPath
 
 /**
- * 显示站点图片用的加载器：和页面请求共用连接，Cookie 用当前账号那套网页数据的（http 给出现在的请求客户端），支持 SVG、动图和带透明背景的视频表情；请求照网页带上来源，http 的地址改用 https 去取。
+ * 显示站点图片用的加载器：和页面请求共用连接，Cookie 用当前身份的（http 给出现在的请求客户端），支持 SVG、动图和带透明背景的视频表情；请求照网页带上来源，http 的地址改用 https 去取。
  * 下载的图原样存进磁盘，头像和表情、别的图各存一份（[ImageCaches]）；存下的一直用，只有头像照站点给的有效期（[AvatarFreshness]）
  */
 internal class SiteImages(private val http: () -> OkHttpClient, private val pacer: RequestPacer) {

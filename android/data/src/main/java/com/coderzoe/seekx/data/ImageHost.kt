@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
@@ -44,31 +45,35 @@ class ImageHost internal constructor(
     /** 当前 NodeSeek 账号授权过没有：授权成功、密钥用不了、换账号和退出时跟着变 */
     val authorized: StateFlow<Boolean> = authorizedState.value
 
+    /** 发给图床的请求客户端：只带密钥，不带也不收 Cookie */
+    private val api: OkHttpClient by lazy { site.outside(null) }
+
     /**
-     * 用户在原生对话框里确认后调用，照两站网页的做法：向 NodeSeek 要一份给 NodeImage 的授权，交给 NodeImage 核对，核对过 NodeImage 就登录了，再取这个账号的密钥保存。
-     * 失败时抛出的异常可以用 userMessage 给用户看
+     * 用户在原生对话框里确认后调用，照两站网页的做法：用当前账号向 NodeSeek 要一份给 NodeImage 的授权，交给 NodeImage 核对，核对过 NodeImage 就登录了，
+     * 再取密钥存到这个账号名下。NodeImage 登录的 Cookie 只在这次授权的内存里。失败时抛出的异常可以用 userMessage 给用户看
      */
     suspend fun authorize() = failing("授权") {
         val owner = sessionStore.identity
         val uid = sessionStore.requireUser("登录后才能上传图片").uid
-        val grant = site.read(NodeSeek.IMAGE_GRANT_URL, parse = NodeSeek::parseImageGrant)
-        signIn(grant)
-        val key = fetchKey() ?: throw ImageError(KEY_MISSING)
+        val grant = site.read(NodeSeek.IMAGE_GRANT_URL, on = site.session, parse = NodeSeek::parseImageGrant)
+        val client = site.outside(MemoryCookies())
+        signIn(client, grant)
+        val key = fetchKey(client) ?: throw ImageError(KEY_MISSING)
         keys[uid] = key
         secrets.put(entry(uid), key)
         authorizedState.update(owner) { true }
     }
 
-    /** 把授权交给 NodeImage 核对，登录的 Cookie 存进当前账号那套网页数据；不让登录时抛出带它原话的 ImageError */
-    private suspend fun signIn(grant: ImageGrant) {
+    /** 用 client 把授权交给 NodeImage 核对，登录的 Cookie 收在 client 里；不让登录时抛出带它原话的 ImageError */
+    private suspend fun signIn(client: OkHttpClient, grant: ImageGrant) {
         val request = Request.Builder().url(NodeSeek.IMAGE_VERIFY_URL).post(NodeSeek.imageVerifyBody(grant).toRequestBody(JSON_TYPE.toMediaType())).header("Accept", JSON_TYPE).build()
-        val (code, text) = site.http.call(request) { it.code to it.body.string() }
+        val (code, text) = client.call(request) { it.code to it.body.string() }
         NodeSeek.imageVerifyProblem(code, text)?.let { throw ImageError(it) }
     }
 
-    /** NodeImage 登录着时这个账号的密钥，没登录时为 null */
-    private suspend fun fetchKey(): String? {
-        val text = site.http.call(Request.Builder().url(NodeSeek.IMAGE_KEY_URL).header("Accept", JSON_TYPE).build()) { it.body.string() }
+    /** 带着 client 里 NodeImage 的登录取密钥，没登录时为 null */
+    private suspend fun fetchKey(client: OkHttpClient): String? {
+        val text = client.call(Request.Builder().url(NodeSeek.IMAGE_KEY_URL).header("Accept", JSON_TYPE).build()) { it.body.string() }
         return NodeSeek.parseImageKey(text)
     }
 
@@ -96,7 +101,7 @@ class ImageHost internal constructor(
     private suspend fun <T> call(request: Request.Builder, parse: (Int, String) -> ImageHostReply<T>): T {
         val current = currentKey() ?: unauthorized()
         val sent = request.header(NodeSeek.IMAGE_KEY_HEADER, current).header("Accept", JSON_TYPE).build()
-        val (code, text) = site.http.call(sent) { it.code to it.body.string() }
+        val (code, text) = api.call(sent) { it.code to it.body.string() }
         return when (val reply = parse(code, text)) {
             is ImageHostReply.Done -> reply.value
             ImageHostReply.LoginExpired -> unauthorized()

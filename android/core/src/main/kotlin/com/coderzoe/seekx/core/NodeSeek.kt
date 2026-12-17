@@ -951,7 +951,7 @@ object NodeSeek {
     @SiteAccess
     val PAGE_HEADERS: Map<String, String> = Requests.PAGE_HEADERS
 
-    /** 写请求要带的令牌请求头，tokens 是这套网页数据存着的令牌 */
+    /** 写请求要带的令牌请求头，tokens 是发请求的账号存着的令牌 */
     @SiteAccess
     fun tokenHeaders(use: TokenUse, tokens: SiteTokens): Map<String, String> = Tokens.headers(use, tokens)
 

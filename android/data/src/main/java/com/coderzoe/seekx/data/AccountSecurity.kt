@@ -57,6 +57,7 @@ sealed interface BoundTelegram {
 class AccountSecurity internal constructor(
     context: Context,
     webViews: WebViews,
+    webData: WebData,
     pacer: RequestPacer,
     private val site: SiteClient,
     private val sessionStore: SessionStore,
@@ -67,7 +68,7 @@ class AccountSecurity internal constructor(
     private val emailState = AccountState<BoundEmail>(sessionStore, scope) { BoundEmail.Unknown }
     private val telegramState = AccountState<BoundTelegram>(sessionStore, scope) { BoundTelegram.Unknown }
     private val contactLoading = Mutex()
-    private val telegramAuth = TelegramAuthorization(context, webViews, pacer)
+    private val telegramAuth = TelegramAuthorization(context, webViews, webData, pacer)
 
     /** 两步验证开没开，属于登录的账号，只放在内存里 */
     val twoFactor: StateFlow<TwoFactor> = twoFactorState.value
@@ -103,9 +104,10 @@ class AccountSecurity internal constructor(
     suspend fun bindTelegram(): Boolean {
         sessionStore.requireUser(LOGIN_MESSAGE)
         val owner = sessionStore.identity
-        val botId = site.read(NodeSeek.TELEGRAM_BOT_URL, parse = NodeSeek::parseTelegramBot)
-        val auth = telegramAuth.run(botId) as? TelegramAuth.Granted ?: return false
-        NodeSeek.checkTelegramBound(site.post(NodeSeek.telegramBindRequest(auth.data)))
+        val session = site.session
+        val botId = site.read(NodeSeek.TELEGRAM_BOT_URL, on = session, parse = NodeSeek::parseTelegramBot)
+        val auth = telegramAuth.run(botId, session.cookies) as? TelegramAuth.Granted ?: return false
+        NodeSeek.checkTelegramBound(site.post(NodeSeek.telegramBindRequest(auth.data), on = session))
         telegramState.update(owner) { BoundTelegram.Bound(null) }
         loadTelegramName(owner)
         return true

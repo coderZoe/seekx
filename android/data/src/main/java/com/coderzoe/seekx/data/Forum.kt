@@ -24,11 +24,8 @@ class Forum(context: Context) {
     /** 手机上记着的账号和当前是哪一个 */
     private val sessionStore = SessionStore(context)
 
-    /** 站点令牌，每套网页数据一份 */
-    private val siteTokens = SiteTokenStore(context)
-
-    /** 每个账号一套的网页数据，一开始用当前账号那一套 */
-    private val webData = WebData().apply { selected = sessionStore.webData }
+    /** app 里网页用的临时网页数据 */
+    private val webData = WebData()
 
     /** app 的请求走哪条路：免代理直连、App 代理还是照系统网络 */
     private val connections = Connections(DirectConnection(OkHttpClient()), AppProxy(scope), scope)
@@ -40,9 +37,9 @@ class Forum(context: Context) {
     private val pacer = RequestPacer(scope, SystemClock::elapsedRealtime)
 
     /** 站点的 Cloudflare 人机验证：要用户点的时候，app 最外层把验证页盖在当前页面上 */
-    val verification = HumanVerification(webViews)
+    val verification = HumanVerification(webViews, webData)
 
-    private val site = SiteClient(context, webViews, webData, siteTokens, pacer, verification, connections)
+    private val site = SiteClient(context, webViews, webData, sessionStore, pacer, verification, connections)
 
     /** 网络配置：免代理直连、App 代理、系统网络，Cloudflare 节点，测站点连不连得上 */
     val network = NetworkConfig(context, SiteProbe(pacer, connections.direct, { site.userAgent }, ::cookieHeader), connections, scope)
@@ -64,7 +61,7 @@ class Forum(context: Context) {
     private val pageInfo = PageInfoReader(sessionStore, wallet, collections, unread, categories)
 
     /** 登录状态、登录和退出、记住的账号 */
-    val login = Login(site, webViews, webData, siteTokens, pacer, verification, CredentialStore(context), sessionStore, pageInfo, scope)
+    val login = Login(site, webViews, webData, pacer, verification, CredentialStore(context), sessionStore, pageInfo, scope)
 
     /** 找人和搜帖子共用的站点搜索限速 */
     private val searches = SearchPacing()
@@ -82,7 +79,7 @@ class Forum(context: Context) {
     val myProfile = MyProfile(context, site, sessionStore, siteImages)
 
     /** 账号与安全：改密码、两步验证 */
-    val accountSecurity = AccountSecurity(context, webViews, pacer, site, sessionStore, scope)
+    val accountSecurity = AccountSecurity(context, webViews, webData, pacer, site, sessionStore, scope)
 
     /** 自定义首页版块：哪些分区在首页"全部"里显示，存在站点上，取到的放在内存里 */
     val homeSections = HomeSections(site, categories, sessionStore, scope)
@@ -155,14 +152,13 @@ class Forum(context: Context) {
     /** 我的邀请码和购买 */
     val invites = Invites(site, sessionStore, wallet)
 
-
     /** 发帖和回复时上传图片用的图床 */
     val images = ImageHost(context, site, SecretStore(context, IMAGE_HOST_SECRETS), sessionStore, scope)
 
     /** 刷新过的图片地址和刷新了几次，界面把次数带进图片请求，刷新后正在显示的那张跟着换 */
     val imageVersions: StateFlow<Map<String, Int>> = siteImages.refreshed
 
-    /** 当前账号那套网页数据里带给 host 的 Cookie，没有时为 null */
+    /** 当前身份带给 host 的 Cookie，没有时为 null */
     private fun cookieHeader(host: String): String? =
         site.session.cookies.loadForRequest("https://$host/".toHttpUrl()).joinToString("; ") { "${it.name}=${it.value}" }.ifEmpty { null }
 

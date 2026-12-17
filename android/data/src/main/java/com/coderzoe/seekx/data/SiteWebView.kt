@@ -40,16 +40,13 @@ private const val NO_SERVICE_WORKER = """
 private const val HTTPS_PORT = 443
 
 /**
- * 建 app 里的 WebView，深浅色照建的那一刻 app 的外观设置：网页自己的深色样式按它，站点以外只有浅色样式的网页由 WebView 压暗；都用 webData 这套网页数据，默认是当前账号那一套。
+ * 建 app 里的 WebView，深浅色照建的那一刻 app 的外观设置：网页自己的深色样式按它，站点以外只有浅色样式的网页由 WebView 压暗；用哪套临时网页数据由建它的地方定（见 [WebData]）。
  * 网页走 App 代理（见 [AppProxy]，WebView 要支持设代理），不走免代理直连：直连时照系统网络连
  */
 internal class WebViews(private val context: Context, private val appSettings: Settings, private val data: WebData, private val connections: Connections) {
-    /** 现在用的那套网页数据（当前账号的，没登录时是默认那套） */
-    val current: String? get() = data.selected
-
-    /** 访问站点用的：开脚本和本地存储，Cookie 和这套网页数据上的原生请求共用一份，不用站点的 Service Worker */
+    /** 访问站点用的，在 webData 这套网页数据上：开脚本和本地存储，不用站点的 Service Worker */
     @SuppressLint("SetJavaScriptEnabled")
-    fun site(webData: String? = data.selected): WebView = WebView(themed()).apply {
+    fun site(webData: String?): WebView = WebView(themed()).apply {
         data.use(this, webData)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -59,9 +56,9 @@ internal class WebViews(private val context: Context, private val appSettings: S
         }
     }
 
-    /** 站点以外的网页，比如 Telegram 的授权页：开脚本和本地存储，只有浅色样式时深色下由 WebView 压暗 */
+    /** 站点以外的网页，比如 Telegram 的授权页，在 webData 这套网页数据上：开脚本和本地存储，只有浅色样式时深色下由 WebView 压暗 */
     @SuppressLint("SetJavaScriptEnabled")
-    fun outside(webData: String? = data.selected): WebView = WebView(themed()).apply {
+    fun outside(webData: String?): WebView = WebView(themed()).apply {
         data.use(this, webData)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -95,7 +92,7 @@ internal class WebViews(private val context: Context, private val appSettings: S
     /** 网页自己的缓存（站点的脚本、样式等）在磁盘上占多少字节 */
     fun cachedBytes(): Long = context.cacheDir.resolve(WEBVIEW_CACHE_DIR).walk().filter { it.isFile }.sumOf { it.length() }
 
-    /** 清掉每一套网页数据里网页自己的缓存，Cookie 和网页存的数据不动，登录还在；要在主线程调用 */
+    /** 清掉每一套网页数据里网页自己的缓存；要在主线程调用 */
     fun clearCache() {
         data.all().forEach { webData ->
             WebView(context).run {

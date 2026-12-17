@@ -14,27 +14,26 @@ enum class WebSignIn(internal val url: String) {
 }
 
 /**
- * 站点的登录或注册网页，在 webData（登录专用的那套网页数据）里，[view] 放进界面由用户自己操作：先调 prepare 把那套清空再打开，
- * 页面加载完读到登录信息就交给 onLoggedIn 一次，网页意外退出时调 onGone，从界面移除之后调用 destroy
+ * 站点的登录或注册网页，在借来的临时网页数据（data）里，[view] 放进界面由用户自己操作：data 清空后才打开，
+ * 页面加载完读到登录信息，就连同站点的 Cookie 交给 onLoggedIn 一次，网页意外退出时调 onGone，从界面移除之后调用 destroy，data 清空归还
  */
 class WebSignInPage internal constructor(
     private val webViews: WebViews,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     pacer: RequestPacer,
     way: WebSignIn,
-    webData: String?,
-    prepare: suspend () -> Unit,
-    private val onLoggedIn: (MyAccount) -> Unit,
+    private val data: PageData,
+    private val onLoggedIn: suspend (MyAccount, List<SiteCookie>) -> Unit,
     private val onGone: () -> Unit,
 ) {
     private var reported = false
 
-    val view: WebView = webViews.site(webData).apply { webViewClient = Watcher() }
+    val view: WebView = webViews.site(data.name).apply { webViewClient = Watcher() }
 
     private val loader = PageLoader(view, scope, pacer, SiteWork.Interactive)
 
     private val opening = scope.launch {
-        prepare()
+        data.open(emptyList())
         loader.load(way.url)
     }
 
@@ -42,6 +41,7 @@ class WebSignInPage internal constructor(
         opening.cancel()
         loader.cancel()
         view.destroy()
+        scope.launch { data.close() }
     }
 
     private inner class Watcher : SiteWebViewClient(webViews) {
@@ -56,7 +56,7 @@ class WebSignInPage internal constructor(
                 val account = NodeSeek.parseAccount(result)
                 if (!reported && account != null) {
                     reported = true
-                    onLoggedIn(account)
+                    scope.launch { onLoggedIn(account, data.siteCookies()) }
                 }
             }
         }

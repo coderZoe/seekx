@@ -33,9 +33,10 @@ internal sealed interface TelegramAuth {
 
 /**
  * 照网页取 Telegram 授权：在隐藏的站点网页里加载 Telegram 登录组件，组件弹出的 Telegram 授权页交给界面显示（[page]），
- * 用户在里面登录、到 Telegram 里确认、同意以后拿到授权数据；授权页里打开 Telegram app 的链接交给系统
+ * 用户在里面登录、到 Telegram 里确认、同意以后拿到授权数据；授权页里打开 Telegram app 的链接交给系统。
+ * 网页在借来的临时网页数据里，开始前放进账号的 Cookie，拿到授权时把网页里 Cookie 的变化合回账号
  */
-internal class TelegramAuthorization(private val context: Context, private val webViews: WebViews, private val pacer: RequestPacer) {
+internal class TelegramAuthorization(private val context: Context, private val webViews: WebViews, private val webData: WebData, private val pacer: RequestPacer) {
     private val shown = MutableStateFlow<WebView?>(null)
     private var closing: CompletableDeferred<TelegramAuth>? = null
 
@@ -43,25 +44,31 @@ internal class TelegramAuthorization(private val context: Context, private val w
     val page: StateFlow<WebView?> = shown
 
     /**
-     * 用 botId 取一次授权，组件没拿到授权时抛出带网页原话的 [SiteRefusal]，网页连不上站点时抛出带原因的 SiteError；
+     * 用 botId 以 cookies 这个账号的身份取一次授权，组件没拿到授权时抛出带网页原话的 [SiteRefusal]，网页连不上站点时抛出带原因的 SiteError；
      * 授权页 [TELEGRAM_PAGE_TIMEOUT_MS] 内没交给用户时抛出 [TELEGRAM_UNREACHABLE]，交出来以后等用户操作，不计时
      */
-    suspend fun run(botId: String): TelegramAuth = withContext(Dispatchers.Main) {
+    suspend fun run(botId: String, cookies: SessionCookies): TelegramAuth = withContext(Dispatchers.Main) {
         webViews.ensureSiteReachable(PAGES_BLOCKED_TELEGRAM)
+        val data = webData.page(PageUse.Telegram)
         val result = CompletableDeferred<TelegramAuth>()
         closing = result
-        val host = hostPage(result, botId)
         try {
-            pacer.acquire(SiteWork.current(), page = true)
-            host.loadUrl(NodeSeek.SETTING_PAGE.url)
-            withTimeoutOrNull(TELEGRAM_PAGE_TIMEOUT_MS) { merge<Any>(shown.filterNotNull(), flow { emit(result.await()) }).first() }
-                ?: throw SiteError(TELEGRAM_UNREACHABLE)
-            result.await()
+            data.open(cookies.cookies)
+            val host = hostPage(result, botId, data.name)
+            try {
+                pacer.acquire(SiteWork.current(), page = true)
+                host.loadUrl(NodeSeek.SETTING_PAGE.url)
+                withTimeoutOrNull(TELEGRAM_PAGE_TIMEOUT_MS) { merge<Any>(shown.filterNotNull(), flow { emit(result.await()) }).first() }
+                    ?: throw SiteError(TELEGRAM_UNREACHABLE)
+                result.await().also { if (it is TelegramAuth.Granted) data.takeBack(cookies) }
+            } finally {
+                shown.value?.destroy()
+                shown.value = null
+                host.destroy()
+            }
         } finally {
             closing = null
-            shown.value?.destroy()
-            shown.value = null
-            host.destroy()
+            data.close()
         }
     }
 
@@ -70,12 +77,12 @@ internal class TelegramAuthorization(private val context: Context, private val w
         closing?.complete(TelegramAuth.Closed)
     }
 
-    /** 站点网页，由调用的地方领了名额再打开：登录组件按网页的来源（www.nodeseek.com）认机器人，所以要在站点网页里跑 */
-    private fun hostPage(result: CompletableDeferred<TelegramAuth>, botId: String) = webViews.site().apply {
+    /** 站点网页，在 pages 这套网页数据上，由调用的地方领了名额再打开：登录组件按网页的来源（www.nodeseek.com）认机器人，所以要在站点网页里跑 */
+    private fun hostPage(result: CompletableDeferred<TelegramAuth>, botId: String, pages: String?) = webViews.site(pages).apply {
         settings.setSupportMultipleWindows(true)
         settings.javaScriptCanOpenWindowsAutomatically = true
         addJavascriptInterface(Bridge(result), BRIDGE)
-        webChromeClient = Windows()
+        webChromeClient = Windows(pages)
         webViewClient = object : SiteWebViewClient(webViews) {
             private var started = false
 
@@ -95,10 +102,10 @@ internal class TelegramAuthorization(private val context: Context, private val w
         }
     }
 
-    /** 组件用 window.open 打开的 Telegram 授权页放进新的网页交给界面，授权页关掉自己时收起 */
-    private inner class Windows : WebChromeClient() {
+    /** 组件用 window.open 打开的 Telegram 授权页放进新的网页交给界面，和站点网页用同一套网页数据，授权页关掉自己时收起 */
+    private inner class Windows(private val pages: String?) : WebChromeClient() {
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-            val popup = webViews.outside().apply {
+            val popup = webViews.outside(pages).apply {
                 webViewClient = TelegramPage()
                 webChromeClient = object : WebChromeClient() {
                     override fun onCloseWindow(window: WebView) {

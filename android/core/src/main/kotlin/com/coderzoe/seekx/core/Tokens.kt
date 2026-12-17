@@ -1,6 +1,9 @@
 package com.coderzoe.seekx.core
 
+import kotlinx.serialization.Serializable
+
 /** 站点令牌：设备令牌（登录时带上，站点靠它认出是同一台设备）和 CSRF 令牌（买邀请码时带上），还没有的为 null */
+@Serializable
 data class SiteTokens(val security: String? = null, val csrf: String? = null)
 
 /** 写请求和站点令牌的关系，照网页 */
@@ -17,7 +20,7 @@ enum class TokenUse {
     SignIn,
 }
 
-/** 站点网页存在本地的两种令牌，app 按网页数据分开存：登录、改密码的回复头里给新的，登录时带上设备令牌，买邀请码时带上 CSRF 令牌 */
+/** 站点网页存在本地的两种令牌，app 存在每个账号的记录里：登录、改密码的回复头里给新的，登录时带上设备令牌，买邀请码时带上 CSRF 令牌 */
 internal object Tokens {
     private const val SECURITY_HEADER = "x-security-token"
     private const val CSRF_HEADER = "x-csrf-token"

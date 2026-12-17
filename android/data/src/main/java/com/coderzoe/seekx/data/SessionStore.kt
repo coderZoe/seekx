@@ -2,6 +2,7 @@ package com.coderzoe.seekx.data
 
 import android.content.Context
 import com.coderzoe.seekx.core.CurrentUser
+import com.coderzoe.seekx.core.SiteTokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,18 +23,26 @@ private const val ACCOUNTS_KEY = "accounts"
 /** 一个身份：当前账号的 uid，没登录时 uid 为 null，没登录也算一个身份。属于账号的本机数据按身份分开 */
 internal data class Identity(val uid: Long?)
 
-/** 手机上记着的一个账号：站点上的资料、登录是不是已失效，和它那套网页数据的名字（WebView 不能分开多套时为 null） */
+/** 手机上记着的一个账号：站点上的资料、登录是不是已失效，和它的登录（站点的 Cookie、站点令牌） */
 @Serializable
-internal data class AccountRecord(val uid: Long, val name: String?, val level: Int, val admin: Boolean, val expired: Boolean, val webData: String?) {
+internal data class AccountRecord(
+    val uid: Long,
+    val name: String?,
+    val level: Int,
+    val admin: Boolean,
+    val expired: Boolean,
+    val cookies: List<SiteCookie>,
+    val tokens: SiteTokens,
+) {
     val user: CurrentUser get() = CurrentUser(uid, name, level, admin)
 
     /** 换上站点给的新资料 */
     fun with(user: CurrentUser) = copy(name = user.name, level = user.level, admin = user.admin)
 }
 
-/** 手机上记着的账号（按加进来的先后）和当前是哪一个，没登录时 current 为 null */
+/** 手机上记着的账号（按加进来的先后）和当前是哪一个，没登录时 current 为 null；loggedOutCookies 是没登录时发请求带的 Cookie */
 @Serializable
-private data class Accounts(val list: List<AccountRecord> = emptyList(), val current: Long? = null) {
+private data class Accounts(val list: List<AccountRecord> = emptyList(), val current: Long? = null, val loggedOutCookies: List<SiteCookie> = emptyList()) {
     val currentAccount: AccountRecord? get() = current?.let(::find)
 
     fun find(uid: Long): AccountRecord? = list.find { it.uid == uid }
@@ -75,14 +84,31 @@ internal class SessionStore(context: Context) {
     /** 现在的身份 */
     val identity: Identity get() = state.value.identity()
 
-    /** 当前账号那套网页数据的名字，没登录或用默认那套时为 null */
-    val webData: String? get() = synchronized(lock) { stored.currentAccount?.webData }
-
     /** 手机上记着的这个账号，没有时为 null */
     fun account(uid: Long): AccountRecord? = synchronized(lock) { stored.find(uid) }
 
-    /** 手机上记着的每个账号 */
-    fun records(): List<AccountRecord> = synchronized(lock) { stored.list }
+    /** owner 发请求带的 Cookie：owner 是账号的 uid，null 是没登录时的；手机上没记着这个账号时没有 */
+    fun cookies(owner: Long?): List<SiteCookie> = synchronized(lock) {
+        if (owner == null) stored.loggedOutCookies else stored.find(owner)?.cookies.orEmpty()
+    }
+
+    /** 改 owner 的 Cookie；手机上没记着这个账号时不改 */
+    fun updateCookies(owner: Long?, change: (List<SiteCookie>) -> List<SiteCookie>) {
+        synchronized(lock) {
+            if (owner == null) {
+                set(stored.copy(loggedOutCookies = change(stored.loggedOutCookies)))
+            } else {
+                stored.find(owner)?.let { set(stored.replacing(it.copy(cookies = change(it.cookies)))) }
+            }
+        }
+    }
+
+    /** 换上 uid 这个账号的新站点令牌；手机上没记着它时不换 */
+    fun updateTokens(uid: Long, tokens: SiteTokens) {
+        synchronized(lock) {
+            stored.find(uid)?.let { set(stored.replacing(it.copy(tokens = tokens))) }
+        }
+    }
 
     /** 登录着的账号；没登录或登录已失效时抛出 [LoginRequiredException]，没登录时 message 是给用户看的原因 */
     fun requireUser(message: String): CurrentUser = when (val now = state.value) {
@@ -101,10 +127,10 @@ internal class SessionStore(context: Context) {
         scope.launch { state.map { it.user?.uid }.distinctUntilChanged().collectLatest(onChange) }
     }
 
-    /** 登录成功：user 用 webData 这套网页数据登录着，没记着时加到最后，记着时换上这次的登录，再换成当前账号 */
-    fun signIn(user: CurrentUser, webData: String?) = synchronized(lock) {
+    /** 登录成功：user 带着这次登录的 cookies 和 tokens，没记着时加到最后，记着时换上这次的登录，再换成当前账号 */
+    fun signIn(user: CurrentUser, cookies: List<SiteCookie>, tokens: SiteTokens) = synchronized(lock) {
         logins++
-        val account = AccountRecord(user.uid, user.name, user.level, user.admin, expired = false, webData)
+        val account = AccountRecord(user.uid, user.name, user.level, user.admin, expired = false, cookies, tokens)
         set(Accounts(if (stored.find(user.uid) == null) stored.list + account else stored.replacing(account).list, user.uid))
     }
 
@@ -114,14 +140,14 @@ internal class SessionStore(context: Context) {
         set(stored.copy(current = uid?.takeIf { stored.find(it) != null }))
     }
 
-    /** 不再记着 uid 这个账号；它是当前账号时，selectNext 为 true 换成剩下的第一个，否则变成没登录。返回去掉的那个，没记着时为 null */
-    fun remove(uid: Long, selectNext: Boolean): AccountRecord? {
+    /** 不再记着 uid 这个账号，连同它的登录；它是当前账号时换成剩下的第一个，没有了就是没登录。返回去掉的那个，没记着时为 null */
+    fun remove(uid: Long): AccountRecord? {
         synchronized(lock) {
             val removed = stored.find(uid) ?: return null
             val left = stored.list - removed
             val wasCurrent = stored.current == uid
             if (wasCurrent) logins++
-            set(Accounts(left, if (!wasCurrent) stored.current else left.firstOrNull()?.uid?.takeIf { selectNext }))
+            set(stored.copy(list = left, current = if (wasCurrent) left.firstOrNull()?.uid else stored.current))
             return removed
         }
     }
