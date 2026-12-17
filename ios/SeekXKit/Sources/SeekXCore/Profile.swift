@@ -22,7 +22,7 @@ public enum TokenUse: Hashable, Sendable {
     case signIn
 }
 
-/// 站点网页存在本地的两种令牌，app 按网页数据分开存：登录、改密码的回复头里给新的，登录时带上设备令牌，买邀请码时带上 CSRF 令牌
+/// 站点网页存在本地的两种令牌，app 存在每个账号的记录里：登录、改密码的回复头里给新的，登录时带上设备令牌，买邀请码时带上 CSRF 令牌
 enum Tokens {
     private static let securityHeader = "x-security-token"
     private static let csrfHeader = "x-csrf-token"

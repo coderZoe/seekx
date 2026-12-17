@@ -6,12 +6,6 @@ public final class Forum {
     /// 手机上记着的账号和当前是哪一个，要显示登录状态的界面盯着它
     public let sessionStore = SessionStore()
 
-    /// 站点令牌，每套网页数据一份
-    private let siteTokens = SiteTokenStore()
-
-    /// 每个账号一套的网页数据，一开始用当前账号那一套
-    private let webData: WebData
-
     /// app 里的网页
     private let webViews: WebViews
 
@@ -141,12 +135,10 @@ public final class Forum {
     public let cache: LocalCache
 
     public init() {
-        webData = WebData(tokens: siteTokens)
-        webData.selected = sessionStore.webData
-        webViews = WebViews(data: webData, connections: connections)
+        webViews = WebViews(connections: connections)
         verification = HumanVerification(webViews: webViews)
-        site = SiteClient(webViews: webViews, webData: webData, tokens: siteTokens, pacer: pacer, verification: verification, connections: connections)
-        let probe = SiteProbe(pacer: pacer, keys: connections.direct.keys, userAgent: { [webViews] in try await webViews.userAgent() }, cookies: { [site] url in await site.session.cookies.header(for: url) })
+        site = SiteClient(webViews: webViews, sessionStore: sessionStore, pacer: pacer, verification: verification, connections: connections)
+        let probe = SiteProbe(pacer: pacer, keys: connections.direct.keys, userAgent: { [webViews] in try await webViews.userAgent() }, cookies: { [site] url in site.session.cookies.header(for: url) })
         network = NetworkConfig(connections: connections, watch: NetworkWatch(), probe: probe, proxySettings: ProxySettings())
         categories = Categories(site: site)
         let wallet = Wallet(site: site, sessionStore: sessionStore)
@@ -155,7 +147,7 @@ public final class Forum {
         self.collections = collections
         unread = Unread(site: site, sessionStore: sessionStore)
         pageInfo = PageInfoReader(sessionStore: sessionStore, categories: categories, wallet: wallet, collections: collections, unread: unread)
-        login = Login(site: site, webData: webData, siteTokens: siteTokens, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer, pageInfo: pageInfo)
+        login = Login(site: site, verification: verification, sessionStore: sessionStore, webViews: webViews, pacer: pacer, pageInfo: pageInfo)
         let posts = Posts(site: site, sessionStore: sessionStore, pageInfo: pageInfo, searches: searches)
         self.posts = posts
         images = SiteImages(site: site, webViews: webViews, pacer: pacer)
@@ -191,7 +183,7 @@ public final class Forum {
         self.drafts = drafts
         replies = Replies(site: site)
         newPosts = NewPosts(site: site, categories: categories, sessionStore: sessionStore)
-        cache = LocalCache(images: images, webData: webData, snippets: floors, history: history, searchHistory: searchHistory, drafts: drafts)
+        cache = LocalCache(images: images, snippets: floors, history: history, searchHistory: searchHistory, drafts: drafts)
     }
 
 }

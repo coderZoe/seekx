@@ -2,8 +2,8 @@ import Combine
 import Foundation
 import WebKit
 
-/// 原生请求被 Cloudflare 拦下时，在 store 这套网页数据里过验证：隐藏网页打开被拦下的那个地址，等 Cloudflare 的整页验证通过
-/// （要用户点时交给 `HumanVerification` 亮出来），通过后发的通行 Cookie 就在这套网页数据里，原生请求共用。
+/// 原生请求被 Cloudflare 拦下时过验证：隐藏网页在临时网页数据里打开被拦下的那个地址，开始前放进 cookies 当时的 Cookie，
+/// 等 Cloudflare 的整页验证通过（要用户点时交给 `HumanVerification` 亮出来），通过后把网页里 Cookie 的变化合回 cookies；没通过时 cookies 不动。
 /// 同一时间只过一次；排着队的请求发出以后已经过过一次的，跟着那一次的结果，不再打开。打开页面先领名额
 final class ChallengePass {
     /// 过的一次验证：什么时候结束的，没过成时的原因
@@ -15,16 +15,16 @@ final class ChallengePass {
     private let webViews: WebViews
     private let pacer: RequestPacer
     private let verification: HumanVerification
-    private let store: WKWebsiteDataStore
+    private let cookies: any CookieStorage
     private var last: Attempt?
     private var running: Task<Void, Never>?
     private var page: ChallengePage?
 
-    init(webViews: WebViews, pacer: RequestPacer, verification: HumanVerification, store: WKWebsiteDataStore) {
+    init(webViews: WebViews, pacer: RequestPacer, verification: HumanVerification, cookies: any CookieStorage) {
         self.webViews = webViews
         self.pacer = pacer
         self.verification = verification
-        self.store = store
+        self.cookies = cookies
     }
 
     /// 在 sentAt 发出的请求被拦下了：那之后已经过过一次的跟着那一次的结果，没有就打开 url 过一次。
@@ -44,7 +44,7 @@ final class ChallengePass {
         if let failure = last?.failure { throw failure }
     }
 
-    /// 这套网页数据不再用了：正在过的验证停下
+    /// 这个访问不再用了：正在过的验证停下
     func stop() {
         page?.fail(accountSwitched)
     }
@@ -61,6 +61,8 @@ final class ChallengePass {
 
     private func verify(_ url: URL) async throws {
         try await webViews.ensureSiteReachable(pagesBlockedChallenge)
+        let before = cookies.cookies.filter(\.isSite)
+        let store = await webViews.temporaryStore(carrying: before)
         let page = ChallengePage(view: webViews.site(store))
         self.page = page
         defer {
@@ -69,6 +71,8 @@ final class ChallengePass {
         }
         try await load(page, url)
         try await verification.pass(page)
+        let after = await webViews.siteCookies(in: store)
+        cookies.update { $0.applying(from: before, to: after, at: .now) }
     }
 
     /// 打开 url，等它第一次加载完；没加载出来时抛出带原因的错误，等太久算网络出错

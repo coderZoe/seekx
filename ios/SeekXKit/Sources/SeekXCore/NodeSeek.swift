@@ -826,7 +826,7 @@ public enum NodeSeek {
     /// 站点网页发写请求时浏览器带上的请求头，app 直接发时照带
     @_spi(SiteAccess) public static let pageHeaders = Requests.pageHeaders
 
-    /// 写请求要带的令牌请求头，tokens 是这套网页数据存着的令牌
+    /// 写请求要带的令牌请求头，tokens 是发请求的账号存着的令牌
     @_spi(SiteAccess) public static func tokenHeaders(_ use: TokenUse, _ tokens: SiteTokens) -> [String: String] { Tokens.headers(use, tokens) }
 
     /// 收到回复之后要存的令牌，不用换时为 nil；header 按名字读回复头

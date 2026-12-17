@@ -42,9 +42,8 @@ final class TokenPage: NSObject, VerificationPage, WKScriptMessageHandler {
     private var current: String?
     private var used: String?
 
-    /// 网页建在 store 这套网页数据上：谁要令牌就用谁的那套
-    init(webViews: WebViews, store: WKWebsiteDataStore) {
-        view = webViews.site(store)
+    init(webViews: WebViews) {
+        view = webViews.site(.nonPersistent())
         super.init()
         view.isOpaque = false
         view.backgroundColor = .clear

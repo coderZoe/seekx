@@ -106,9 +106,10 @@ public final class AccountSecurity: ObservableObject {
     public func bindTelegram() async throws -> Bool {
         _ = try sessionStore.requireUser(loginMessage)
         let owner = sessionStore.identity
-        let botId = try await site.read(NodeSeek.telegramBotUrl) { try NodeSeek.parseTelegramBot($0) }
-        guard case .granted(let data) = try await telegramAuth.run(botId) else { return false }
-        try NodeSeek.checkTelegramBound(try await site.post(NodeSeek.telegramBindRequest(data)))
+        let session = site.session
+        let botId = try await site.read(NodeSeek.telegramBotUrl, on: session) { try NodeSeek.parseTelegramBot($0) }
+        guard case .granted(let data) = try await telegramAuth.run(botId, as: session.cookies) else { return false }
+        try NodeSeek.checkTelegramBound(try await site.post(NodeSeek.telegramBindRequest(data), on: session))
         guard owner == sessionStore.identity else { return true }
         telegram = .bound(nil)
         await loadTelegramName(owner)

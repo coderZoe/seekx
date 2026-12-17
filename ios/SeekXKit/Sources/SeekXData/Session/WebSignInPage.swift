@@ -16,18 +16,17 @@ public enum WebSignIn: Sendable {
     }
 }
 
-/// 站点的登录或注册网页，在这次登录自己的访问（session，网页数据只在内存里）上，view 放进界面由用户自己操作：页面加载完读到登录信息就交给 onLoggedIn 一次，
-/// 网页意外退出时调 onGone，从界面移除之后调用 destroy；没登录成时这次登录的东西都不留下
+/// 站点的登录或注册网页，在只属于它的临时网页数据（只在内存里）上，view 放进界面由用户自己操作：页面加载完读到登录信息，就连同站点的 Cookie 交给 onLoggedIn 一次，
+/// 网页意外退出时调 onGone，从界面移除之后调用 destroy；没登录成时什么都不留下
 public final class WebSignInPage {
     public let view: WKWebView
-    private let session: WebSession
     private let navigation = SiteNavigation()
     private var reported = false
     private var loading: Task<Void, Never>?
 
-    init(webViews: WebViews, pacer: RequestPacer, way: WebSignIn, session: WebSession, onLoggedIn: @escaping (MyAccount) async -> Void, onGone: @escaping () -> Void) {
-        self.session = session
-        view = webViews.site(session.store)
+    init(webViews: WebViews, pacer: RequestPacer, way: WebSignIn, onLoggedIn: @escaping (MyAccount, [SiteCookie]) async -> Void, onGone: @escaping () -> Void) {
+        let store = WKWebsiteDataStore.nonPersistent()
+        view = webViews.site(store)
         navigation.onGone = onGone
         navigation.onFinished = { [weak self] view in
             guard let self, !reported else { return }
@@ -35,7 +34,7 @@ public final class WebSignInPage {
                 let json = try? await view.evaluateJavaScript("JSON.stringify(\(NodeSeek.accountScript))") as? String
                 guard !self.reported, let json, let account = NodeSeek.parseAccount(json) else { return }
                 self.reported = true
-                await onLoggedIn(account)
+                await onLoggedIn(account, await webViews.siteCookies(in: store))
             }
         }
         view.navigationDelegate = navigation
@@ -47,11 +46,10 @@ public final class WebSignInPage {
         }
     }
 
-    /// 从界面移除以后调：还没领到名额的加载不再发出，关掉这次登录的访问
+    /// 从界面移除以后调：还没领到名额的加载不再发出
     public func destroy() {
         loading?.cancel()
         view.stopLoading()
         view.navigationDelegate = nil
-        session.close()
     }
 }

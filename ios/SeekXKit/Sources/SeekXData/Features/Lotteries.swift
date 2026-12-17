@@ -22,7 +22,7 @@ public final class Lotteries {
     public func draw(_ draw: LotteryDraw) async throws -> LotteryResult {
         try await failing("开奖") {
             let floors = try await site.read(NodeSeek.lotteryFloorsUrl(draw)) { try NodeSeek.parseLotteryFloors($0) }
-            let reply = try await site.outside(URLRequest(url: URL(string: NodeSeek.lotteryRandomnessUrl(draw))!), sendsCookies: false)
+            let reply = try await site.outside(URLRequest(url: URL(string: NodeSeek.lotteryRandomnessUrl(draw))!))
             let randomness = try NodeSeek.parseLotteryRandomness(reply.text)
             let entries = await Self.compute(draw, floors, randomness)
             let me = sessionStore.user?.uid

@@ -31,17 +31,19 @@ public final class ImageHost: ObservableObject {
         sessionStore.followIdentity { [weak self] who in self?.authorized = Self.hasKey(who) }
     }
 
-    /// 用户在原生对话框里确认后调，照两站网页的做法：向 NodeSeek 要一份给 NodeImage 的授权，交给 NodeImage 核对，核对过 NodeImage 就登录了，
-    /// 再取这个账号的密钥存下。没成时抛出的错能直接给用户看
+    /// 用户在原生对话框里确认后调，照两站网页的做法：用当前账号向 NodeSeek 要一份给 NodeImage 的授权，交给 NodeImage 核对，核对过 NodeImage 就登录了，
+    /// 再取密钥存到这个账号名下。NodeImage 登录的 Cookie 只在这次授权的内存里。没成时抛出的错能直接给用户看
     public func authorize() async throws {
         try await failing("授权") {
             let owner = sessionStore.identity
             let uid = try sessionStore.requireUser("登录后才能上传图片").uid
+            let session = site.session
             let grant = try await SiteWork.run(.interactive("图床授权")) {
-                try await site.read(NodeSeek.imageGrantUrl) { try NodeSeek.parseImageGrant($0) }
+                try await site.read(NodeSeek.imageGrantUrl, on: session) { try NodeSeek.parseImageGrant($0) }
             }
-            try await signIn(grant)
-            guard let key = try await fetchKey() else { throw DataError.image(keyMissing) }
+            let cookies = MemoryCookies()
+            try await signIn(grant, cookies)
+            guard let key = try await fetchKey(cookies) else { throw DataError.image(keyMissing) }
             keys[uid] = key
             imageKeys.put(Self.entry(uid), key)
             if sessionStore.identity == owner { authorized = true }
@@ -79,22 +81,22 @@ public final class ImageHost: ObservableObject {
         }
     }
 
-    /// 把授权交给 NodeImage 核对，登录的 Cookie 存进当前账号那套网页数据；不让登录时抛出带它原话的错
-    private func signIn(_ grant: ImageGrant) async throws {
+    /// 把授权交给 NodeImage 核对，登录的 Cookie 收在 cookies 里；不让登录时抛出带它原话的错
+    private func signIn(_ grant: ImageGrant, _ cookies: MemoryCookies) async throws {
         var request = URLRequest(url: URL(string: NodeSeek.imageVerifyUrl)!)
         request.httpMethod = "POST"
         request.httpBody = Data(NodeSeek.imageVerifyBody(grant).utf8)
         request.setValue(NodeSeek.jsonType, forHTTPHeaderField: "Content-Type")
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
-        let reply = try await site.outside(request, sendsCookies: true)
+        let reply = try await site.outside(request, cookies: cookies)
         if let problem = NodeSeek.imageVerifyProblem(status: reply.code, text: reply.text) { throw DataError.image(problem) }
     }
 
-    /// NodeImage 登录着时这个账号的密钥，没登录时为 nil
-    private func fetchKey() async throws -> String? {
+    /// 带着 cookies 里 NodeImage 的登录取密钥，没登录时为 nil
+    private func fetchKey(_ cookies: MemoryCookies) async throws -> String? {
         var request = URLRequest(url: URL(string: NodeSeek.imageKeyUrl)!)
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
-        return NodeSeek.parseImageKey(try await site.outside(request, sendsCookies: true).text)
+        return NodeSeek.parseImageKey(try await site.outside(request, cookies: cookies).text)
     }
 
     /// 带上当前账号的密钥发给图床，读回答：做成了返回结果；没有能用的密钥或被图床说登录失效时记成没授权，被拒时把图床的原因交给用户
@@ -103,7 +105,7 @@ public final class ImageHost: ObservableObject {
         var request = request
         request.setValue(key, forHTTPHeaderField: NodeSeek.imageKeyHeader)
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
-        let reply = try await site.outside(request, sendsCookies: true)
+        let reply = try await site.outside(request)
         switch try parse(reply.code, reply.text) {
         case .done(let value): return value
         case .loginExpired: throw unauthorized()

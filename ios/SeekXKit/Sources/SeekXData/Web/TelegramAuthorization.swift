@@ -15,7 +15,8 @@ enum TelegramAuth {
 }
 
 /// 照网页取 Telegram 授权：在隐藏的站点网页里加载 Telegram 登录组件，组件弹出的 Telegram 授权页交给界面显示（onPage），
-/// 用户在里面登录、到 Telegram 里确认、同意以后拿到授权数据；授权页里打开 Telegram app 的链接交给系统。一次只取一份
+/// 用户在里面登录、到 Telegram 里确认、同意以后拿到授权数据；授权页里打开 Telegram app 的链接交给系统。一次只取一份。
+/// 网页在临时网页数据里，开始前放进账号的 Cookie，拿到授权时把网页里 Cookie 的变化合回账号
 final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     /// 要给用户看的授权页换了：交出来时是它，收起时为 nil
     var onPage: (WKWebView?) -> Void = { _ in }
@@ -33,14 +34,16 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
         self.pacer = pacer
     }
 
-    /// 用 botId 取一次授权：组件没拿到授权时抛出带网页原话的 `SiteRefusal`，站点网页没打开时抛出带原因的错误；
+    /// 用 botId 以 cookies 这个账号的身份取一次授权：组件没拿到授权时抛出带网页原话的 `SiteRefusal`，站点网页没打开时抛出带原因的错误；
     /// 授权页 `telegramPageTimeout` 内没交给用户时抛出连不上 Telegram，交出来以后等用户操作，不计时
-    func run(_ botId: String) async throws -> TelegramAuth {
+    func run(_ botId: String, as cookies: any CookieStorage) async throws -> TelegramAuth {
         guard let settingPage = URL(string: NodeSeek.settingPage.url) else { throw DataError.site(networkTrouble) }
         try await webViews.ensureSiteReachable(pagesBlockedTelegram)
         try await pacer.acquire(SiteWork.current, page: true)
         defer { stop() }
-        let view = webViews.site()
+        let before = cookies.cookies.filter(\.isSite)
+        let store = await webViews.temporaryStore(carrying: before)
+        let view = webViews.site(store)
         view.configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         view.configuration.userContentController.add(WeakHandler(self), name: bridge)
         view.uiDelegate = self
@@ -58,7 +61,7 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
         view.navigationDelegate = navigation
         host = view
         hostNavigation = navigation
-        return try await withCheckedThrowingContinuation { continuation in
+        let result = try await withCheckedThrowingContinuation { continuation in
             waiting = continuation
             timeout = Task { [weak self] in
                 try? await Task.sleep(for: telegramPageTimeout)
@@ -67,6 +70,11 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
             }
             view.load(URLRequest(url: settingPage))
         }
+        if case .granted = result {
+            let after = await webViews.siteCookies(in: store)
+            cookies.update { $0.applying(from: before, to: after, at: .now) }
+        }
+        return result
     }
 
     /// 用户关掉了授权页

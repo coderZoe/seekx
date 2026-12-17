@@ -3,16 +3,14 @@ import SeekXTLS
 import UIKit
 import WebKit
 
-/// 建 app 里的网页：都用 webData 这套网页数据（默认是现在用的那一套），深浅色照所在的窗口（app 的外观设置）。
+/// 建 app 里的网页：都用只在内存里的临时网页数据，用完跟着网页一起消失；深浅色照所在的窗口（app 的外观设置）。
 /// iOS 的网页不让第三方 app 用站点的 Service Worker（只有声明了"app 绑定域名"的才能用），不用另外拦
 final class WebViews {
-    private let data: WebData
     private let connections: Connections
     private var probe: WKWebView?
     private var cachedUserAgent: String?
 
-    init(data: WebData, connections: Connections) {
-        self.data = data
+    init(connections: Connections) {
         self.connections = connections
     }
 
@@ -30,15 +28,21 @@ final class WebViews {
         if !(await reachesSite()) { throw DataError.site(blocked) }
     }
 
-    /// 现在用的那套网页数据（当前账号的，没登录时是默认那套）
-    var currentStore: WKWebsiteDataStore { data.store(data.selected) }
-
-    /// 访问站点用的，在现在用的那套网页数据上
-    func site() -> WKWebView {
-        site(currentStore)
+    /// 一套临时网页数据，只在内存里，里面放好 cookies
+    func temporaryStore(carrying cookies: [SiteCookie]) async -> WKWebsiteDataStore {
+        let store = WKWebsiteDataStore.nonPersistent()
+        for cookie in cookies.compactMap(\.httpCookie) {
+            await store.httpCookieStore.setCookie(cookie)
+        }
+        return store
     }
 
-    /// 访问站点用的，在 store 这套网页数据上：开脚本，Cookie 和这套网页数据上的原生请求共用一份。网页照现在走的路连：走 App 代理时经它（iOS 17 起才设得了），
+    /// store 里站点的 Cookie
+    func siteCookies(in store: WKWebsiteDataStore) async -> [SiteCookie] {
+        await store.httpCookieStore.allCookies().map(SiteCookie.init).filter(\.isSite)
+    }
+
+    /// 访问站点用的，在 store 这套网页数据上，开脚本。网页照现在走的路连：走 App 代理时经它（iOS 17 起才设得了），
     /// 别的时候照系统网络（直连只管原生请求）。代理每次建网页时照现在的设，WebKit 自己比较，没变时什么都不做
     func site(_ store: WKWebsiteDataStore) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -50,7 +54,9 @@ final class WebViews {
     /// 网页自己的浏览器标识，原生请求也带它：Cloudflare 发的通行 Cookie 认浏览器标识，两边要一样
     func userAgent() async throws -> String {
         if let cachedUserAgent { return cachedUserAgent }
-        let view = probe ?? WKWebView(frame: .zero)
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let view = probe ?? WKWebView(frame: .zero, configuration: configuration)
         probe = view
         let agent = try await view.evaluateJavaScript("navigator.userAgent") as? String ?? ""
         probe = nil

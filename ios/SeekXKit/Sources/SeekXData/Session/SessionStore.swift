@@ -9,14 +9,15 @@ struct Identity: Hashable, Sendable {
     let uid: Int?
 }
 
-/// 手机上记着的一个账号：站点上的资料、登录是不是已失效，和它那套网页数据
+/// 手机上记着的一个账号：站点上的资料、登录是不是已失效，和它的登录（站点的 Cookie、站点令牌）
 struct AccountRecord: Codable, Hashable {
     let uid: Int
     var name: String?
     var level: Int
     var admin: Bool
     var expired: Bool
-    let webData: UUID?
+    var cookies: [SiteCookie]
+    var tokens: SiteTokens
 
     var user: CurrentUser { CurrentUser(uid: uid, name: name, level: level, admin: admin) }
 
@@ -30,10 +31,11 @@ struct AccountRecord: Codable, Hashable {
     }
 }
 
-/// 手机上记着的账号（按加进来的先后）和当前是哪一个，没登录时 current 为 nil
+/// 手机上记着的账号（按加进来的先后）和当前是哪一个，没登录时 current 为 nil；loggedOutCookies 是没登录时发请求带的 Cookie
 private struct Accounts: Codable, Equatable {
     var list: [AccountRecord] = []
     var current: Int?
+    var loggedOutCookies: [SiteCookie] = []
 
     var currentAccount: AccountRecord? { current.flatMap(find) }
 
@@ -129,11 +131,34 @@ public final class SessionStore: ObservableObject {
     /// 现在的身份
     var identity: Identity { session.identity }
 
-    /// 当前账号那套网页数据，没登录或用默认那套时为 nil
-    var webData: UUID? { stored.currentAccount?.webData }
-
     /// 手机上记着的这个账号，没有时为 nil
     func account(_ uid: Int) -> AccountRecord? { stored.find(uid) }
+
+    /// owner 发请求带的 Cookie：owner 是账号的 uid，nil 是没登录时的；手机上没记着这个账号时没有
+    func cookies(of owner: Int?) -> [SiteCookie] {
+        guard let owner else { return stored.loggedOutCookies }
+        return stored.find(owner)?.cookies ?? []
+    }
+
+    /// 改 owner 的 Cookie；手机上没记着这个账号时不改
+    func updateCookies(of owner: Int?, _ change: ([SiteCookie]) -> [SiteCookie]) {
+        var next = stored
+        if let owner {
+            guard var account = stored.find(owner) else { return }
+            account.cookies = change(account.cookies)
+            next = stored.replacing(account)
+        } else {
+            next.loggedOutCookies = change(stored.loggedOutCookies)
+        }
+        set(next)
+    }
+
+    /// 换上 uid 这个账号的新站点令牌；手机上没记着它时不换
+    func updateTokens(of uid: Int, _ tokens: SiteTokens) {
+        guard var account = stored.find(uid) else { return }
+        account.tokens = tokens
+        set(stored.replacing(account))
+    }
 
     /// 身份变了（登录、退出、换账号）时马上调 action，参数是新的身份
     func followIdentity(_ action: @escaping (Identity) -> Void) {
@@ -154,10 +179,10 @@ public final class SessionStore: ObservableObject {
         }
     }
 
-    /// 登录成功：user 用 webData 这套网页数据登录着，没记着时加到最后，记着时换上这次的登录，再换成当前账号
-    func signIn(_ user: CurrentUser, webData: UUID?) {
+    /// 登录成功：user 带着这次登录的 cookies 和 tokens，没记着时加到最后，记着时换上这次的登录，再换成当前账号
+    func signIn(_ user: CurrentUser, cookies: [SiteCookie], tokens: SiteTokens) {
         logins += 1
-        let account = AccountRecord(uid: user.uid, name: user.name, level: user.level, admin: user.admin, expired: false, webData: webData)
+        let account = AccountRecord(uid: user.uid, name: user.name, level: user.level, admin: user.admin, expired: false, cookies: cookies, tokens: tokens)
         let known = stored.find(user.uid) != nil
         var next = known ? stored.replacing(account) : stored
         if !known { next.list.append(account) }
@@ -173,14 +198,17 @@ public final class SessionStore: ObservableObject {
         set(next)
     }
 
-    /// 不再记着 uid 这个账号；它是当前账号时，selectNext 为 true 换成剩下的第一个，否则变成没登录。返回去掉的那个，没记着时为 nil
+    /// 不再记着 uid 这个账号，连同它的登录；它是当前账号时换成剩下的第一个，没有了就是没登录。返回去掉的那个，没记着时为 nil
     @discardableResult
-    func remove(_ uid: Int, selectNext: Bool) -> AccountRecord? {
+    func remove(_ uid: Int) -> AccountRecord? {
         guard let removed = stored.find(uid) else { return nil }
-        let left = stored.list.filter { $0.uid != uid }
-        let wasCurrent = stored.current == uid
-        if wasCurrent { logins += 1 }
-        set(Accounts(list: left, current: wasCurrent ? (selectNext ? left.first?.uid : nil) : stored.current))
+        var next = stored
+        next.list = stored.list.filter { $0.uid != uid }
+        if stored.current == uid {
+            logins += 1
+            next.current = next.list.first?.uid
+        }
+        set(next)
         return removed
     }
 
@@ -210,8 +238,8 @@ public final class SessionStore: ObservableObject {
         guard next != stored else { return }
         let before = session
         stored = next
-        session = next.session
-        accounts = next.shown
+        if session != next.session { session = next.session }
+        if accounts != next.shown { accounts = next.shown }
         if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: accountsKey) }
         if session.identity != before.identity { identityFollowers.forEach { $0(session.identity) } }
         if session.user?.uid != before.user?.uid { loginFollowers.forEach { $0(session.user?.uid) } }

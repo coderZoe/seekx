@@ -1,6 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
-import WebKit
 
 private let httpNotFound = 404
 /// 读网页时的 Accept，和 app 里的网页打开站点页面时发的一样（2026-12-07 实测）
@@ -21,83 +20,111 @@ struct SiteReply {
     func header(_ name: String) -> String? { response.value(forHTTPHeaderField: name) }
 }
 
-/// 一套网页数据上的访问：这套网页数据和它的 Cookie、发写请求要带的站点令牌，和被 Cloudflare 拦下时在这套网页数据里过验证的 `ChallengePass`。
-/// 账号的访问用账号那套网页数据、令牌存在本机；一次登录的访问用只在内存里的一套、令牌也只在内存里，登录成了由 `Login` 交给账号
+/// 一个身份的访问：它带的 Cookie、发写请求要带的站点令牌，和被 Cloudflare 拦下时过验证的 `ChallengePass`。
+/// 账号的访问 Cookie 和令牌存在账号记录里；一次登录的访问都只在内存里，登录成了由 `Login` 交给账号。challenge 为 nil 的访问被拦下时不过验证
 final class WebSession {
-    let store: WKWebsiteDataStore
-    let cookies: SiteCookies
+    let cookies: any CookieStorage
     let tokens: SessionTokens
-    private let challenge: ChallengePass
+    private let challenge: ChallengePass?
 
-    /// 换了账号或登录结束了，这一套不再用了
+    /// 换了账号或登录结束了，这个访问不再用了
     private(set) var closed = false
 
-    init(store: WKWebsiteDataStore, tokens: SessionTokens, challenge: ChallengePass) {
-        self.store = store
-        cookies = SiteCookies(store.httpCookieStore)
+    init(cookies: any CookieStorage, tokens: SessionTokens, challenge: ChallengePass?) {
+        self.cookies = cookies
         self.tokens = tokens
         self.challenge = challenge
     }
 
-    /// 在 sentAt 发出的请求被 Cloudflare 拦下了：打开 url 过验证；这一套不再用了时不过
+    /// 在 sentAt 发出的请求被 Cloudflare 拦下了：打开 url 过验证；这个访问不再用了、或者不过验证时抛出
     func pass(_ url: URL, sentAt: ContinuousClock.Instant) async throws {
         if closed { throw DataError.site(accountSwitched) }
+        guard let challenge else { throw DataError.site(stillChallenged) }
         try await challenge.pass(url, sentAt: sentAt)
     }
 
-    /// 不再用这一套：之后的写请求不再发出，正在过的验证停下
+    /// 不再用这个访问：之后的写请求不再发出，正在过的验证停下
     func close() {
         closed = true
-        challenge.stop()
+        challenge?.stop()
     }
 }
 
-/// 访问站点：读和写都由 app 直接发，带上站点网页发同样请求时浏览器会带的请求头；被 Cloudflare 拦下时在这套网页数据里过验证，过了再发一次。
-/// 每个请求发出前都先领名额。默认在当前账号那套网页数据上（`session`），登录时在这次登录自己的访问上（`openSignIn`）；一个请求从发出到收到 Cookie 都用发出时的那一套
+/// 一个访问用的站点令牌：账号的换了新令牌就存进账号记录，一次登录的只留在这次登录的内存里，登录成了才交给账号
+final class SessionTokens {
+    private(set) var current: SiteTokens
+    private let save: (SiteTokens) -> Void
+
+    init(_ current: SiteTokens, save: @escaping (SiteTokens) -> Void) {
+        self.current = current
+        self.save = save
+    }
+
+    /// 只在内存里的一份，开始时什么令牌都没有
+    static func inMemory() -> SessionTokens {
+        SessionTokens(SiteTokens()) { _ in }
+    }
+
+    /// 换成 next
+    func update(_ next: SiteTokens) {
+        current = next
+        save(next)
+    }
+}
+
+/// 访问站点：读和写都由 app 直接发，带上站点网页发同样请求时浏览器会带的请求头；被 Cloudflare 拦下时在临时网页里过验证，过了再发一次。
+/// 每个请求发出前都先领名额。默认用当前身份的访问（`session`），登录时用这次登录自己的访问（`openSignIn`）；一个请求从发出到收到 Cookie 都用发出时的那一个
 final class SiteClient {
     private let webViews: WebViews
-    private let webData: WebData
-    private let tokens: SiteTokenStore
+    private let sessionStore: SessionStore
     private let pacer: RequestPacer
     private let verification: HumanVerification
     private let connections: Connections
 
-    /// 现在这套网页数据上的访问，换账号时整套换掉
+    /// 当前身份的访问，换账号时整个换掉
     private(set) var session: WebSession
 
-    init(webViews: WebViews, webData: WebData, tokens: SiteTokenStore, pacer: RequestPacer, verification: HumanVerification, connections: Connections) {
+    init(webViews: WebViews, sessionStore: SessionStore, pacer: RequestPacer, verification: HumanVerification, connections: Connections) {
         self.webViews = webViews
-        self.webData = webData
-        self.tokens = tokens
+        self.sessionStore = sessionStore
         self.pacer = pacer
         self.verification = verification
         self.connections = connections
-        session = Self.session(webData.store(webData.selected), tokens.session(webData.selected), webViews, pacer, verification)
+        session = Self.open(sessionStore.session.account?.uid, sessionStore, webViews, pacer, verification)
     }
 
-    /// 换成 id 这套网页数据（账号的，nil 是默认那套）：之后的请求和新建的站点网页都用它；返回原来那一套的访问，由调用的地方关掉
-    func use(_ id: UUID?) -> WebSession {
+    /// 换成 owner 的访问（账号的 uid，nil 是没登录）：之后的请求都用它；返回原来那个访问，由调用的地方关掉
+    func use(_ owner: Int?) -> WebSession {
         let old = session
-        webData.selected = id
-        session = open(id)
+        session = Self.open(owner, sessionStore, webViews, pacer, verification)
         return old
     }
 
-    /// id 这套网页数据（账号的，nil 是默认那套）上的访问，用完由调用的地方关掉
-    func open(_ id: UUID?) -> WebSession {
-        Self.session(webData.store(id), tokens.session(id), webViews, pacer, verification)
-    }
-
-    /// 一次登录自己的访问：网页数据和令牌都只在内存里，登录结束跟着消失，用完由调用的地方关掉
+    /// 一次登录自己的访问：Cookie 和令牌都只在内存里，登录结束跟着消失，用完由调用的地方关掉
     func openSignIn() -> WebSession {
-        Self.session(webData.signInStore(), .inMemory(), webViews, pacer, verification)
+        let cookies = MemoryCookies()
+        return WebSession(cookies: cookies, tokens: .inMemory(), challenge: challenge(for: cookies))
     }
 
-    private static func session(_ store: WKWebsiteDataStore, _ tokens: SessionTokens, _ webViews: WebViews, _ pacer: RequestPacer, _ verification: HumanVerification) -> WebSession {
-        WebSession(store: store, tokens: tokens, challenge: ChallengePass(webViews: webViews, pacer: pacer, verification: verification, store: store))
+    /// 只带着 cookies 的访问：Cookie 和令牌都只在内存里，被 Cloudflare 拦下时不过验证；用完由调用的地方关掉
+    func openInMemory(_ cookies: [SiteCookie]) -> WebSession {
+        WebSession(cookies: MemoryCookies(cookies), tokens: .inMemory(), challenge: nil)
     }
 
-    /// 读取一个地址，在后台用 parse 解析。on 是在哪一套网页数据上读，默认当前这一套
+    private func challenge(for cookies: any CookieStorage) -> ChallengePass {
+        ChallengePass(webViews: webViews, pacer: pacer, verification: verification, cookies: cookies)
+    }
+
+    private static func open(_ owner: Int?, _ sessionStore: SessionStore, _ webViews: WebViews, _ pacer: RequestPacer, _ verification: HumanVerification) -> WebSession {
+        let cookies = AccountCookies(owner: owner, sessionStore: sessionStore)
+        let tokens = owner.flatMap(sessionStore.account).map { account in
+            SessionTokens(account.tokens) { [weak sessionStore] in sessionStore?.updateTokens(of: account.uid, $0) }
+        }
+        let challenge = ChallengePass(webViews: webViews, pacer: pacer, verification: verification, cookies: cookies)
+        return WebSession(cookies: cookies, tokens: tokens ?? .inMemory(), challenge: challenge)
+    }
+
+    /// 读取一个地址，在后台用 parse 解析。on 是用哪个访问读，默认当前这个
     func read<T: Sendable>(_ address: SiteAddress, on: WebSession? = nil, parse: @escaping @Sendable (String) throws -> T) async throws -> T {
         let text = try await get(address, on: on ?? session)
         return try await parsed(text, parse)
@@ -122,13 +149,13 @@ final class SiteClient {
         throw DataError.site("站点暂时无法访问")
     }
 
-    /// 发写请求，返回站点的回复，由调用的地方解析。on 是在哪一套网页数据上发，默认当前这一套
+    /// 发写请求，返回站点的回复，由调用的地方解析。on 是用哪个访问发，默认当前这个
     func post(_ request: SiteRequest, on: WebSession? = nil) async throws -> String {
         try await send(request, on: on).text
     }
 
     /// 和 `post` 一样发写请求，连状态码一起返回，给按状态码判断成没成的写操作用。照站点网页带上请求头、签名和令牌，回复里给了新令牌就存下；
-    /// 被限速拒绝时不重发；这一套网页数据已经不用了时不发出
+    /// 被限速拒绝时不重发；这个访问已经不用了时不发出
     func send(_ request: SiteRequest, on: WebSession? = nil) async throws -> SiteReply {
         let on = on ?? session
         if on.closed { throw DataError.site(accountSwitched) }
@@ -160,7 +187,7 @@ final class SiteClient {
         return try body(try await exchange(on, request, retries: readRetries, followRedirects: true, page: address.isPage))
     }
 
-    /// 发出去，page 表示打开的是网页；被 Cloudflare 拦下时在 on 这套网页数据里打开这个地址过验证，过了再发一次，还被拦下就报错。
+    /// 发出去，page 表示打开的是网页；被 Cloudflare 拦下时由 on 打开这个地址过验证，过了再发一次，还被拦下就报错。
     /// 被站点限速拒绝时让名额减速再发，最多 retries 次
     private func exchange(_ on: WebSession, _ request: URLRequest, retries: Int, followRedirects: Bool, page: Bool) async throws -> SiteReply {
         let sentAt = ContinuousClock.now
@@ -190,7 +217,7 @@ final class SiteClient {
         throw DataError.busy
     }
 
-    /// 发原生请求：带上网页的浏览器标识，每一跳领到名额再发，Cookie 用这套网页数据的（见 `transfer`）。
+    /// 发原生请求：带上网页的浏览器标识，每一跳领到名额再发，Cookie 用这个访问的（见 `transfer`）。
     /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过），经连接库发的照系统加的补上（`LibraryHeaders`）
     private func execute(_ request: URLRequest, on: WebSession, followRedirects: Bool, page: Bool) async throws -> SiteReply {
         var request = request
@@ -210,14 +237,14 @@ final class SiteClient {
 
     /// 发出去，照浏览器的规则跟着跳转：每一跳发出前先调 before（站点请求在这里领名额），带上 cookies 里该带的 Cookie、收下回复里的
     /// （cookies 为 nil 时一概不带不收）；站点把请求跳去禁止扫描的提醒页时不跟过去，报站点的原话。follows 为 false 时不跟着跳，交回跳转的回复
-    func transfer(_ request: URLRequest, cookies: SiteCookies?, follows: Bool, before: () async throws -> Void = {}) async throws -> (Data, HTTPURLResponse) {
+    func transfer(_ request: URLRequest, cookies: (any CookieStorage)?, follows: Bool, before: () async throws -> Void = {}) async throws -> (Data, HTTPURLResponse) {
         var request = request
         for _ in 0...redirectLimit {
             try await before()
             guard let url = request.url else { throw URLError(.badURL) }
-            if let cookies { request.setValue(await cookies.header(for: url), forHTTPHeaderField: "Cookie") }
+            if let cookies { request.setValue(cookies.header(for: url), forHTTPHeaderField: "Cookie") }
             let (data, http) = try await send(request)
-            if let cookies { await cookies.save(from: http, for: url) }
+            cookies?.save(from: http, for: url)
             guard let location = http.redirectLocation else { return (data, http) }
             if NodeSeek.scanBlocked(location) != nil { throw DataError.site(NodeSeek.scanWarning) }
             guard follows, let next = request.redirected(to: location, status: http.statusCode) else { return (data, http) }
@@ -254,10 +281,9 @@ final class SiteClient {
         return form.multipart()
     }
 
-    /// 发往站点以外（NodeImage 图床、开奖用的 drand）的请求，带网页的浏览器标识；sendsCookies 为 true 时（图床）带上现在这套网页数据的 Cookie、
-    /// 收下回复里的 Cookie，为 false 时（drand）一概不带不收。不领站点的名额，也不过站点的人机验证。返回状态码和回复的文字
-    func outside(_ request: URLRequest, sendsCookies: Bool) async throws -> (code: Int, text: String) {
-        let cookies = sendsCookies ? session.cookies : nil
+    /// 发往站点以外（NodeImage 图床、开奖用的 drand）的请求，带网页的浏览器标识；带上 cookies 里该带的、收下回复里的，为 nil 时一概不带不收。
+    /// 不领站点的名额，也不过站点的人机验证。返回状态码和回复的文字
+    func outside(_ request: URLRequest, cookies: (any CookieStorage)? = nil) async throws -> (code: Int, text: String) {
         var request = request
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
         let (data, http) = try await transfer(request, cookies: cookies, follows: true)
