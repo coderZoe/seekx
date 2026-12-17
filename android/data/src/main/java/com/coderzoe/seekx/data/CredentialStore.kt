@@ -37,5 +37,11 @@ internal class CredentialStore(context: Context) {
         secrets.remove(entry(uid))
     }
 
+    /** 只留 except 这几个账号记住的，别的都删掉 */
+    fun removeAll(except: Set<Long>) {
+        val kept = except.mapTo(HashSet(), ::entry)
+        secrets.entries().filterNot { it in kept }.forEach(secrets::remove)
+    }
+
     private fun entry(uid: Long) = ENTRY_PREFIX + uid
 }

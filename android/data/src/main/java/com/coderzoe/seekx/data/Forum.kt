@@ -28,7 +28,7 @@ class Forum(context: Context) {
     private val siteTokens = SiteTokenStore(context)
 
     /** 每个账号一套的网页数据，一开始用当前账号那一套 */
-    private val webData = WebData(context, siteTokens).apply { selected = sessionStore.webData }
+    private val webData = WebData().apply { selected = sessionStore.webData }
 
     /** app 的请求走哪条路：免代理直连、App 代理还是照系统网络 */
     private val connections = Connections(DirectConnection(OkHttpClient()), AppProxy(scope), scope)

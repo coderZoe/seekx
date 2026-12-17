@@ -11,6 +11,7 @@ import com.coderzoe.seekx.core.SiteAddress
 import com.coderzoe.seekx.core.SiteRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -32,25 +33,26 @@ internal class SiteReply(val code: Int, val text: String, val challenged: Boolea
 
 /**
  * 一个访问：它收发的 Cookie、发写请求要带的站点令牌、带这份 Cookie 的请求客户端，和被 Cloudflare 拦下时过验证的 [ChallengePass]。
- * 账号的访问用账号那套网页数据、令牌存在本机；一次原生登录的访问 Cookie 和令牌都只在内存里，登录成了由 [Login] 交给账号
+ * 账号的访问用账号那套网页数据、令牌存在本机；一次原生登录的访问 Cookie 和令牌都只在内存里，登录成了由 [Login] 交给账号。
+ * challenge 为 null 的访问被拦下时不过验证
  */
-internal class WebSession(val cookies: SessionCookies, val tokens: SessionTokens, val http: OkHttpClient, private val challenge: ChallengePass) {
+internal class WebSession(val cookies: SessionCookies, val tokens: SessionTokens, val http: OkHttpClient, private val challenge: ChallengePass?) {
     val noRedirects: OkHttpClient by lazy { http.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     /** 换了账号或登录结束了，这一套不再用了 */
     @Volatile var closed = false
         private set
 
-    /** 在 sentAt（[SystemClock.elapsedRealtime]）发出的请求被 Cloudflare 拦下了：打开 url 过验证；这一套不再用了时不过 */
+    /** 在 sentAt（[SystemClock.elapsedRealtime]）发出的请求被 Cloudflare 拦下了：打开 url 过验证；这一套不再用了、或者不过验证时抛出 */
     suspend fun pass(url: String, sentAt: Long) {
         if (closed) throw SiteError(ACCOUNT_SWITCHED)
-        challenge.pass(url, sentAt)
+        (challenge ?: throw SiteError(STILL_CHALLENGED)).pass(url, sentAt)
     }
 
     /** 不再用这一套：之后的写请求不再发出，正在过的验证停下 */
     suspend fun close() {
         closed = true
-        challenge.stop()
+        challenge?.stop()
     }
 }
 
@@ -115,13 +117,19 @@ internal class SiteClient(
     }
 
     /** name 这套网页数据（账号的，null 是默认那套）上的访问，用完由调用的地方关掉 */
-    fun open(name: String?): WebSession = session(WebViewCookieJar(webData.cookies(name)), tokens.session(name), name)
+    fun open(name: String?): WebSession = session(WebViewCookieJar(webData.cookies(name)), tokens.session(name), challenge(name))
 
     /** 一次原生登录自己的访问：Cookie 用 cookies（只在内存里），令牌只在内存里，过验证的网页在登录专用的那套网页数据里；用完由调用的地方关掉 */
-    fun openSignIn(cookies: SignInCookies): WebSession = session(cookies, SessionTokens.inMemory(), webData.signIn)
+    fun openSignIn(cookies: MemoryCookies): WebSession = session(cookies, SessionTokens.inMemory(), challenge(webData.signIn))
 
-    private fun session(cookies: SessionCookies, tokens: SessionTokens, pages: String?) =
-        WebSession(cookies, tokens, base.newBuilder().cookieJar(cookies).build(), ChallengePass(webViews, pacer, verification, pages))
+    /** 只带着 cookies 的访问：Cookie 和令牌都只在内存里，被 Cloudflare 拦下时不过验证；用完由调用的地方关掉 */
+    fun openInMemory(cookies: List<Cookie>): WebSession = session(MemoryCookies(cookies, passes = null), SessionTokens.inMemory(), challenge = null)
+
+    private fun session(cookies: SessionCookies, tokens: SessionTokens, challenge: ChallengePass?) =
+        WebSession(cookies, tokens, base.newBuilder().cookieJar(cookies).build(), challenge)
+
+    /** 在 pages 这套网页数据里过验证 */
+    private fun challenge(pages: String?) = ChallengePass(webViews, pacer, verification, pages)
 
     /** 读取一个地址，在后台线程用 parse 解析。on 是在哪一套网页数据上读，默认当前这一套 */
     suspend fun <T> read(address: SiteAddress, on: WebSession = session, parse: (String) -> T): T {

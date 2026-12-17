@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
 
 /** 自动登录时站点要两步验证码，给用户看的说明 */
 private const val NEEDS_OTP = "需要输入两步验证码"
@@ -59,12 +60,16 @@ class Login internal constructor(
     /** 登录着的账号刚失效时发出：站点页面说没登录，或者说登录的是别人 */
     val expired: SharedFlow<Unit> = sessionStore.expired
 
+    init {
+        removeUnowned()
+    }
+
     /**
      * 开始一次登录，用完要调用它的 destroy；uid 是要重新登录的手机上记着的账号，不是时为 null。
      * 登录成功后，账号密码这一路登录的记住或忘掉这个账号的密码（用别的方式时不动），换成这个账号，再调 onLoggedIn
      */
     fun openSignIn(uid: Long?, onLoggedIn: () -> Unit): SignIn {
-        val cookies = SignInCookies(webData.cookies(webData.signIn))
+        val cookies = MemoryCookies(emptyList(), webData.cookies(webData.signIn))
         val session = site.openSignIn(cookies)
         return SignIn(
             site,
@@ -77,7 +82,7 @@ class Login internal constructor(
                 val id = account.user.uid
                 withContext(Dispatchers.IO) { if (submitted.remember) credentials.save(id, submitted.credentials) else credentials.clear(id) }
             }
-            signedIn(account, cookies.received, session.tokens.current)
+            signedIn(account, cookies.current, session.tokens.current)
             onLoggedIn()
         }
     }
@@ -113,56 +118,69 @@ class Login internal constructor(
     }
 
     /**
-     * 退出登录：只退当前账号，不再记着它，连同它那套网页数据和记住的密码；本机的浏览历史、草稿、账号设置照旧留着，后台让站点结束这次登录。
-     * WebView 能分开多套时马上换成剩下的第一个账号；不能时清掉默认那套的 Cookie，再用记住的密码自动登录剩下的第一个，登录不了就留在没登录
+     * 退出登录：不再记着当前账号，删掉它记住的密码、站点令牌和网页数据里的东西，换成剩下的第一个账号，后台让站点结束这次登录；本机的浏览历史、草稿、账号设置照旧留着。
+     * WebView 不能分开多套时清空默认那套，再用记住的密码自动登录剩下的第一个，登录不了就留在没登录
      */
     fun logout() {
         val uid = sessionStore.session.value.account?.uid ?: return
         val removed = sessionStore.remove(uid, selectNext = webData.separate) ?: return
+        credentials.clear(uid)
+        siteTokens.discard(removed.webData)
         val leaving = site.use(sessionStore.webData)
         if (webData.separate) sessionStore.notifyLoginChanged()
         scope.launch {
-            endLogin(leaving)
             leaving.close()
-            withContext(Dispatchers.IO) { credentials.clear(uid) }
-            if (webData.separate) {
-                removed.webData?.let(webData::discard)
-            } else {
-                leaving.cookies.clear()
-                sessionStore.notifyLoginChanged()
-                sessionStore.accounts.value.firstOrNull()?.let { autoSignIn(it.user.uid) }
-            }
+            release(removed.webData)
+            if (webData.separate) return@launch
+            sessionStore.notifyLoginChanged()
+            sessionStore.accounts.value.firstOrNull()?.let { autoSignIn(it.user.uid) }
         }
     }
 
     /**
-     * 从手机上移除记着的 uid 这个账号：是当前账号时就是 [logout]；别的账号和退出登录一样，不再记着它，连同它那套网页数据和记住的密码，
-     * 后台让站点结束它的登录。WebView 不能分开多套时别的账号没有自己的登录，不用结束
+     * 从手机上移除记着的 uid 这个账号：是当前账号时就是 [logout]；别的账号不再记着它，删掉它记住的密码、站点令牌和网页数据里的东西，后台让站点结束它的登录。
+     * WebView 不能分开多套时别的账号在手机上没有登录
      */
     fun remove(uid: Long) {
         if (sessionStore.session.value.account?.uid == uid) return logout()
         val removed = sessionStore.remove(uid, selectNext = false) ?: return
-        val own = removed.webData?.takeIf { webData.separate }
-        scope.launch {
-            if (own != null) {
-                val leaving = site.open(own)
-                endLogin(leaving)
-                leaving.close()
-                webData.discard(own)
-            }
-            withContext(Dispatchers.IO) { credentials.clear(uid) }
-        }
+        credentials.clear(uid)
+        val own = removed.webData?.takeIf { webData.separate } ?: return
+        siteTokens.discard(own)
+        scope.launch { release(own) }
     }
 
-    /** 让站点结束 session 这一套网页数据上的登录，没成功只记日志：本机已经不记着这个账号了 */
-    private suspend fun endLogin(session: WebSession) {
+    /** 清空 name 这套网页数据，清空前复制它发往站点时带的 Cookie，在后台带着让站点结束这次登录 */
+    private suspend fun release(name: String?) {
+        val cookies = WebViewCookieJar(webData.cookies(name)).copy()
+        webData.empty(name)
+        scope.launch(SiteWork.prefetch("让站点结束这次登录")) { endLogin(cookies) }
+    }
+
+    /** 带着 cookies 让站点结束这次登录，没成功只记日志 */
+    private suspend fun endLogin(cookies: List<Cookie>) {
+        val session = site.openInMemory(cookies)
         try {
             site.post(NodeSeek.signOutRequest(), on = session)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Diagnostics.failed("让站点结束这次登录", e)
+        } finally {
+            session.close()
         }
+    }
+
+    /** 删掉手机上记着的账号以外的记住的密码、站点令牌和网页数据；WebView 不能分开多套、又没登录时清空默认那套 */
+    private fun removeUnowned() {
+        val records = sessionStore.records()
+        val owned = records.mapNotNullTo(HashSet()) { it.webData }
+        credentials.removeAll(except = records.mapTo(HashSet()) { it.uid })
+        siteTokens.removeAll(except = owned)
+        webData.removeAll(except = owned)
+        if (webData.separate || sessionStore.session.value.account != null) return
+        siteTokens.discard(null)
+        scope.launch { webData.empty(null) }
     }
 
     /** uid 这个账号记住的账号密码，没有时返回 null */

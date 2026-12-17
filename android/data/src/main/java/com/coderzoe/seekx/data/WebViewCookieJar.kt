@@ -9,9 +9,11 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** 站点首页：站点的 Cookie 按它读写 */
 private const val SITE_ROOT = "${NodeSeek.BASE_URL}/"
+private val SITE_URL = SITE_ROOT.toHttpUrl()
 
 /** 一个访问（[WebSession]）收发的 Cookie：OkHttp 用，app 退到后台时写进磁盘，退出登录时清空 */
 internal interface SessionCookies : CookieJar {
@@ -42,6 +44,9 @@ internal class WebViewCookieJar(private val manager: CookieManager) : SessionCoo
         manager.flush()
     }
 
+    /** 发往站点首页时带的 Cookie，复制一份 */
+    fun copy(): List<Cookie> = loadForRequest(SITE_URL)
+
     /** 站点的 Cookie，Set-Cookie 的写法、带有效期等属性（要 [androidx.webkit.WebViewFeature.GET_COOKIE_INFO]） */
     suspend fun siteCookies(): List<String> = withContext(Dispatchers.Main) { CookieManagerCompat.getCookieInfo(manager, SITE_ROOT) }
 
@@ -56,22 +61,22 @@ internal class WebViewCookieJar(private val manager: CookieManager) : SessionCoo
 }
 
 /**
- * 一次原生登录收发的 Cookie：站点给的只记在这次登录的内存里，连同有效期，登录成了照原样交给账号（[received]）。
- * 发请求时另外带上 pages（登录专用那套网页数据）里的，那是过 Cloudflare 验证的后台网页拿到的通行凭证，不属于账号，不交出去
+ * 只记在内存里的 Cookie：从 initial 开始，站点回复给的连同有效期一起记下，不写进任何一套网页数据。
+ * passes 是过 Cloudflare 验证的后台网页所在的那套网页数据，发请求时另外带上它里面这里没有的
  */
-internal class SignInCookies(private val pages: CookieManager) : SessionCookies {
-    private val kept = mutableListOf<Cookie>()
+internal class MemoryCookies(initial: List<Cookie>, private val passes: CookieManager?) : SessionCookies {
+    private val kept = initial.toMutableList()
 
-    /** 这次登录收到、还没过期的站点 Cookie，Set-Cookie 的写法 */
-    val received: List<String>
+    /** 记着、还没过期的 Cookie，Set-Cookie 的写法 */
+    val current: List<String>
         get() = synchronized(kept) { kept.filter { it.expiresAt > System.currentTimeMillis() }.map(Cookie::toString) }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         val now = System.currentTimeMillis()
         val own = synchronized(kept) { kept.filter { it.expiresAt > now && it.matches(url) } }
         val names = own.mapTo(HashSet()) { it.name }
-        val passes = pages.getCookie(url.toString()).orEmpty().split(';').mapNotNull { Cookie.parse(url, it.trim()) }
-        return own + passes.filter { it.name !in names }
+        val passed = passes?.getCookie(url.toString()).orEmpty().split(';').mapNotNull { Cookie.parse(url, it.trim()) }
+        return own + passed.filter { it.name !in names }
     }
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) = synchronized(kept) {

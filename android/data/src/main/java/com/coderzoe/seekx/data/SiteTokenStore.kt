@@ -21,9 +21,18 @@ internal class SiteTokenStore(context: Context) {
         saved.edit().putString(key(webData, SECURITY), tokens.security).putString(key(webData, CSRF), tokens.csrf).apply()
     }
 
-    /** 不再用的一套网页数据，它的令牌一起删掉 */
-    fun discard(webData: String) {
+    /** 删掉 webData 这套网页数据的令牌 */
+    fun discard(webData: String?) {
         saved.edit().remove(key(webData, SECURITY)).remove(key(webData, CSRF)).apply()
+    }
+
+    /** 删掉 except 以外每一套账号网页数据的令牌，默认那套的不动 */
+    fun removeAll(except: Set<String>) {
+        val names = saved.all.keys.mapTo(HashSet()) { it.substringBefore('/') } - except - DEFAULT
+        if (names.isEmpty()) return
+        val edit = saved.edit()
+        names.forEach { edit.remove(key(it, SECURITY)).remove(key(it, CSRF)) }
+        edit.apply()
     }
 
     /** webData 这套网页数据上的访问用的令牌：读的是本机存的，换了新令牌就存下 */

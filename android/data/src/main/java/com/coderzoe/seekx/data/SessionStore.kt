@@ -81,6 +81,9 @@ internal class SessionStore(context: Context) {
     /** 手机上记着的这个账号，没有时为 null */
     fun account(uid: Long): AccountRecord? = synchronized(lock) { stored.find(uid) }
 
+    /** 手机上记着的每个账号 */
+    fun records(): List<AccountRecord> = synchronized(lock) { stored.list }
+
     /** 登录着的账号；没登录或登录已失效时抛出 [LoginRequiredException]，没登录时 message 是给用户看的原因 */
     fun requireUser(message: String): CurrentUser = when (val now = state.value) {
         is SessionState.LoggedIn -> now.user
