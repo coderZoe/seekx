@@ -61,7 +61,7 @@ public final class MessageNotifications: NSObject, ObservableObject, UNUserNotif
             if alert.items.isEmpty || muted.contains(alert.kind) {
                 center.removeDeliveredNotifications(withIdentifiers: [alert.kind.identifier])
             } else if alert.fresh > 0 {
-                await post(alert.kind, alert.content(contents))
+                await post(alert, alert.content(contents))
             }
         }
         await updateBadge()
@@ -93,7 +93,9 @@ public final class MessageNotifications: NSObject, ObservableObject, UNUserNotif
         Task { await updateBadge() }
     }
 
-    private func post(_ kind: InboxKind, _ content: NotificationContent) async {
+    /// 发出 alert 这一种的通知，发出去了记下提醒过
+    private func post(_ alert: InboxAlert, _ content: NotificationContent) async {
+        let kind = alert.kind
         let notification = UNMutableNotificationContent()
         notification.title = content.title
         notification.body = content.body
@@ -107,6 +109,7 @@ public final class MessageNotifications: NSObject, ObservableObject, UNUserNotif
         let request = UNNotificationRequest(identifier: kind.identifier, content: notification, trigger: nil)
         do {
             try await center.add(request)
+            forum.inboxAlerts.markAlerted(alert)
         } catch {
             Diagnostics.failed("发通知", error)
         }

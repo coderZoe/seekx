@@ -49,11 +49,13 @@ public enum AlertItem: Sendable {
     }
 }
 
-/// 一种消息要提醒的：items 是还没看、也没在 app 里见过的，从新到旧，空的时候这一种的通知该收掉；fresh 是其中还没提醒过的条数，为 0 时不用再响
+/// 一种消息要提醒的：items 是还没看、也没在 app 里见过的，从新到旧，空的时候这一种的通知该收掉；fresh 是其中还没提醒过的条数，为 0 时不用再响。
+/// owner 是查的时候登录着的账号
 public struct InboxAlert: Sendable {
     public let kind: InboxKind
     public let items: [AlertItem]
     public let fresh: Int
+    let owner: Int
 }
 
 /// 系统通知要提醒什么，只管当前账号：app 不在前台时由后台定时调 `check`，向站点查一次未读数，等变了的列表重取完，挑出没看过的消息；
@@ -75,7 +77,7 @@ public final class InboxAlerts {
         self.sessionStore = sessionStore
     }
 
-    /// 查一次新消息：app 在前台、没登录或者查不到时返回 nil；查到时返回列表取到了的每种消息要提醒的，并记下这些提醒过了
+    /// 查一次新消息：app 在前台、没登录或者查不到时返回 nil；查到时返回列表取到了的每种消息要提醒的，哪一种的通知发出去了再调 `markAlerted`
     public func check() async -> [InboxAlert]? {
         guard !foreground, let uid = sessionStore.user?.uid else { return nil }
         let owner = sessionStore.identity
@@ -84,14 +86,17 @@ public final class InboxAlerts {
         let now = unseen()
         let seen = stored(seenKey, uid)
         let sent = stored(sentKey, uid)
-        let alerts = now.items.map { kind, items in
-            let shown = items.filter { !seen.contains($0.key) }
-            return InboxAlert(kind: kind, items: shown, fresh: shown.filter { !sent.contains($0.key) }.count)
-        }
-        let alerted = alerts.flatMap { $0.items.map(\.key) }
         store(seenKey, uid, seen.filter(now.keeps))
-        store(sentKey, uid, sent.union(alerted).filter(now.keeps))
-        return alerts
+        store(sentKey, uid, sent.filter(now.keeps))
+        return now.items.map { kind, items in
+            let shown = items.filter { !seen.contains($0.key) }
+            return InboxAlert(kind: kind, items: shown, fresh: shown.filter { !sent.contains($0.key) }.count, owner: uid)
+        }
+    }
+
+    /// alert 这一种的通知发出去了：记下里面的消息提醒过了
+    public func markAlerted(_ alert: InboxAlert) {
+        store(sentKey, alert.owner, stored(sentKey, alert.owner).union(alert.items.map(\.key)))
     }
 
     /// app 在前台期间运行：现在没看过的都记成见过，之后通知列表、私信列表每变一次再记一次；所在的任务取消时停下

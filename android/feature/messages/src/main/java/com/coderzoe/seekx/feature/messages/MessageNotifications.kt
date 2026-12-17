@@ -120,6 +120,7 @@ class MessageNotifications(private val context: Context, private val forum: Foru
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         manager.notify(alert.kind.notificationId, notification)
+        forum.inboxAlerts.markAlerted(alert)
     }
 
     private fun build(kind: InboxKind, content: NotificationContent, avatar: Bitmap?): NotificationCompat.Builder =

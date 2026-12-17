@@ -47,8 +47,11 @@ sealed interface AlertItem {
     }
 }
 
-/** 一种消息要提醒的：items 是还没看、也没在 app 里见过的，从新到旧，空的时候这一种的通知该收掉；fresh 是其中还没提醒过的条数，为 0 时不用再响 */
-class InboxAlert internal constructor(val kind: InboxKind, val items: List<AlertItem>, val fresh: Int)
+/**
+ * 一种消息要提醒的：items 是还没看、也没在 app 里见过的，从新到旧，空的时候这一种的通知该收掉；fresh 是其中还没提醒过的条数，为 0 时不用再响。
+ * owner 是查的时候登录着的账号
+ */
+class InboxAlert internal constructor(val kind: InboxKind, val items: List<AlertItem>, val fresh: Int, internal val owner: Long)
 
 /**
  * 系统通知要提醒什么，只管当前账号：app 不在前台时由后台定时调 [check]，向站点查一次未读数，等变了的列表重取完，挑出没看过的消息；
@@ -85,7 +88,7 @@ class InboxAlerts internal constructor(
         }
     }
 
-    /** 查一次新消息：app 在前台、没登录或者查不到时返回 null；查到时返回列表取到了的每种消息要提醒的，并记下这些提醒过了。要在主线程调用 */
+    /** 查一次新消息：app 在前台、没登录或者查不到时返回 null；查到时返回列表取到了的每种消息要提醒的，哪一种的通知发出去了再调 [markAlerted]。要在主线程调用 */
     suspend fun check(): List<InboxAlert>? {
         if (foreground) return null
         val uid = sessionStore.user?.uid ?: return null
@@ -96,16 +99,20 @@ class InboxAlerts internal constructor(
         val marks = storage.preferencesOf(uid)
         val seen = marks.keys(SEEN_KEY)
         val sent = marks.keys(SENT_KEY)
-        val alerts = now.items.map { (kind, items) ->
-            val shown = items.filter { it.key !in seen }
-            InboxAlert(kind, shown, shown.count { it.key !in sent })
-        }
-        val alerted = alerts.flatMap { alert -> alert.items.map { it.key } }
         marks.edit()
             .putStringSet(SEEN_KEY, seen.filterTo(HashSet(), now::keeps))
-            .putStringSet(SENT_KEY, (sent + alerted).filterTo(HashSet(), now::keeps))
+            .putStringSet(SENT_KEY, sent.filterTo(HashSet(), now::keeps))
             .apply()
-        return alerts
+        return now.items.map { (kind, items) ->
+            val shown = items.filter { it.key !in seen }
+            InboxAlert(kind, shown, shown.count { it.key !in sent }, uid)
+        }
+    }
+
+    /** alert 这一种的通知发出去了：记下里面的消息提醒过了。要在主线程调用 */
+    fun markAlerted(alert: InboxAlert) {
+        val marks = storage.preferencesOf(alert.owner)
+        marks.edit().putStringSet(SENT_KEY, marks.keys(SENT_KEY) + alert.items.map { it.key }).apply()
     }
 
     /** app 在前台：现在没看过的都记成见过 */
