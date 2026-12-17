@@ -12,10 +12,9 @@ public final class Votes {
         try await site.read(NodeSeek.voteUrl(id)) { try NodeSeek.parseVote($0) }
     }
 
-    /// 投票，返回投票后的结果。投了不能改
-    public func cast(_ id: Int, optionIds: [Int]) async throws -> VoteInfo {
+    /// 投票：站点收下了就是投上了，投了不能改；投后的结果另外用 `load` 取
+    public func cast(_ id: Int, optionIds: [Int]) async throws {
         try NodeSeek.checkAccepted(try await site.post(NodeSeek.castVoteRequest(optionIds)))
-        return try await load(id)
     }
 
     /// 新建投票，返回投票编号，插进正文后发出才会显示。建了不能改

@@ -7,10 +7,9 @@ import com.coderzoe.seekx.core.VoteInfo
 class Votes internal constructor(private val site: SiteClient) {
     suspend fun load(id: Long): VoteInfo = site.read(NodeSeek.voteUrl(id), parse = NodeSeek::parseVote)
 
-    /** 投票，返回投票后的结果。投了不能改 */
-    suspend fun cast(id: Long, optionIds: List<Long>): VoteInfo {
+    /** 投票：站点收下了就是投上了，投了不能改；投后的结果另外用 [load] 取 */
+    suspend fun cast(id: Long, optionIds: List<Long>) {
         NodeSeek.checkAccepted(site.post(NodeSeek.castVoteRequest(optionIds)))
-        return load(id)
     }
 
     /** 新建投票，返回投票编号，插进正文后发出才会显示。建了不能改 */

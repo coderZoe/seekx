@@ -66,17 +66,21 @@ final class PostVotes: ObservableObject {
         confirming = nil
     }
 
-    /// 确认了提交
+    /// 确认了提交：站点收下了就是投上了，丢掉投票前的内容重新取结果；没收下时什么都不变
     func submit(_ id: Int) {
         confirming = nil
         let selection = state(id).selection
         guard !selection.isEmpty, !state(id).submitting else { return }
         states[id, default: VoteState()].submitting = true
         actions.launch { [weak self, votes] in
-            defer { self?.states[id]?.submitting = false }
-            let info = try await votes.cast(id, optionIds: Array(selection))
-            self?.states[id]?.info = info
-            self?.states[id]?.selection = []
+            do {
+                try await votes.cast(id, optionIds: Array(selection))
+            } catch {
+                self?.states[id]?.submitting = false
+                throw error
+            }
+            self?.states[id] = VoteState()
+            self?.load(id)
         }
     }
 

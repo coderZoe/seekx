@@ -50,17 +50,20 @@ internal class PostVotes(private val votes: Votes, private val scope: CoroutineS
         states[id] = current.copy(selection = selection)
     }
 
-    /** 提交前界面已经确认过，提交后不能修改 */
+    /** 提交前界面已经确认过，提交后不能修改：站点收下了就是投上了，丢掉投票前的内容重新取结果；没收下时什么都不变 */
     fun submit(id: Long) {
         val current = state(id)
         if (current.selection.isEmpty() || current.submitting) return
         states[id] = current.copy(submitting = true)
         actions.launch {
             try {
-                states[id] = state(id).copy(info = votes.cast(id, current.selection.toList()), selection = emptySet())
-            } finally {
+                votes.cast(id, current.selection.toList())
+            } catch (e: Exception) {
                 states[id] = state(id).copy(submitting = false)
+                throw e
             }
+            states[id] = VoteState()
+            load(id)
         }
     }
 }
