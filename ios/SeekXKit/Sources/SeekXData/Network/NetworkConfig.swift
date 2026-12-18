@@ -1,14 +1,6 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
 
-private let modeKey = "network.mode"
-private let nodesKey = "network.cloudflare.nodes"
-private let fixedKey = "network.cloudflare.fixed"
-private let bestKey = "network.cloudflare.best"
-
-/// 节点列表一开始的几个：NodeSeek 自己在 Cloudflare 上的地址（2026-12-02 在国外查到）。Cloudflare 的节点哪个站点都能连
-private let defaultNodes = ["104.26.10.72", "104.26.11.72", "172.67.70.75"]
-
 /// app 怎么连站点，存在本机的值写死，不跟着名字变
 public enum ConnectionMode: String, CaseIterable, Sendable {
     /// 免代理直连：手机设了系统代理时暂停，照系统网络
@@ -145,7 +137,7 @@ public final class NetworkConfig: ObservableObject {
     private let watch: NetworkWatch
     private let probe: SiteProbe
     private let proxySettings: ProxySettings
-    private let defaults = UserDefaults.standard
+    private let saved: NetworkSettings
     /// 正在给节点测速或者找更快的节点，这时不再开始另一次
     private var busy = false
     private var measuredAt: ContinuousClock.Instant?
@@ -155,14 +147,15 @@ public final class NetworkConfig: ObservableObject {
         self.watch = watch
         self.probe = probe
         self.proxySettings = proxySettings
-        let defaults = UserDefaults.standard
-        let addresses = defaults.string(forKey: nodesKey).map { $0.split(separator: ",").map(String.init) }.flatMap { $0.isEmpty ? nil : $0 } ?? defaultNodes
-        mode = defaults.string(forKey: modeKey).flatMap(ConnectionMode.init(rawValue:)) ?? .direct
+        let saved = NetworkSettings()
+        let addresses = saved.nodes
+        self.saved = saved
+        mode = saved.mode
         proxied = watch.proxied
         proxyServer = proxySettings.server
-        cloudflare = defaults.string(forKey: fixedKey).flatMap { addresses.contains($0) ? .fixed($0) : nil } ?? .auto
+        cloudflare = saved.fixed.flatMap { addresses.contains($0) ? .fixed($0) : nil } ?? .auto
         self.addresses = addresses
-        best = defaults.string(forKey: bestKey).flatMap { addresses.contains($0) ? $0 : nil }
+        best = saved.best.flatMap { addresses.contains($0) ? $0 : nil }
         connections.direct.onTrouble = { [weak self] in self?.onNodeTrouble() }
         watch.onProxiedChange = { [weak self] in
             guard let self else { return }
@@ -202,7 +195,7 @@ public final class NetworkConfig: ObservableObject {
     /// 选连法；还没存过 App 代理时选不了它，要先在代理服务器页存一个
     public func choose(_ mode: ConnectionMode) {
         if mode == .proxy, proxyServer == nil { return }
-        defaults.set(mode.rawValue, forKey: modeKey)
+        saved.mode = mode
         self.mode = mode
         measureIfDirect()
     }
@@ -221,7 +214,7 @@ public final class NetworkConfig: ObservableObject {
     }
 
     public func chooseCloudflare(_ choice: CloudflareChoice) {
-        if case .fixed(let address) = choice { defaults.set(address, forKey: fixedKey) } else { defaults.removeObject(forKey: fixedKey) }
+        if case .fixed(let address) = choice { saved.fixed = address } else { saved.fixed = nil }
         cloudflare = choice
     }
 
@@ -247,7 +240,7 @@ public final class NetworkConfig: ObservableObject {
         saveNodes(addresses.filter { !targets.contains($0) })
         if fixed != nil { chooseCloudflare(.auto) }
         if removedBest != nil {
-            defaults.removeObject(forKey: bestKey)
+            saved.best = nil
             best = nil
             pickBest()
         }
@@ -424,12 +417,12 @@ public final class NetworkConfig: ObservableObject {
 
     /// 自动优选用 address，记在本机
     private func keepBest(_ address: String) {
-        defaults.set(address, forKey: bestKey)
+        saved.best = address
         best = address
     }
 
     private func saveNodes(_ list: [String]) {
-        defaults.set(list.joined(separator: ","), forKey: nodesKey)
+        saved.nodes = list
         addresses = list
     }
 }

@@ -41,7 +41,7 @@ public enum AlertItem: Sendable {
     }
 
     /// 记在本机时的写法
-    fileprivate var key: String {
+    var key: String {
         switch self {
         case .notice(.comment(let notice)): commentMark + String(notice.commentId)
         case .notice(.system(let notice)): systemMark + String(notice.id)
@@ -69,7 +69,7 @@ public final class InboxAlerts {
     private let notices: Notices
     private let chats: Chats
     private let sessionStore: SessionStore
-    private let defaults = UserDefaults.standard
+    private let marks = AlertMarks()
 
     init(unread: Unread, notices: Notices, chats: Chats, sessionStore: SessionStore) {
         self.unread = unread
@@ -85,10 +85,9 @@ public final class InboxAlerts {
         guard await SiteWork.run(.poll("后台查看"), { await unread.sync() }) else { return nil }
         guard !foreground, sessionStore.identity == owner else { return nil }
         let now = unseen()
-        let seen = stored(seenKey, uid)
-        let sent = stored(sentKey, uid)
-        store(seenKey, uid, seen.filter(now.keeps))
-        store(sentKey, uid, sent.filter(now.keeps))
+        let seen = marks.seen(uid)
+        let sent = marks.sent(uid)
+        marks.save(uid, seen: seen.filter(now.keeps), sent: sent.filter(now.keeps))
         return now.items.map { kind, items in
             let shown = items.filter { !seen.contains($0.key) }
             return InboxAlert(kind: kind, items: shown, fresh: shown.filter { !sent.contains($0.key) }.count, owner: uid)
@@ -97,7 +96,7 @@ public final class InboxAlerts {
 
     /// alert 这一种的通知发出去了：记下里面的消息提醒过了
     public func markAlerted(_ alert: InboxAlert) {
-        store(sentKey, alert.owner, stored(sentKey, alert.owner).union(alert.items.map(\.key)))
+        marks.saveSent(alert.owner, marks.sent(alert.owner).union(alert.items.map(\.key)))
     }
 
     /// app 在前台期间运行：现在没看过的都记成见过，之后通知列表、私信列表每变一次再记一次；所在的任务取消时停下
@@ -113,9 +112,8 @@ public final class InboxAlerts {
     private func markSeen() {
         guard let uid = sessionStore.user?.uid else { return }
         let now = unseen()
-        let seen = stored(seenKey, uid).filter(now.keeps).union(now.items.flatMap { $0.1.map(\.key) })
-        store(seenKey, uid, seen)
-        store(sentKey, uid, stored(sentKey, uid).filter(now.keeps))
+        let seen = marks.seen(uid).filter(now.keeps).union(now.items.flatMap { $0.1.map(\.key) })
+        marks.save(uid, seen: seen, sent: marks.sent(uid).filter(now.keeps))
     }
 
     /// 现在没看过的消息：只有列表取到了的那几种；不知道的部分是列表没取到、未读数又不是 0 的，或者私信里内容没取到的对话
@@ -139,12 +137,32 @@ public final class InboxAlerts {
         }
         return Unseen(items: items, unknown: unknown)
     }
+}
 
-    private func stored(_ name: String, _ uid: Int) -> Set<String> {
+/// 每个账号记着的：在 app 里见过的、提醒过的消息，每条记成 `AlertItem.key`
+struct AlertMarks {
+    private let defaults = UserDefaults.standard
+
+    /// uid 这个账号在 app 里见过的
+    func seen(_ uid: Int) -> Set<String> { read(seenKey, uid) }
+
+    /// uid 这个账号提醒过的
+    func sent(_ uid: Int) -> Set<String> { read(sentKey, uid) }
+
+    func save(_ uid: Int, seen: Set<String>, sent: Set<String>) {
+        write(seenKey, uid, seen)
+        write(sentKey, uid, sent)
+    }
+
+    func saveSent(_ uid: Int, _ sent: Set<String>) {
+        write(sentKey, uid, sent)
+    }
+
+    private func read(_ name: String, _ uid: Int) -> Set<String> {
         Set(defaults.stringArray(forKey: AccountDefaults.key(name, uid)) ?? [])
     }
 
-    private func store(_ name: String, _ uid: Int, _ keys: Set<String>) {
+    private func write(_ name: String, _ uid: Int, _ keys: Set<String>) {
         defaults.set(keys.sorted(), forKey: AccountDefaults.key(name, uid))
     }
 }

@@ -21,16 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
-private const val PREFERENCES = "network"
-private const val MODE_KEY = "mode"
-private const val NODES_KEY = "cloudflare_nodes"
-private const val FIXED_KEY = "cloudflare_fixed"
-private const val BEST_KEY = "cloudflare_best"
-private const val NODE_SEPARATOR = ","
-
-/** 节点列表一开始的几个：NodeSeek 自己在 Cloudflare 上的地址（2026-12-02 在国外查到）。Cloudflare 的节点哪个站点都能连 */
-private val DEFAULT_NODES = listOf("104.26.10.72", "104.26.11.72", "172.67.70.75")
-
 private val IPV4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
 private const val OCTET_MAX = 255
 
@@ -103,14 +93,14 @@ class NodeRemoval internal constructor(internal val removed: List<IndexedValue<S
  * 以及测几个站点连不连得上。由这些算出 app 现在走的路，交给 [Connections]；自动优选时，打开 app、换了网络、直连的请求连不上时在后台测速换节点
  */
 class NetworkConfig internal constructor(context: Context, private val probe: SiteProbe, private val connections: Connections, private val scope: CoroutineScope) {
-    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val saved = NetworkSettings(context)
     private val watch = NetworkWatch(context)
     private val proxySettings = ProxySettings(context)
     private val direct = connections.direct
-    private val modeState = MutableStateFlow(readMode())
-    private val addressesState = MutableStateFlow(readNodes())
-    private val choiceState = MutableStateFlow(readChoice())
-    private val bestState = MutableStateFlow(preferences.getString(BEST_KEY, null)?.takeIf { it in addressesState.value })
+    private val modeState = MutableStateFlow(saved.mode)
+    private val addressesState = MutableStateFlow(saved.nodes)
+    private val choiceState = MutableStateFlow(saved.fixed?.takeIf { it in addressesState.value }?.let(CloudflareChoice::Fixed) ?: CloudflareChoice.Auto)
+    private val bestState = MutableStateFlow(saved.best?.takeIf { it in addressesState.value })
     private val resultsState = MutableStateFlow<Map<String, StepResult>>(emptyMap())
     private val measuringState = MutableStateFlow<Set<String>>(emptySet())
     private val siteState = MutableStateFlow(CheckedSite.entries.associateWith<CheckedSite, SiteStatus> { SiteStatus.Untested })
@@ -173,7 +163,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
     /** 选连法；还没存过 App 代理时选不了它，要先在代理服务器页存一个 */
     fun choose(mode: ConnectionMode) {
         if (mode == ConnectionMode.Proxy && proxySettings.server.value == null) return
-        preferences.edit().putString(MODE_KEY, mode.stored).apply()
+        saved.mode = mode
         modeState.value = mode
     }
 
@@ -189,9 +179,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         }
 
     fun chooseCloudflare(choice: CloudflareChoice) {
-        preferences.edit().apply {
-            if (choice is CloudflareChoice.Fixed) putString(FIXED_KEY, choice.address) else remove(FIXED_KEY)
-        }.apply()
+        saved.fixed = (choice as? CloudflareChoice.Fixed)?.address
         choiceState.value = choice
     }
 
@@ -220,7 +208,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         saveNodes(current - addresses)
         if (fixed != null) chooseCloudflare(CloudflareChoice.Auto)
         if (best != null) {
-            preferences.edit().remove(BEST_KEY).apply()
+            saved.best = null
             bestState.value = null
             pickBest()
         }
@@ -354,23 +342,14 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
 
     /** 自动优选用 address，记在本机 */
     private fun keepBest(address: String) {
-        preferences.edit().putString(BEST_KEY, address).apply()
+        saved.best = address
         bestState.value = address
     }
 
     private fun saveNodes(addresses: List<String>) {
-        preferences.edit().putString(NODES_KEY, addresses.joinToString(NODE_SEPARATOR)).apply()
+        saved.nodes = addresses
         addressesState.value = addresses
     }
-
-    private fun readNodes(): List<String> =
-        preferences.getString(NODES_KEY, null)?.split(NODE_SEPARATOR)?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() } ?: DEFAULT_NODES
-
-    private fun readChoice(): CloudflareChoice =
-        preferences.getString(FIXED_KEY, null)?.takeIf { it in addressesState.value }?.let(CloudflareChoice::Fixed) ?: CloudflareChoice.Auto
-
-    private fun readMode(): ConnectionMode =
-        preferences.getString(MODE_KEY, null)?.let { stored -> ConnectionMode.entries.firstOrNull { it.stored == stored } } ?: ConnectionMode.Direct
 
     private fun routeFor(mode: ConnectionMode, proxied: Boolean, choice: CloudflareChoice, auto: String, server: ProxyServer?): Route = when (mode) {
         ConnectionMode.Direct -> if (proxied || !supported) Route.System else Route.Direct(InetAddress.getByName((choice as? CloudflareChoice.Fixed)?.address ?: auto))
@@ -385,12 +364,4 @@ private val Route.mode: ConnectionMode
         is Route.Direct -> ConnectionMode.Direct
         is Route.Proxy -> ConnectionMode.Proxy
         Route.System -> ConnectionMode.System
-    }
-
-/** 连法存在本机的值：写死，不跟着代码里的名字变 */
-private val ConnectionMode.stored: String
-    get() = when (this) {
-        ConnectionMode.Direct -> "Direct"
-        ConnectionMode.Proxy -> "Proxy"
-        ConnectionMode.System -> "System"
     }

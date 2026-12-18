@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
-private const val IMAGE_HOST_SECRETS = "image-host"
-
 /** 论坛数据的入口：把各块业务组装起来，界面从这里拿到要用的那一块。要在主线程建：每个账号一套的网页数据只能在主线程打开 */
 class Forum(context: Context) {
     /** 本机数据先升到现在的格式，下面各块再去读 */
@@ -161,7 +159,7 @@ class Forum(context: Context) {
     val invites = Invites(site, sessionStore, wallet)
 
     /** 发帖和回复时上传图片用的图床 */
-    val images = ImageHost(context, site, SecretStore(context, IMAGE_HOST_SECRETS), sessionStore, scope)
+    val images = ImageHost(context, site, sessionStore, scope)
 
     /** 刷新过的图片地址和刷新了几次，界面把次数带进图片请求，刷新后正在显示的那张跟着换 */
     val imageVersions: StateFlow<Map<String, Int>> = siteImages.refreshed

@@ -1,6 +1,5 @@
 package com.coderzoe.seekx.data
 
-import android.content.SharedPreferences
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -62,9 +61,10 @@ class InboxAlerts internal constructor(
     private val notices: Notices,
     private val chats: Chats,
     private val sessionStore: SessionStore,
-    private val storage: AccountStorage,
+    storage: AccountStorage,
     scope: CoroutineScope,
 ) {
+    private val marks = AlertMarks(storage)
     private val process = ProcessLifecycleOwner.get().lifecycle
 
     /** 哪几种消息现在都看过了：列表取到了、里面没有没看的，这几种的通知可以收掉 */
@@ -96,13 +96,9 @@ class InboxAlerts internal constructor(
         if (!withContext(SiteWork.poll("后台查看")) { unread.sync() }) return null
         if (foreground || sessionStore.identity != owner) return null
         val now = unseen()
-        val marks = storage.preferencesOf(uid)
-        val seen = marks.keys(SEEN_KEY)
-        val sent = marks.keys(SENT_KEY)
-        marks.edit()
-            .putStringSet(SEEN_KEY, seen.filterTo(HashSet(), now::keeps))
-            .putStringSet(SENT_KEY, sent.filterTo(HashSet(), now::keeps))
-            .apply()
+        val seen = marks.seen(uid)
+        val sent = marks.sent(uid)
+        marks.save(uid, seen.filterTo(HashSet(), now::keeps), sent.filterTo(HashSet(), now::keeps))
         return now.items.map { (kind, items) ->
             val shown = items.filter { it.key !in seen }
             InboxAlert(kind, shown, shown.count { it.key !in sent }, uid)
@@ -111,20 +107,15 @@ class InboxAlerts internal constructor(
 
     /** alert 这一种的通知发出去了：记下里面的消息提醒过了。要在主线程调用 */
     fun markAlerted(alert: InboxAlert) {
-        val marks = storage.preferencesOf(alert.owner)
-        marks.edit().putStringSet(SENT_KEY, marks.keys(SENT_KEY) + alert.items.map { it.key }).apply()
+        marks.saveSent(alert.owner, marks.sent(alert.owner) + alert.items.map { it.key })
     }
 
     /** app 在前台：现在没看过的都记成见过 */
     private fun markSeen() {
         val uid = sessionStore.user?.uid ?: return
         val now = unseen()
-        val marks = storage.preferencesOf(uid)
-        val seen = marks.keys(SEEN_KEY).filterTo(HashSet(), now::keeps) + now.items.values.flatten().map { it.key }
-        marks.edit()
-            .putStringSet(SEEN_KEY, seen)
-            .putStringSet(SENT_KEY, marks.keys(SENT_KEY).filterTo(HashSet(), now::keeps))
-            .apply()
+        val seen = marks.seen(uid).filterTo(HashSet(), now::keeps) + now.items.values.flatten().map { it.key }
+        marks.save(uid, seen, marks.sent(uid).filterTo(HashSet(), now::keeps))
     }
 
     /** 现在没看过的消息：只有列表取到了的那几种；不知道的部分是列表没取到、未读数又不是 0 的，或者私信里内容没取到的对话 */
@@ -159,9 +150,29 @@ private class Unseen(val items: Map<InboxKind, List<AlertItem>>, private val unk
     fun keeps(key: String): Boolean = key in current || unknown.any(key::startsWith)
 }
 
+/** 每个账号记着的：在 app 里见过的、提醒过的消息，每条记成 [AlertItem.key] */
+internal class AlertMarks(private val storage: AccountStorage) {
+    /** uid 这个账号在 app 里见过的 */
+    fun seen(uid: Long): Set<String> = read(uid, SEEN_KEY)
+
+    /** uid 这个账号提醒过的 */
+    fun sent(uid: Long): Set<String> = read(uid, SENT_KEY)
+
+    fun save(uid: Long, seen: Set<String>, sent: Set<String>) {
+        storage.preferencesOf(uid).edit().putStringSet(SEEN_KEY, seen).putStringSet(SENT_KEY, sent).apply()
+    }
+
+    fun saveSent(uid: Long, sent: Set<String>) {
+        storage.preferencesOf(uid).edit().putStringSet(SENT_KEY, sent).apply()
+    }
+
+    private fun read(uid: Long, name: String): Set<String> = storage.preferencesOf(uid).getStringSet(name, null).orEmpty().toSet()
+}
+
 private fun chatMark(uid: Long?) = "$CHAT_MARK$uid."
 
-private val AlertItem.key: String
+/** 这条消息在本机记着时的写法 */
+internal val AlertItem.key: String
     get() = when (this) {
         is AlertItem.OfNotice -> when (val notice = notice) {
             is CommentNotice -> "$COMMENT_MARK${notice.commentId}"
@@ -169,5 +180,3 @@ private val AlertItem.key: String
         }
         is AlertItem.OfMessage -> "${chatMark(peer.uid)}${message.id}"
     }
-
-private fun SharedPreferences.keys(name: String): Set<String> = getStringSet(name, null).orEmpty().toSet()

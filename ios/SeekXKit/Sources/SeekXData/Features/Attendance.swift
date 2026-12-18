@@ -10,6 +10,22 @@ public struct AutoCheckIn: Hashable, Sendable {
     public let kind: CheckInKind
 }
 
+/// 按账号存在本机的自动签到设置
+struct AutoCheckInSetting {
+    private let defaults = UserDefaults.standard
+
+    /// uid 这个账号记着的：没记过时是手动、上次选的是试试手气
+    func read(_ uid: Int) -> AutoCheckIn {
+        let random = defaults.object(forKey: AccountDefaults.key(randomKey, uid)) as? Bool ?? true
+        return AutoCheckIn(enabled: defaults.bool(forKey: AccountDefaults.key(autoKey, uid)), kind: random ? .random : .fixed)
+    }
+
+    func save(_ value: AutoCheckIn, _ uid: Int) {
+        defaults.set(value.enabled, forKey: AccountDefaults.key(autoKey, uid))
+        defaults.set(value.kind == .random, forKey: AccountDefaults.key(randomKey, uid))
+    }
+}
+
 /// 签到、今天的进度和今天的签到排行榜，和网页一致：进度和排行榜第一页一起取，只放在内存里，换了账号或退出时回到还没取。
 /// 开着自动签到时，每次取到进度发现还没签就在后台签一次；打开 app、登录、重新登录时，开着自动签到就取一次进度
 public final class Attendance: ObservableObject {
@@ -25,7 +41,7 @@ public final class Attendance: ObservableObject {
     private let site: SiteClient
     private let sessionStore: SessionStore
     private let wallet: Wallet
-    private let defaults = UserDefaults.standard
+    private let saved = AutoCheckInSetting()
 
     /// 正在后台自动签到，同一时间只签一份
     private var autoSigning = false
@@ -34,11 +50,11 @@ public final class Attendance: ObservableObject {
         self.site = site
         self.sessionStore = sessionStore
         self.wallet = wallet
-        autoCheckIn = sessionStore.identity.uid.map(readAuto)
+        autoCheckIn = sessionStore.identity.uid.map(saved.read)
         sessionStore.followIdentity { [weak self] who in
             self?.today = nil
             self?.board = nil
-            self?.autoCheckIn = who.uid.flatMap { self?.readAuto($0) }
+            self?.autoCheckIn = who.uid.flatMap { self?.saved.read($0) }
         }
         sessionStore.followLogin { [weak self] uid in
             if uid != nil { self?.refreshForAutoCheckIn() }
@@ -59,8 +75,7 @@ public final class Attendance: ObservableObject {
         guard let uid = sessionStore.identity.uid, let auto = autoCheckIn else { return }
         let next = kind.map { AutoCheckIn(enabled: true, kind: $0) } ?? AutoCheckIn(enabled: false, kind: auto.kind)
         autoCheckIn = next
-        defaults.set(next.enabled, forKey: AccountDefaults.key(autoKey, uid))
-        defaults.set(next.kind == .random, forKey: AccountDefaults.key(randomKey, uid))
+        saved.save(next, uid)
         checkInIfDue()
     }
 
@@ -126,11 +141,5 @@ public final class Attendance: ObservableObject {
                 if !(error is CancellationError) { Diagnostics.failed("自动签到", error) }
             }
         }
-    }
-
-    /// uid 这个账号记着的自动签到设置：没记过时是手动、上次选的是试试手气
-    private func readAuto(_ uid: Int) -> AutoCheckIn {
-        let random = defaults.object(forKey: AccountDefaults.key(randomKey, uid)) as? Bool ?? true
-        return AutoCheckIn(enabled: defaults.bool(forKey: AccountDefaults.key(autoKey, uid)), kind: random ? .random : .fixed)
     }
 }

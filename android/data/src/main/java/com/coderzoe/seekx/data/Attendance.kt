@@ -20,6 +20,11 @@ private const val RANDOM_KEY = "check_in_random"
 /** 自动签到的设置，按账号记：开没开，签哪种 */
 data class AutoCheckIn(val enabled: Boolean, val kind: CheckInKind)
 
+/** 按账号存在本机的自动签到设置：没存过时是手动、签哪种是试试手气；没登录时为 null */
+internal fun autoCheckInSetting(storage: AccountStorage): AccountValue<AutoCheckIn?> = storage.value(loggedOut = null, read = ::readAuto) { editor, value ->
+    if (value != null) editor.putBoolean(AUTO_KEY, value.enabled).putBoolean(RANDOM_KEY, value.kind == CheckInKind.Random)
+}
+
 private fun readAuto(preferences: SharedPreferences): AutoCheckIn {
     val kind = if (preferences.getBoolean(RANDOM_KEY, true)) CheckInKind.Random else CheckInKind.Fixed
     return AutoCheckIn(preferences.getBoolean(AUTO_KEY, false), kind)
@@ -29,15 +34,13 @@ private fun readAuto(preferences: SharedPreferences): AutoCheckIn {
 class Attendance internal constructor(
     private val site: SiteClient,
     private val sessionStore: SessionStore,
-    private val storage: AccountStorage,
+    storage: AccountStorage,
     private val wallet: Wallet,
     private val scope: CoroutineScope,
 ) {
     private val todayState = AccountState<TodayProgress?>(sessionStore, scope) { null }
     private val boardState = AccountState<CheckInBoard?>(sessionStore, scope) { null }
-    private val auto = storage.value(loggedOut = null, read = ::readAuto) { editor, value ->
-        if (value != null) editor.putBoolean(AUTO_KEY, value.enabled).putBoolean(RANDOM_KEY, value.kind == CheckInKind.Random)
-    }
+    private val auto = autoCheckInSetting(storage)
     private val autoSigning = Mutex()
 
     /** 今天的进度，没登录或还没取到时为 null */

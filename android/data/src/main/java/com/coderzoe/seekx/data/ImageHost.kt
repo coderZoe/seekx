@@ -20,7 +20,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
 
-private const val KEY_ENTRY = "nodeimage-"
+/** 图床密钥存在哪个加密文件里，一个账号的密钥名叫 KEY_ENTRY_PREFIX 加 uid */
+private const val KEY_SECRETS = "image-host"
+private const val KEY_ENTRY_PREFIX = "nodeimage-"
+
 private const val HEAD_BYTES = 12
 private const val BYTES_PER_MB = 1024 * 1024
 private const val JSON_TYPE = "application/json"
@@ -32,15 +35,16 @@ private const val KEY_MISSING = "没有取到 NodeImage 的密钥"
 class ImageHost internal constructor(
     private val context: Context,
     private val site: SiteClient,
-    private val secrets: SecretStore,
     private val sessionStore: SessionStore,
     scope: CoroutineScope,
 ) {
+    private val storedKeys = ImageHostKeys(context)
+
     /** 第一次用到时才从本机读取，解密要用系统密钥库，不放在 app 启动时。值为 null 表示这个账号还没授权 */
     private val keys = mutableMapOf<Long, String?>()
 
     /** 换了账号时看本机有没有存这个账号的密钥，只看有没有、不解密 */
-    private val authorizedState = AccountState(sessionStore, scope) { who -> who.uid?.let { secrets.contains(entry(it)) } ?: false }
+    private val authorizedState = AccountState(sessionStore, scope) { who -> who.uid?.let(storedKeys::has) ?: false }
 
     /** 当前 NodeSeek 账号授权过没有：授权成功、密钥用不了、换账号和退出时跟着变 */
     val authorized: StateFlow<Boolean> = authorizedState.value
@@ -60,7 +64,7 @@ class ImageHost internal constructor(
         signIn(client, grant)
         val key = fetchKey(client) ?: throw ImageError(KEY_MISSING)
         keys[uid] = key
-        secrets.put(entry(uid), key)
+        storedKeys.put(uid, key)
         authorizedState.update(owner) { true }
     }
 
@@ -111,7 +115,7 @@ class ImageHost internal constructor(
 
     private fun currentKey(): String? {
         val uid = sessionStore.identity.uid ?: return null
-        return keys.getOrPut(uid) { secrets.get(entry(uid)) }
+        return keys.getOrPut(uid) { storedKeys.get(uid) }
     }
 
     /** 当前账号没有能用的密钥（没存、解不开或被图床拒绝）：清掉它、记成没授权，下次上传或管理前重新授权 */
@@ -119,13 +123,11 @@ class ImageHost internal constructor(
         val owner = sessionStore.identity
         owner.uid?.let { uid ->
             keys[uid] = null
-            secrets.remove(entry(uid))
+            storedKeys.remove(uid)
         }
         authorizedState.update(owner) { false }
         throw ImageLoginRequired()
     }
-
-    private fun entry(uid: Long) = KEY_ENTRY + uid
 
     /** 读出图片，转成图床接受的格式和大小 */
     private fun prepare(uri: Uri): Pair<ByteArray, ImageType> {
@@ -153,4 +155,21 @@ class ImageHost internal constructor(
     @Suppress("DEPRECATION")
     private fun webpFormat() =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+}
+
+/** 按 NodeSeek 账号加密存在本机的图床密钥 */
+internal class ImageHostKeys(context: Context) {
+    private val secrets = SecretStore(context, KEY_SECRETS)
+
+    /** 存没存 uid 这个账号的密钥，只看有没有、不解密 */
+    fun has(uid: Long): Boolean = secrets.contains(entry(uid))
+
+    /** uid 这个账号的密钥，没存或解不开时为 null */
+    fun get(uid: Long): String? = secrets.get(entry(uid))
+
+    fun put(uid: Long, key: String) = secrets.put(entry(uid), key)
+
+    fun remove(uid: Long) = secrets.remove(entry(uid))
+
+    private fun entry(uid: Long) = KEY_ENTRY_PREFIX + uid
 }

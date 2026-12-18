@@ -27,6 +27,8 @@ commonmark = "0.24.0"
 # 只用来把两步验证的 otpauth 链接编成二维码
 zxing = "3.5.3"
 junit = "4.13.2"
+# 只在电脑上跑的测试里用，给测试一个安卓系统的运行环境
+robolectric = "4.18.1"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -63,6 +65,7 @@ commonmark-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", v
 commonmark-gfm-strikethrough = { module = "org.commonmark:commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -2,9 +2,7 @@
 import Foundation
 import UIKit
 
-/// 钥匙串里放图床密钥的那一组，一个账号的密钥的名字是 `keyEntryPrefix` 加上 uid
-private let imageKeys = SecretStore(service: "com.coderzoe.seekx.nodeimage")
-private let keyEntryPrefix = "nodeimage-"
+private let imageKeys = ImageHostKeys()
 /// 识别图片格式要看开头多少个字节
 nonisolated private let headBytes = 12
 nonisolated private let bytesPerMB = 1024 * 1024
@@ -45,7 +43,7 @@ public final class ImageHost: ObservableObject {
             try await signIn(grant, cookies)
             guard let key = try await fetchKey(cookies) else { throw DataError.image(keyMissing) }
             keys[uid] = key
-            imageKeys.put(Self.entry(uid), key)
+            imageKeys.put(uid, key)
             if sessionStore.identity == owner { authorized = true }
         }
     }
@@ -116,7 +114,7 @@ public final class ImageHost: ObservableObject {
     private func currentKey() -> String? {
         guard let uid = sessionStore.identity.uid else { return nil }
         if let known = keys[uid] { return known }
-        let stored = imageKeys.get(Self.entry(uid))
+        let stored = imageKeys.get(uid)
         keys[uid] = stored
         return stored
     }
@@ -125,17 +123,15 @@ public final class ImageHost: ObservableObject {
     private func unauthorized() -> DataError {
         if let uid = sessionStore.identity.uid {
             keys[uid] = .some(nil)
-            imageKeys.remove(Self.entry(uid))
+            imageKeys.remove(uid)
         }
         authorized = false
         return .imageLoginRequired
     }
 
-    private static func entry(_ uid: Int) -> String { keyEntryPrefix + String(uid) }
-
     /// 这个身份存没存密钥，只看有没有、不读出来
     private static func hasKey(_ who: Identity) -> Bool {
-        who.uid.map { imageKeys.contains(entry($0)) } ?? false
+        who.uid.map(imageKeys.has) ?? false
     }
 
     /// 转成图床接受的格式和大小：认不出的格式（比如相机拍的 HEIC）转成 JPEG；超过上限的压缩，动图压不了时报错
@@ -154,4 +150,21 @@ public final class ImageHost: ObservableObject {
         }
         return (jpeg, .jpeg)
     }
+}
+
+/// 按 NodeSeek 账号加密存在本机的图床密钥：钥匙串里一组，一个账号的密钥名叫 nodeimage- 加 uid
+nonisolated struct ImageHostKeys: Sendable {
+    private let secrets = SecretStore(service: "com.coderzoe.seekx.nodeimage")
+
+    /// 存没存 uid 这个账号的密钥，只看有没有、不读出来
+    func has(_ uid: Int) -> Bool { secrets.contains(entry(uid)) }
+
+    /// uid 这个账号的密钥，没存或读不出来时为 nil
+    func get(_ uid: Int) -> String? { secrets.get(entry(uid)) }
+
+    func put(_ uid: Int, _ key: String) { secrets.put(entry(uid), key) }
+
+    func remove(_ uid: Int) { secrets.remove(entry(uid)) }
+
+    private func entry(_ uid: Int) -> String { "nodeimage-" + String(uid) }
 }
