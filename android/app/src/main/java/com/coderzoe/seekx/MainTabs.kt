@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +37,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.coderzoe.seekx.data.Forum
-import com.coderzoe.seekx.data.SecondTab
 import com.coderzoe.seekx.data.SessionState
 import com.coderzoe.seekx.feature.account.AccountEntry
 import com.coderzoe.seekx.feature.account.AccountScreen
@@ -48,31 +45,22 @@ import com.coderzoe.seekx.feature.home.HomeScreen
 import com.coderzoe.seekx.feature.messages.MessagesScreen
 import com.coderzoe.seekx.ui.ButtonPress
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.WithUnreadBadge
 import com.coderzoe.seekx.ui.unreadBadgeOverhang
 import com.coderzoe.seekx.ui.unselected
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-/** 设置里选的首页右边那一格 */
-private val SecondTab.tab: Tab
-    get() = when (this) {
-        SecondTab.Award -> Tab.Award
-        SecondTab.Mail -> Tab.Mail
-    }
-
 /** 换标签时新旧两页交叠淡入淡出的时长 */
 private const val TAB_FADE_MS = 200
 
-/** 主页面：底部栏和标签切换，每个标签保留自己的滚动位置；首页右边那一格按设置放推荐阅读或邮箱；底部栏中间一直是发帖按钮，打开时先选好首页正在看的分区，没登录时提示先登录 */
+/** 主页面：底部栏和标签切换，每个标签保留自己的滚动位置；底部栏中间一直是发帖按钮，打开时先选好首页正在看的分区，没登录时提示先登录 */
 @Composable
 internal fun MainTabs(forum: Forum, nav: Navigator) {
     val vm = viewModel { MainTabsViewModel() }
     val toasts = vm.toasts
     val tab = nav.tab
     val unread by forum.inboxUnread.count.collectAsStateWithLifecycle()
-    val second by forum.settings.secondTab.collectAsStateWithLifecycle()
     val tabStates = rememberSaveableStateHolder()
 
     /** 再点正在看的那一格时发出，首页和推荐阅读的列表回到顶部并刷新 */
@@ -81,7 +69,6 @@ internal fun MainTabs(forum: Forum, nav: Navigator) {
     val bottomBar: @Composable (category: String?) -> Unit = { category ->
         BottomBar(
             current = tab,
-            second = second.tab,
             unread = unread,
             onSelect = { selected -> if (selected != tab) nav.tab = selected else reselected.getValue(selected).tryEmit(Unit) },
             onCompose = { vm.compose(forum.login.session.value) { if (nav.atMain) nav.push(Route.NewPost(category)) } },
@@ -98,7 +85,6 @@ internal fun MainTabs(forum: Forum, nav: Navigator) {
             when (shown) {
                 Tab.Home -> HomeScreen(forum, nav::openPost, nav::openProfile, toasts, bottomBar, reselected.getValue(Tab.Home))
                 Tab.Award -> AwardScreen(forum, nav::openPost, toasts, bottomBar = { bottomBar(null) }, refreshes = reselected.getValue(Tab.Award))
-                Tab.Mail -> Placeholder("邮箱之后做", toasts) { bottomBar(null) }
                 Tab.Messages -> MessagesScreen(
                     forum = forum,
                     onLogin = { nav.openLogin(forum.login.session.value.account?.uid) },
@@ -167,13 +153,13 @@ internal class MainTabsViewModel : ViewModel() {
 /** 底部栏最矮的高度 */
 private val BAR_HEIGHT = 52.dp
 
-/** 底部栏，second 是首页右边那一格，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变 */
+/** 底部栏，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变 */
 @Composable
-private fun BottomBar(current: Tab, second: Tab, unread: Int, onSelect: (Tab) -> Unit, onCompose: () -> Unit) {
+private fun BottomBar(current: Tab, unread: Int, onSelect: (Tab) -> Unit, onCompose: () -> Unit) {
     Surface {
         Row(Modifier.navigationBarsPadding().fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TabItem(Tab.Home, current, onSelect)
-            TabItem(second, current, onSelect)
+            TabItem(Tab.Award, current, onSelect)
             ComposeButton(onCompose)
             TabItem(Tab.Messages, current, onSelect, unread = unread)
             TabItem(Tab.Account, current, onSelect)
@@ -214,15 +200,6 @@ private fun RowScope.ComposeButton(onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Add, contentDescription = "发帖", tint = MaterialTheme.colorScheme.onPrimary)
-        }
-    }
-}
-
-@Composable
-private fun Placeholder(text: String, toasts: ToastState, bottomBar: @Composable () -> Unit) {
-    Scaffold(bottomBar = bottomBar, snackbarHost = { ToastHost(toasts) }) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

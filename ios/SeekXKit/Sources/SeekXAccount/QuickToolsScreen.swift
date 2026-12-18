@@ -6,7 +6,6 @@ import SwiftUI
 public struct QuickToolsScreen: View {
     private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
-    @ObservedObject private var settings: Settings
     private let onBack: () -> Void
     private let onOpen: (QuickTool) -> Void
     @State private var scrolled = false
@@ -14,13 +13,12 @@ public struct QuickToolsScreen: View {
     public init(forum: Forum, onBack: @escaping () -> Void, onOpen: @escaping (QuickTool) -> Void) {
         self.forum = forum
         sessionStore = forum.sessionStore
-        settings = forum.settings
         self.onBack = onBack
         self.onOpen = onOpen
     }
 
     public var body: some View {
-        let tools = QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: settings.secondTab)
+        let tools = QuickTool.available(loggedIn: sessionStore.session.user != nil)
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("快捷功能").textStyle(.titleLarge)

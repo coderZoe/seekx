@@ -8,7 +8,6 @@ private let showSignaturesKey = "settings.showSignatures"
 private let blockedRepliesKey = "settings.blockedReplies"
 private let appearanceKey = "settings.appearance"
 private let offerDraftsKey = "settings.offerDrafts"
-private let secondTabKey = "settings.secondTab"
 private let mutedKindsKey = "settings.mutedKinds"
 private let notificationTipClosedKey = "settings.notificationTipClosed"
 
@@ -20,11 +19,6 @@ public enum Appearance: String, CaseIterable, Sendable {
 /// 帖子里屏蔽的人的回复怎么显示：不显示（和网页一样），或者折成一行、点开再看
 public enum BlockedReplies: String, CaseIterable, Sendable {
     case hidden, folded
-}
-
-/// 底部栏首页右边那一格放什么：推荐阅读，或者邮箱
-public enum SecondTab: String, CaseIterable, Sendable {
-    case award, mail
 }
 
 /// app 的设置，存在本机，所有账号共用；要跟着设置变的界面盯着它
@@ -71,10 +65,6 @@ public final class Settings: ObservableObject {
         didSet { defaults.set(offerDrafts, forKey: offerDraftsKey) }
     }
 
-    /// 底部栏首页右边那一格放推荐阅读还是邮箱；放邮箱时推荐阅读从快捷功能进
-    @Published public var secondTab: SecondTab {
-        didSet { defaults.set(secondTab.rawValue, forKey: secondTabKey) }
-    }
 
     /// 设置里关掉的几种消息，这几种不发系统通知
     @Published public private(set) var mutedKinds: Set<InboxKind> {
@@ -104,7 +94,6 @@ public final class Settings: ObservableObject {
         blockedReplies = (defaults.string(forKey: blockedRepliesKey)).flatMap(BlockedReplies.init(rawValue:)) ?? .hidden
         appearance = defaults.string(forKey: appearanceKey).flatMap(Appearance.init(rawValue:)) ?? .system
         offerDrafts = defaults.object(forKey: offerDraftsKey) as? Bool ?? true
-        secondTab = defaults.string(forKey: secondTabKey).flatMap(SecondTab.init(rawValue:)) ?? .award
         mutedKinds = Set((defaults.stringArray(forKey: mutedKindsKey) ?? []).compactMap(InboxKind.init(rawValue:)))
         notificationTipClosed = defaults.bool(forKey: notificationTipClosedKey)
     }

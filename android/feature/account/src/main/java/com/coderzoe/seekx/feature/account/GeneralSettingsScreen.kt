@@ -25,7 +25,6 @@ import com.coderzoe.seekx.data.BlockedReplies
 import com.coderzoe.seekx.data.ChosenSections
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.HomeSections
-import com.coderzoe.seekx.data.SecondTab
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GroupCard
@@ -54,18 +53,10 @@ private fun blockedRepliesLabel(choice: BlockedReplies) = when (choice) {
     BlockedReplies.Folded -> "折叠"
 }
 
-/** 底部栏首页右边那一格的两种选择，先推荐阅读（默认）再邮箱 */
-private val SECOND_TAB_CHOICES = listOf(SecondTab.Award, SecondTab.Mail)
-
-private fun secondTabLabel(choice: SecondTab) = when (choice) {
-    SecondTab.Award -> "推荐阅读"
-    SecondTab.Mail -> "邮箱"
-}
-
 /** 第一组的小标题比别的组再往下一点，离标题栏远一些 */
 private val TOP_GAP = 2.dp
 
-/** 通用设置：app 怎么显示、处理论坛内容的开关，按首页显示的版块（登录后才有）、显示（最后是底部栏首页右边那一格放推荐阅读还是邮箱）、过滤（屏蔽的人的回复不显示还是折叠，登录后才有）、编辑分组；首页版块存在站点上，别的只存在这台手机上 */
+/** 通用设置：app 怎么显示、处理论坛内容的开关，按首页显示的版块（登录后才有）、显示、过滤（屏蔽的人的回复不显示还是折叠，登录后才有）、编辑分组；首页版块存在站点上，别的只存在这台手机上 */
 @Composable
 fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
     val settings = forum.settings
@@ -76,7 +67,6 @@ fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
     val markVisited by settings.markVisited.collectAsStateWithLifecycle()
     val showLevels by settings.showLevels.collectAsStateWithLifecycle()
     val showSignatures by settings.showSignatures.collectAsStateWithLifecycle()
-    val secondTab by settings.secondTab.collectAsStateWithLifecycle()
     val offerDrafts by settings.offerDrafts.collectAsStateWithLifecycle()
     val vm: GeneralSettingsViewModel = viewModel { GeneralSettingsViewModel(forum.homeSections) }
     val chosen by vm.sections.collectAsStateWithLifecycle()
@@ -111,10 +101,6 @@ fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
                     SwitchRow("楼层作者的等级", showLevels, settings::setShowLevels)
                     SettingDivider()
                     SwitchRow("楼层签名", showSignatures, settings::setShowSignatures)
-                    SettingDivider()
-                    SettingRow("底部栏") {
-                        Segmented(SECOND_TAB_CHOICES, secondTab, label = ::secondTabLabel, onSelect = settings::setSecondTab)
-                    }
                 }
                 GroupTitle("过滤")
                 GroupCard {

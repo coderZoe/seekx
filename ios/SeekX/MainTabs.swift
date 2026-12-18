@@ -12,12 +12,11 @@ private let tabFade = Animation.linear(duration: 0.2)
 /// 底部栏最矮的高度
 private let barHeight: CGFloat = 52
 
-/// 主页面：底部栏和标签切换，每个标签看过以后一直留着，保留自己的滚动位置；首页右边那一格按设置放推荐阅读或邮箱；底部栏中间一直是发帖按钮，没登录时提示先登录
+/// 主页面：底部栏和标签切换，每个标签看过以后一直留着，保留自己的滚动位置；底部栏中间一直是发帖按钮，没登录时提示先登录
 struct MainTabs: View {
     let forum: Forum
     @ObservedObject var nav: Navigator
     @ObservedObject private var sessionStore: SessionStore
-    @ObservedObject private var settings: Settings
     @ObservedObject private var inbox: InboxSummary
     @State private var visited: Set<Tab> = [.home]
     @State private var toasts = ToastState()
@@ -40,7 +39,6 @@ struct MainTabs: View {
         self.forum = forum
         self.nav = nav
         sessionStore = forum.sessionStore
-        settings = forum.settings
         inbox = forum.inboxSummary
     }
 
@@ -58,7 +56,7 @@ struct MainTabs: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // 提示显示在底部栏上面；首页搜索盖着时改由它显示
             .overlay { if !searching { ToastHost(toasts) } }
-            BottomBar(current: nav.tab, second: settings.secondTab, unread: inbox.unread) { selected in
+            BottomBar(current: nav.tab, unread: inbox.unread) { selected in
                 if selected == nav.tab {
                     reselects[selected, default: 0] += 1
                 } else {
@@ -122,14 +120,9 @@ struct MainTabs: View {
             } onOpenPost: { post in
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
-        case .second:
-            switch settings.secondTab {
-            case .award:
-                AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.second, default: 0]) { post in
-                    nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
-                }
-            case .mail:
-                Placeholder(text: "邮箱之后做")
+        case .award:
+            AwardScreen(forum: forum, toasts: toasts, reselected: reselects[.award, default: 0]) { post in
+                nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
         case .messages:
             MessagesScreen(forum: forum, active: nav.tab == .messages) {
@@ -168,10 +161,9 @@ private struct Composing: Identifiable {
     let category: String?
 }
 
-/// 底部栏，second 是首页右边那一格放什么，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变
+/// 底部栏，unread 是"消息"角标上的数；中间的发帖按钮登没登录都在，样子不变
 private struct BottomBar: View {
     let current: Tab
-    let second: SecondTab
     let unread: Int
     let onSelect: (Tab) -> Void
     let onCompose: () -> Void
@@ -180,7 +172,7 @@ private struct BottomBar: View {
     var body: some View {
         HStack(spacing: 0) {
             item(.home)
-            item(.second)
+            item(.award)
             Button(action: onCompose) {
                 Image(icon: .add)
                     .foregroundStyle(Theme.onPrimary)
@@ -220,26 +212,9 @@ private struct BottomBar: View {
     private func label(_ tab: Tab) -> String {
         switch tab {
         case .home: "首页"
-        case .second:
-            switch second {
-            case .award: "推荐"
-            case .mail: "邮箱"
-            }
+        case .award: "推荐"
         case .messages: "消息"
         case .account: "我"
         }
-    }
-}
-
-/// 还没做的页面
-struct Placeholder: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .textStyle(.bodyMedium)
-            .foregroundStyle(Theme.onSurfaceVariant)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.surface)
     }
 }

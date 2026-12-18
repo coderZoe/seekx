@@ -61,7 +61,6 @@ import com.coderzoe.seekx.feature.account.PrivacyScreen
 import com.coderzoe.seekx.feature.account.ProvidersScreen
 import com.coderzoe.seekx.feature.account.QuickTool
 import com.coderzoe.seekx.feature.account.QuickToolsScreen
-import com.coderzoe.seekx.feature.home.AwardScreen
 import com.coderzoe.seekx.feature.account.RulingsScreen
 import com.coderzoe.seekx.feature.account.SignInHistoryScreen
 import com.coderzoe.seekx.feature.account.StardustRecordsScreen
@@ -197,9 +196,6 @@ fun AppRoot(forum: Forum, updates: AppUpdates, notificationTaps: Flow<Notificati
             }
             entry<Route.QuickTools> { route ->
                 QuickToolsScreen(forum, onBack = { nav.close(route) }, onOpen = nav::open)
-            }
-            entry<Route.Award> { route ->
-                AwardScreen(forum, nav::openPost, remember { ToastState() }, onBack = { nav.close(route) })
             }
             entry<Route.Rulings> { route ->
                 RulingsScreen(forum, onBack = { nav.close(route) }, onOpenUser = nav::openUser, onOpenPost = nav::openPost)
@@ -362,7 +358,6 @@ private fun Navigator.open(target: NotificationTarget) = when (target) {
 
 /** 快捷功能里的一项打开哪一页 */
 internal fun Navigator.open(tool: QuickTool) = when (tool) {
-    QuickTool.Award -> push(Route.Award)
     QuickTool.Rulings -> push(Route.Rulings)
     QuickTool.Lottery -> push(Route.LotteryMaker)
     QuickTool.Invite -> push(Route.Invite)

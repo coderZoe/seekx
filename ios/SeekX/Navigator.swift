@@ -27,9 +27,9 @@ enum Route: Hashable {
     case lottery(LotteryDraw)
 }
 
-/// 底部栏的一格；second 是首页右边那一格，放推荐阅读还是邮箱看设置（`Settings.secondTab`）
+/// 底部栏的一格
 enum Tab: CaseIterable {
-    case home, second, messages, account
+    case home, award, messages, account
 }
 
 /// 页面开在哪一栏：iPad 宽的时候分左右两栏，左栏是根页和底部栏，别的页面都开在右栏

@@ -40,23 +40,19 @@ public enum AccountEntry: Hashable, Sendable {
     case siteCheck(CheckedSite)
 }
 
-/// 快捷功能里的一项，照网页首页"快捷功能区"的顺序排；needsLogin 为 true 的登录后才有；tab 不为 nil 的也能放在底部栏首页右边那一格，放在那里时这里不列出
+/// 快捷功能里的一项，照网页首页"快捷功能区"的顺序排（推荐阅读在底部栏里，这里不列）；needsLogin 为 true 的登录后才有
 public enum QuickTool: Hashable, CaseIterable, Sendable {
-    case award, rulings, lottery, invite, providers, friends, imageHost
+    case rulings, lottery, invite, providers, friends, imageHost
 
     var needsLogin: Bool {
         switch self {
         case .rulings, .invite, .imageHost: true
-        case .award, .lottery, .providers, .friends: false
+        case .lottery, .providers, .friends: false
         }
     }
 
-    /// 底部栏首页右边那一格放它时是哪一种
-    var tab: SecondTab? { self == .award ? .award : nil }
-
     var title: String {
         switch self {
-        case .award: "推荐阅读"
         case .rulings: "管理记录"
         case .lottery: "幸运抽奖"
         case .invite: "邀请好友"
@@ -69,7 +65,6 @@ public enum QuickTool: Hashable, CaseIterable, Sendable {
     /// 快捷功能页上这一行前面的线条图标
     var icon: Image {
         let name = switch self {
-        case .award: "lineDiamond"
         case .rulings: "lineBalance"
         case .lottery: "lineRedeem"
         case .invite: "lineKey"
@@ -80,8 +75,8 @@ public enum QuickTool: Hashable, CaseIterable, Sendable {
         return Image(decorative: name, bundle: .module)
     }
 
-    /// 现在能用的快捷功能：没登录时去掉要登录的，底部栏首页右边那一格放着的也去掉
-    static func available(loggedIn: Bool, secondTab: SecondTab) -> [QuickTool] {
-        allCases.filter { (loggedIn || !$0.needsLogin) && $0.tab != secondTab }
+    /// 现在能用的快捷功能：没登录时去掉要登录的
+    static func available(loggedIn: Bool) -> [QuickTool] {
+        allCases.filter { loggedIn || !$0.needsLogin }
     }
 }

@@ -13,7 +13,6 @@ private const val SHOW_SIGNATURES_KEY = "show_signatures"
 private const val HIDE_HIGH_LEVEL_POSTS_KEY = "hide_high_level_posts"
 private const val HIDE_PINNED_POSTS_KEY = "hide_pinned_posts"
 private const val BLOCKED_REPLIES_KEY = "blocked_replies"
-private const val SECOND_TAB_KEY = "second_tab"
 private const val MUTED_KINDS_KEY = "muted_kinds"
 private const val NOTIFICATION_TIP_CLOSED_KEY = "notification_tip_closed"
 private const val NOTIFICATION_ASKED_KEY = "notification_asked"
@@ -23,9 +22,6 @@ enum class Appearance { System, Light, Dark }
 
 /** 帖子里屏蔽的人的回复怎么显示：不显示（和网页一样），或者折成一行、点开能看 */
 enum class BlockedReplies { Hidden, Folded }
-
-/** 底部栏首页右边那一格放什么：推荐阅读或邮箱 */
-enum class SecondTab { Award, Mail }
 
 /** 这台手机上 app 自己的设置，和登录哪个账号无关，存在本机 */
 class Settings internal constructor(context: Context) {
@@ -38,7 +34,6 @@ class Settings internal constructor(context: Context) {
     private val hideHighLevelPostsState = MutableStateFlow(preferences.getBoolean(HIDE_HIGH_LEVEL_POSTS_KEY, true))
     private val hidePinnedPostsState = MutableStateFlow(preferences.getBoolean(HIDE_PINNED_POSTS_KEY, false))
     private val blockedRepliesState = MutableStateFlow(readBlockedReplies())
-    private val secondTabState = MutableStateFlow(readSecondTab())
     private val mutedKindsState = MutableStateFlow(readMutedKinds())
     private val notificationTipClosedState = MutableStateFlow(preferences.getBoolean(NOTIFICATION_TIP_CLOSED_KEY, false))
 
@@ -64,9 +59,6 @@ class Settings internal constructor(context: Context) {
 
     /** 帖子里屏蔽的人的回复怎么显示，默认不显示 */
     val blockedReplies: StateFlow<BlockedReplies> = blockedRepliesState
-
-    /** 底部栏首页右边那一格放什么，默认推荐阅读 */
-    val secondTab: StateFlow<SecondTab> = secondTabState
 
     /** 不发系统通知的那几种消息，默认每种都发 */
     val mutedKinds: StateFlow<Set<InboxKind>> = mutedKindsState
@@ -112,11 +104,6 @@ class Settings internal constructor(context: Context) {
         blockedRepliesState.value = value
     }
 
-    fun setSecondTab(value: SecondTab) {
-        preferences.edit().putString(SECOND_TAB_KEY, value.name).apply()
-        secondTabState.value = value
-    }
-
     /** 这种消息发不发系统通知 */
     fun setNotified(kind: InboxKind, notified: Boolean) {
         val muted = if (notified) mutedKindsState.value - kind else mutedKindsState.value + kind
@@ -151,10 +138,5 @@ class Settings internal constructor(context: Context) {
     private fun readMutedKinds(): Set<InboxKind> {
         val stored = preferences.getStringSet(MUTED_KINDS_KEY, null).orEmpty()
         return InboxKind.entries.filterTo(HashSet()) { it.name in stored }
-    }
-
-    private fun readSecondTab(): SecondTab {
-        val stored = preferences.getString(SECOND_TAB_KEY, null)
-        return SecondTab.entries.firstOrNull { it.name == stored } ?: SecondTab.Award
     }
 }

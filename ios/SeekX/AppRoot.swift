@@ -323,12 +323,6 @@ private struct AccountPage: View {
             } onOpen: { tool in
                 nav.open(.account(.tool(tool)), from: column)
             }
-        case .tool(.award):
-            AwardScreen(forum: forum) {
-                nav.close()
-            } onOpenPost: { post in
-                nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
-            }
         case .tool(.rulings):
             RulingsScreen(forum: forum) {
                 nav.close()

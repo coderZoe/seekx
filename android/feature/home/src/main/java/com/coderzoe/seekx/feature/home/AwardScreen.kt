@@ -16,7 +16,6 @@ import com.coderzoe.seekx.core.PostSummary
 import com.coderzoe.seekx.core.Sort
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.userMessage
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.PagedList
 import com.coderzoe.seekx.ui.PostTarget
 import com.coderzoe.seekx.ui.RefreshBox
@@ -24,18 +23,16 @@ import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
-/** 推荐阅读：站点的精品帖，和首页一样的帖子列表，能换排序、左滑屏蔽。放在底部栏里时没有返回，bottomBar 是底部栏，refreshes 发出时回到顶部并刷新；从快捷功能打开时 onBack 是返回 */
+/** 推荐阅读：站点的精品帖，和首页一样的帖子列表，能换排序、左滑屏蔽；放在底部栏首页右边那一格，bottomBar 是底部栏，refreshes 发出时回到顶部并刷新 */
 @Composable
 fun AwardScreen(
     forum: Forum,
     onOpenPost: (PostTarget) -> Unit,
     toasts: ToastState,
-    onBack: (() -> Unit)? = null,
-    bottomBar: @Composable () -> Unit = {},
-    refreshes: Flow<Unit> = emptyFlow(),
+    bottomBar: @Composable () -> Unit,
+    refreshes: Flow<Unit>,
 ) {
     val vm: AwardViewModel = viewModel { AwardViewModel(forum) }
     val filter by forum.postFilter.collectAsStateWithLifecycle()
@@ -46,8 +43,7 @@ fun AwardScreen(
     Scaffold(
         topBar = {
             TopBar(
-                title = { SortedTitle("推荐阅读", vm.sort, afterButton = onBack != null, vm::selectSort) },
-                navigation = { if (onBack != null) BackButton(onBack) },
+                title = { SortedTitle("推荐阅读", vm.sort, afterButton = false, vm::selectSort) },
                 centered = false,
                 lined = listState.canScrollBackward,
             )

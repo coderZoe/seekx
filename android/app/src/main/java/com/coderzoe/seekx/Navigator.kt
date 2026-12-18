@@ -85,9 +85,6 @@ internal sealed interface Route : NavKey {
     @Serializable
     data object QuickTools : Route
 
-    @Serializable
-    data object Award : Route
-
     /** focus 是从设置搜索点进来时要闪一下的那一行的标题 */
     @Serializable
     data class GeneralSettings(val focus: String? = null) : Route
@@ -175,7 +172,7 @@ internal data class CardTarget(val uid: Long?, val name: String?, val anchor: Ca
 }
 
 /** 底部栏的一格和它的名字 */
-internal enum class Tab(val label: String) { Home("首页"), Award("推荐"), Mail("邮箱"), Messages("消息"), Account("我") }
+internal enum class Tab(val label: String) { Home("首页"), Award("推荐"), Messages("消息"), Account("我") }
 
 /** app 的页面跳转：主页面在看底部栏的哪一格、压上一页、关掉一页、弹出和收起用户卡片 */
 internal class Navigator(private val backStack: NavBackStack<Route>, card: MutableState<CardTarget?>, tab: MutableState<Tab>) {

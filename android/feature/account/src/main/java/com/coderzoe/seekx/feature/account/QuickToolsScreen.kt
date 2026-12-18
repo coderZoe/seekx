@@ -16,7 +16,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coderzoe.seekx.data.Forum
-import com.coderzoe.seekx.data.SecondTab
 import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.LineIcon
@@ -25,9 +24,8 @@ import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.groupedBackground
 
-/** 快捷功能里的一项，照网页首页"快捷功能区"的顺序排；needsLogin 为 true 的登录后才有；alsoTab 不为 null 的也能放在底部栏首页右边那一格，放在那里时这里就不列出 */
-enum class QuickTool(internal val needsLogin: Boolean, internal val alsoTab: SecondTab? = null) {
-    Award(needsLogin = false, alsoTab = SecondTab.Award),
+/** 快捷功能里的一项，照网页首页"快捷功能区"的顺序排（推荐阅读在底部栏里，这里不列）；needsLogin 为 true 的登录后才有 */
+enum class QuickTool(internal val needsLogin: Boolean) {
     Rulings(needsLogin = true),
     Lottery(needsLogin = false),
     Invite(needsLogin = true),
@@ -36,12 +34,11 @@ enum class QuickTool(internal val needsLogin: Boolean, internal val alsoTab: Sec
     ImageHost(needsLogin = true),
 }
 
-/** 现在能用的快捷功能：没登录时去掉要登录的，已经放在底部栏首页右边那一格的也去掉 */
+/** 现在能用的快捷功能：没登录时去掉要登录的 */
 @Composable
 internal fun availableTools(forum: Forum): List<QuickTool> {
     val session by forum.login.session.collectAsStateWithLifecycle()
-    val inBottomBar by forum.settings.secondTab.collectAsStateWithLifecycle()
-    return QuickTool.entries.filter { (session.user != null || !it.needsLogin) && it.alsoTab != inBottomBar }
+    return QuickTool.entries.filter { session.user != null || !it.needsLogin }
 }
 
 /** 快捷功能：一张卡，能用的一项一行 */
@@ -75,7 +72,6 @@ fun QuickToolsScreen(forum: Forum, onBack: () -> Unit, onOpen: (QuickTool) -> Un
 
 @Composable
 private fun ToolRow(tool: QuickTool, onClick: () -> Unit) = when (tool) {
-    QuickTool.Award -> ValueRow("推荐阅读", null, icon = { LineIcon(painterResource(R.drawable.ic_line_diamond)) }, onClick = onClick)
     QuickTool.Rulings -> ValueRow("管理记录", null, icon = { LineIcon(painterResource(R.drawable.ic_line_balance)) }, onClick = onClick)
     QuickTool.Lottery -> ValueRow("幸运抽奖", null, icon = { LineIcon(painterResource(R.drawable.ic_line_redeem)) }, onClick = onClick)
     QuickTool.Providers -> ValueRow("合作商家", null, icon = { LineIcon(painterResource(R.drawable.ic_line_handshake)) }, onClick = onClick)

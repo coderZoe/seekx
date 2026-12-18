@@ -299,7 +299,7 @@ public struct AccountScreen: View {
     private func settingRows(loggedIn: Bool) -> some View {
         VStack(spacing: groupCardGap) {
             GroupCard {
-                if !QuickTool.available(loggedIn: sessionStore.session.user != nil, secondTab: settings.secondTab).isEmpty {
+                if !QuickTool.available(loggedIn: sessionStore.session.user != nil).isEmpty {
                     ValueRow("快捷功能", value: nil, action: { onOpen(.quickTools) }) { SettingGroup.tools.tile }
                     SettingDivider(indented: true)
                 }
