@@ -834,6 +834,14 @@ public enum NodeSeek {
         Tokens.renewed(use, tokens, header: header)
     }
 
+    /// 站点网页开始加载时执行的脚本：本地存储里还没有的令牌放进 tokens 里的；tokens 两种都没有时为 nil
+    @_spi(SiteAccess) public static func seedPageTokensScript(_ tokens: SiteTokens) -> String? { Tokens.seedScript(tokens) }
+
+    /// 读出站点网页本地存储里两种令牌的脚本，结果交给 `parsePageTokens`
+    @_spi(SiteAccess) public static let pageTokensScript = Tokens.readScript
+
+    @_spi(SiteAccess) public static func parsePageTokens(_ json: String) -> SiteTokens { Tokens.parse(json) }
+
     /// 请求签名的请求头名称
     @_spi(SiteAccess) public static let signHeader = Requests.signHeader
 

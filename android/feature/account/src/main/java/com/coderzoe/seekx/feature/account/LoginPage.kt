@@ -40,10 +40,10 @@ private val BLOCKED_ICON = 44.dp
 
 /**
  * 站点的网页，在网页中登录和注册用。打开之前先问网页连不连得上站点（网页和原生请求不走同一条路时网页照手机的网络连，常常连不上），连不上时说明要在手机上开代理；
- * 登录成功后回调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始
+ * 登录成功后回调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始。uid 是要重新登录的手机上记着的账号，不是时为 null
  */
 @Composable
-internal fun LoginPage(forum: Forum, way: WebSignIn, onClose: () -> Unit, onLoggedIn: () -> Unit) {
+internal fun LoginPage(forum: Forum, way: WebSignIn, uid: Long?, onClose: () -> Unit, onLoggedIn: () -> Unit) {
     val loggedIn by rememberUpdatedState(onLoggedIn)
     var generation by remember { mutableIntStateOf(0) }
     val reachable by produceState<Boolean?>(null) { value = forum.login.webSignInReachable() }
@@ -61,7 +61,7 @@ internal fun LoginPage(forum: Forum, way: WebSignIn, onClose: () -> Unit, onLogg
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArcSpinner(SPINNER_SIZE, MaterialTheme.colorScheme.primary) }
                 false -> PagesBlocked()
                 true -> {
-                    val page = remember(way, generation) { forum.login.openWebSignIn(way, onLoggedIn = { loggedIn() }, onGone = { generation++ }) }
+                    val page = remember(way, generation) { forum.login.openWebSignIn(way, uid, onLoggedIn = { loggedIn() }, onGone = { generation++ }) }
                     key(page) { AndroidView(factory = { page.view }, onRelease = { page.destroy() }, modifier = Modifier.fillMaxSize()) }
                 }
             }

@@ -108,7 +108,7 @@ fun LoginScreen(forum: Forum, uid: Long?, note: String?, onClose: () -> Unit) {
     }
 
     vm.web?.let { way ->
-        LoginPage(forum = forum, way = way, onClose = { vm.web = null }, onLoggedIn = {
+        LoginPage(forum = forum, way = way, uid = uid, onClose = { vm.web = null }, onLoggedIn = {
             vm.web = null
             vm.finish()
         })

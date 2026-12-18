@@ -28,6 +28,28 @@ enum Tokens {
     private static let csrfHeader = "x-csrf-token"
     /// 没有 CSRF 令牌时网页带的值
     private static let missing = "null"
+    /// 网页把两种令牌原样存在本地存储的这两个名字下，每次用时才读（2026-12-18 读站点 tokens 模块核对）
+    private static let securityKey = "security_token"
+    private static let csrfKey = "csrf_token"
+
+    /// 读出网页本地存储里的两种令牌，结果是 {security, csrf}，没有的为 null
+    static let readScript = "({security: localStorage.getItem('\(securityKey)'), csrf: localStorage.getItem('\(csrfKey)')})"
+
+    /// 网页开始加载时执行：是站点的网页时，本地存储里还没有的那种放进 tokens 里的，网页自己存过的不动；tokens 两种都没有时为 nil
+    static func seedScript(_ tokens: SiteTokens) -> String? {
+        let items = [(securityKey, tokens.security), (csrfKey, tokens.csrf)].compactMap { key, value in
+            value.flatMap { value in (try? JSONEncoder().encode(value)).map { (key, String(decoding: $0, as: UTF8.self)) } }
+        }
+        guard !items.isEmpty else { return nil }
+        let puts = items.map { key, literal in "if (localStorage.getItem('\(key)') === null) localStorage.setItem('\(key)', \(literal));" }.joined()
+        return "if (location.origin === '\(NodeSeek.baseUrl)') { \(puts) }"
+    }
+
+    /// `readScript` 读出的结果（JSON），读不成时当作网页里没有令牌
+    static func parse(_ json: String) -> SiteTokens {
+        guard let read = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return SiteTokens() }
+        return SiteTokens(security: (read["security"] as? String)?.nonEmpty, csrf: (read["csrf"] as? String)?.nonEmpty)
+    }
 
     static func headers(_ use: TokenUse, _ tokens: SiteTokens) -> [String: String] {
         switch use {

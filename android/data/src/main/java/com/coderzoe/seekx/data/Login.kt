@@ -82,12 +82,17 @@ class Login internal constructor(
     /** 站点的登录、注册网页连不连得上站点：网页和原生请求不走同一条路时网页照手机的网络连，常常连不上，打开之前问一次，见 [WebViews.reachesSite] */
     suspend fun webSignInReachable(): Boolean = webViews.reachesSite()
 
-    /** 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone */
-    fun openWebSignIn(way: WebSignIn, onLoggedIn: () -> Unit, onGone: () -> Unit): WebSignInPage =
-        WebSignInPage(webViews, scope, pacer, way, webData.page(PageUse.SignIn), onLoggedIn = { account, cookies ->
-            signedIn(account, cookies, SiteTokens())
+    /**
+     * 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；uid 是要重新登录的手机上记着的账号，不是时为 null，
+     * 网页开始时放进它存着的令牌，站点认得是同一台设备。登录成功后连同网页里的 Cookie 和令牌换成这个账号再调 onLoggedIn，网页意外退出时调 onGone
+     */
+    fun openWebSignIn(way: WebSignIn, uid: Long?, onLoggedIn: () -> Unit, onGone: () -> Unit): WebSignInPage {
+        val seed = uid?.let(sessionStore::account)?.tokens ?: SiteTokens()
+        return WebSignInPage(webViews, scope, pacer, way, webData.page(PageUse.SignIn), seed, onLoggedIn = { account, cookies, tokens ->
+            signedIn(account, cookies, tokens)
             onLoggedIn()
         }, onGone = onGone)
+    }
 
     /**
      * 换成手机上记着的 uid 这个账号：它的登录没失效时马上换过去；失效了用记住的密码自动登录，要点人机验证时交给 [HumanVerification]，

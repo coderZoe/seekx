@@ -959,6 +959,17 @@ object NodeSeek {
     @SiteAccess
     fun renewedTokens(use: TokenUse, tokens: SiteTokens, header: (String) -> String?): SiteTokens? = Tokens.renewed(use, tokens, header)
 
+    /** 站点网页开始加载时执行的脚本：本地存储里还没有的令牌放进 tokens 里的；tokens 两种都没有时为 null */
+    @SiteAccess
+    fun seedPageTokensScript(tokens: SiteTokens): String? = Tokens.seedScript(tokens)
+
+    /** 读出站点网页本地存储里两种令牌的脚本，结果交给 [parsePageTokens] */
+    @SiteAccess
+    const val PAGE_TOKENS_SCRIPT = Tokens.READ_SCRIPT
+
+    @SiteAccess
+    fun parsePageTokens(json: String): SiteTokens = Tokens.parse(json)
+
     /** 请求签名的请求头名称 */
     @SiteAccess
     const val SIGN_HEADER = Requests.SIGN_HEADER

@@ -69,10 +69,12 @@ public final class Login {
         await webViews.reachesSite()
     }
 
-    /// 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；登录成功后换成这个账号再调 onLoggedIn，网页意外退出时调 onGone
-    public func openWebSignIn(_ way: WebSignIn, onLoggedIn: @escaping () -> Void, onGone: @escaping () -> Void) -> WebSignInPage {
-        WebSignInPage(webViews: webViews, pacer: pacer, way: way, onLoggedIn: { [weak self] account, cookies in
-            self?.signedIn(account, cookies: cookies, tokens: SiteTokens())
+    /// 打开站点的登录或注册网页由用户自己操作，用完要调用它的 destroy；uid 是要重新登录的手机上记着的账号，不是时为 nil，
+    /// 网页开始时放进它存着的令牌，站点认得是同一台设备。登录成功后连同网页里的 Cookie 和令牌换成这个账号再调 onLoggedIn，网页意外退出时调 onGone
+    public func openWebSignIn(_ way: WebSignIn, uid: Int?, onLoggedIn: @escaping () -> Void, onGone: @escaping () -> Void) -> WebSignInPage {
+        let seed = uid.flatMap(sessionStore.account)?.tokens ?? SiteTokens()
+        return WebSignInPage(webViews: webViews, pacer: pacer, way: way, seed: seed, onLoggedIn: { [weak self] account, cookies, tokens in
+            self?.signedIn(account, cookies: cookies, tokens: tokens)
             onLoggedIn()
         }, onGone: onGone)
     }

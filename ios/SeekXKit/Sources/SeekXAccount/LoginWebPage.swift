@@ -7,11 +7,12 @@ private let spinnerSize: CGFloat = 28
 private let blockedIcon: CGFloat = 48
 
 /// 站点的网页，在网页中登录和注册用，从下面升起盖住登录页：顶上是这一页叫什么和"关闭"，下面是站点的网页由用户自己操作；
-/// 登录成功后调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始。网页只照手机的网络连时（直连；iOS 17 之前走 App 代理），
+/// 登录成功后调一次 onLoggedIn；网页意外退出时换一个新的页面从头开始。uid 是要重新登录的手机上记着的账号，不是时为 nil。网页只照手机的网络连时（直连；iOS 17 之前走 App 代理），
 /// 打开前先问一次连不连得上站点（`webSignInReachable`），连不上就说明要在手机上开代理，不让网页干等
 struct LoginWebPage: View {
     let forum: Forum
     let way: WebSignIn
+    let uid: Int?
     let onLoggedIn: () -> Void
     @EnvironmentObject private var modal: ModalPresentation
     @State private var generation = 0
@@ -34,7 +35,7 @@ struct LoginWebPage: View {
                     case false?:
                         PagesBlocked()
                     case true?:
-                        SitePage(forum: forum, way: way, onLoggedIn: { modal.dismiss(then: onLoggedIn) }, onGone: { generation += 1 })
+                        SitePage(forum: forum, way: way, uid: uid, onLoggedIn: { modal.dismiss(then: onLoggedIn) }, onGone: { generation += 1 })
                             .id(generation)
                     }
                 }
@@ -64,13 +65,14 @@ private struct PagesBlocked: View {
 private struct SitePage: UIViewRepresentable {
     let forum: Forum
     let way: WebSignIn
+    let uid: Int?
     let onLoggedIn: () -> Void
     let onGone: () -> Void
 
     func makeCoordinator() -> Holder { Holder() }
 
     func makeUIView(context: Context) -> WKWebView {
-        let page = forum.login.openWebSignIn(way, onLoggedIn: onLoggedIn, onGone: onGone)
+        let page = forum.login.openWebSignIn(way, uid: uid, onLoggedIn: onLoggedIn, onGone: onGone)
         context.coordinator.page = page
         return page.view
     }

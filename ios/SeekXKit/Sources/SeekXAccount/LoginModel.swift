@@ -54,7 +54,7 @@ final class LoginModel: ObservableObject {
     private(set) var emailCode: EmailCode!
 
     private let forum: Forum
-    private let uid: Int?
+    let uid: Int?
     /// 这次登录，页面出现以前为 nil
     private var signIn: SignIn?
     private var talking: Task<Void, Never>?

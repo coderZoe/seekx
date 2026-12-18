@@ -87,7 +87,7 @@ public struct LoginScreen: View {
         }
         .onChange(of: model.finished) { done in if done { onClose() } }
         .modal(item: $web) { way in
-            LoginWebPage(forum: forum, way: way) { onClose() }
+            LoginWebPage(forum: forum, way: way, uid: model.uid) { onClose() }
         }
     }
 
