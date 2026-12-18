@@ -32,6 +32,22 @@ nonisolated struct SavedDraft: Codable, Sendable {
     let originalContent: String?
 }
 
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension SavedDraft {
+    private enum CodingKeys: String, CodingKey {
+        case key = "key", title = "title", content = "content", originalTitle = "originalTitle", originalContent = "originalContent"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        content = try c.decode(String.self, forKey: .content)
+        originalTitle = try c.decodeIfPresent(String.self, forKey: .originalTitle)
+        originalContent = try c.decodeIfPresent(String.self, forKey: .originalContent)
+    }
+}
+
 /// 没发出去的草稿：发帖一份，回复按帖子、编辑按那一层各一份，每个账号合计最多 `maxDrafts` 份，超了删最久没改过的；按账号存在本机，
 /// 正文删空、编辑改回原文时删掉，编辑的那一层在别处改过时作废，清空缓存时一起删；设置里关掉时照样存，只是不拿出来
 public final class Drafts {

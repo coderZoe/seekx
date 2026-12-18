@@ -5,6 +5,8 @@ plugins {
 
 android {
     namespace = "com.coderzoe.seekx.data"
+    // 在电脑上跑的测试里，安卓系统的方法（比如写日志）什么都不做
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 kotlin {

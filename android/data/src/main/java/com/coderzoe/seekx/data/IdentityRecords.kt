@@ -11,8 +11,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import java.io.FileNotFoundException
 import java.io.IOException
 
@@ -43,7 +41,7 @@ internal class IdentityRecords<K, T>(
     private val limit: Int,
     private val keyOf: (T) -> K,
 ) {
-    private val serializer = ListSerializer(item)
+    private val serializer = LenientList(item)
     private val state = MutableStateFlow(Records.empty<K, T>())
     private val lock = Mutex()
     private var loaded: Identity? = null
@@ -126,7 +124,7 @@ internal class IdentityRecords<K, T>(
 
     private suspend fun read(who: Identity): Map<K, T> = withContext(Dispatchers.IO) {
         val saved = try {
-            Json.decodeFromString(serializer, String(file(who).readFully(), Charsets.UTF_8))
+            LocalJson.decodeFromString(serializer, String(file(who).readFully(), Charsets.UTF_8))
         } catch (_: FileNotFoundException) {
             emptyList()
         } catch (e: IOException) {
@@ -143,7 +141,7 @@ internal class IdentityRecords<K, T>(
         val file = file(who)
         val stream = file.startWrite()
         try {
-            stream.write(Json.encodeToString(serializer, records).toByteArray())
+            stream.write(LocalJson.encodeToString(serializer, records).toByteArray())
             file.finishWrite(stream)
         } catch (e: IOException) {
             Diagnostics.failed("读写本机的记录", e)

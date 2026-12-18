@@ -4,7 +4,7 @@ import Foundation
 /// 论坛数据的入口：把各块业务组装起来，界面从这里拿到要用的那一块。在主线程建和用
 public final class Forum {
     /// 手机上记着的账号和当前是哪一个，要显示登录状态的界面盯着它
-    public let sessionStore = SessionStore()
+    public let sessionStore: SessionStore
 
     /// app 里的网页
     private let webViews: WebViews
@@ -41,7 +41,7 @@ public final class Forum {
     public let images: SiteImages
 
     /// app 的设置
-    public let settings = Settings()
+    public let settings: Settings
 
     /// 浏览历史
     public let history: History
@@ -135,6 +135,10 @@ public final class Forum {
     public let cache: LocalCache
 
     public init() {
+        // 本机数据先升到现在的格式，下面各块再去读
+        LocalData.upgrade()
+        sessionStore = SessionStore()
+        settings = Settings()
         webViews = WebViews(connections: connections)
         verification = HumanVerification(webViews: webViews)
         site = SiteClient(webViews: webViews, sessionStore: sessionStore, pacer: pacer, verification: verification, connections: connections)

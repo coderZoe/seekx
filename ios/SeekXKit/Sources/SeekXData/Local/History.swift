@@ -32,6 +32,24 @@ nonisolated public struct Visit: Codable, Hashable, Sendable {
     }
 }
 
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension Visit {
+    private enum CodingKeys: String, CodingKey {
+        case postId = "postId", title = "title", category = "category", rank = "rank", opUid = "opUid", opName = "opName", viewedAt = "viewedAt"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        postId = try c.decode(Int.self, forKey: .postId)
+        title = try c.decode(String.self, forKey: .title)
+        category = try c.decodeIfPresent(String.self, forKey: .category)
+        rank = try c.decode(Int.self, forKey: .rank)
+        opUid = try c.decodeIfPresent(Int.self, forKey: .opUid)
+        opName = try c.decodeIfPresent(String.self, forKey: .opName)
+        viewedAt = try c.decode(Date.self, forKey: .viewedAt)
+    }
+}
+
 /// 浏览历史，按身份存在本机：点开帖子、内容取到时记一条，同一个帖子再看时换上新的标题和时间并排到最前。
 /// 要显示看过的帖子的界面盯着它：记录变了、"标出看过的帖子"开关变了都会通知
 public final class History: ObservableObject {

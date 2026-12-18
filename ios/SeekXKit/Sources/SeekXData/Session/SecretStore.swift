@@ -43,6 +43,11 @@ nonisolated struct SecretStore: Sendable {
         SecItemDelete(base(entry) as CFDictionary)
     }
 
+    /// 删掉 app 在钥匙串里存的所有东西，每一组都删
+    static func removeAll() {
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword] as CFDictionary)
+    }
+
     private func base(_ entry: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: entry]
     }
@@ -59,6 +64,19 @@ nonisolated public struct Credentials: Codable, Hashable, Sendable, CustomString
     public let password: String
 
     public var description: String { "Credentials(***)" }
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension Credentials {
+    private enum CodingKeys: String, CodingKey {
+        case username = "username", password = "password"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        username = try c.decode(String.self, forKey: .username)
+        password = try c.decode(String.self, forKey: .password)
+    }
 }
 
 /// 本机加密保存记住的账号密码，每个账号一份

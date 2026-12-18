@@ -9,14 +9,14 @@ private let bestKey = "network.cloudflare.best"
 /// 节点列表一开始的几个：NodeSeek 自己在 Cloudflare 上的地址（2026-12-02 在国外查到）。Cloudflare 的节点哪个站点都能连
 private let defaultNodes = ["104.26.10.72", "104.26.11.72", "172.67.70.75"]
 
-/// app 怎么连站点
+/// app 怎么连站点，存在本机的值写死，不跟着名字变
 public enum ConnectionMode: String, CaseIterable, Sendable {
     /// 免代理直连：手机设了系统代理时暂停，照系统网络
-    case direct
+    case direct = "direct"
     /// App 代理：只给这个 app 用的代理
-    case proxy
+    case proxy = "proxy"
     /// 照系统网络
-    case system
+    case system = "system"
 }
 
 /// 要直连的站点（被拦，都挂在 Cloudflare 上），网络配置页上一个个测；hosts 是用到的域名

@@ -6,6 +6,9 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 
+/** 存在本机的一列 Cookie，一个一个读 */
+internal object SiteCookieList : LenientList<SiteCookie>(SiteCookie.serializer())
+
 /** 一个 Cookie：hostOnly 时只给 domain 这一个主机，否则给这个域名和它的子域名；expiresAt（毫秒）为 null 时不过期，一直带到站点换掉它 */
 @Serializable
 internal data class SiteCookie(

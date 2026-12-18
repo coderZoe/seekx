@@ -133,3 +133,21 @@ final class MemoryCookies: CookieStorage {
         cookies = change(cookies)
     }
 }
+
+/// 存在本机的格式（规矩见 `LocalData`）
+extension SiteCookie {
+    private enum CodingKeys: String, CodingKey {
+        case name = "name", value = "value", domain = "domain", path = "path", expires = "expires", secure = "secure", httpOnly = "httpOnly"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        value = try c.decode(String.self, forKey: .value)
+        domain = try c.decode(String.self, forKey: .domain)
+        path = try c.decode(String.self, forKey: .path)
+        expires = try c.decodeIfPresent(Date.self, forKey: .expires)
+        secure = try c.decode(Bool.self, forKey: .secure)
+        httpOnly = try c.decode(Bool.self, forKey: .httpOnly)
+    }
+}

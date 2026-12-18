@@ -15,6 +15,11 @@ private const val IMAGE_HOST_SECRETS = "image-host"
 
 /** 论坛数据的入口：把各块业务组装起来，界面从这里拿到要用的那一块。要在主线程建：每个账号一套的网页数据只能在主线程打开 */
 class Forum(context: Context) {
+    /** 本机数据先升到现在的格式，下面各块再去读 */
+    init {
+        upgradeLocalData(context)
+    }
+
     /** 不随页面结束的工作 */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

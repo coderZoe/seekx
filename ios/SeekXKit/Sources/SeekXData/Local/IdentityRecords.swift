@@ -131,7 +131,7 @@ final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> 
         guard let data else { return [] }
         do {
             var seen = Set<Key>()
-            return try JSONDecoder().decode([Item].self, from: data).filter { seen.insert(key($0)).inserted }.prefix(limit).map { $0 }
+            return try JSONDecoder().decodeEach(Item.self, from: data).filter { seen.insert(key($0)).inserted }.prefix(limit).map { $0 }
         } catch {
             Diagnostics.failed("读本机的记录", error)
             return []

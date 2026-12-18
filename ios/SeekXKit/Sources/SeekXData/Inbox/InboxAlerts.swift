@@ -13,7 +13,8 @@ private let chatMark = "m"
 
 /// 系统通知按这几种分开发，和消息页一样；tab 是消息页里对应的通知列表，私信没有
 public enum InboxKind: String, CaseIterable, Hashable, Sendable {
-    case comments, chats, reactions, following, system
+    // 存在本机（关掉的种类）的值写死，不跟着名字变
+    case comments = "comments", chats = "chats", reactions = "reactions", following = "following", system = "system"
 
     public var tab: NoticeTab? {
         switch self {

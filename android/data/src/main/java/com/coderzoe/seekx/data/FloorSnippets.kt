@@ -24,8 +24,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.time.Instant
@@ -210,11 +208,11 @@ internal class FloorSnippets(
         state.value = FloorContents(saved, failed, myName)
     }
 
-    /** 读出存下的楼层内容，格式对不上时当作没有存 */
+    /** 读出存下的楼层内容，读不出的那一层当作没有存 */
     private suspend fun restore(file: AtomicFile) {
         val floors = withContext(Dispatchers.IO) {
             try {
-                Json.decodeFromString(ListSerializer(SavedFloor.serializer()), String(file.readFully(), Charsets.UTF_8))
+                LocalJson.decodeFromString(SavedFloorList, String(file.readFully(), Charsets.UTF_8))
             } catch (_: FileNotFoundException) {
                 emptyList()
             } catch (e: IOException) {
@@ -235,7 +233,7 @@ internal class FloorSnippets(
         withContext(Dispatchers.IO) {
             val stream = file.startWrite()
             try {
-                stream.write(Json.encodeToString(ListSerializer(SavedFloor.serializer()), floors).toByteArray())
+                stream.write(LocalJson.encodeToString(SavedFloorList, floors).toByteArray())
                 file.finishWrite(stream)
             } catch (e: IOException) {
                 Diagnostics.failed("读写本机存的楼层内容", e)
@@ -244,6 +242,9 @@ internal class FloorSnippets(
         }
     }
 }
+
+/** 存在本机的楼层，一层一层读 */
+private object SavedFloorList : LenientList<SavedFloor>(SavedFloor.serializer())
 
 /** 存在本机的一层楼。snippet 为 null 表示这层已经看不到了，noticeTime 是用到它的最新一条通知的时间 */
 @Serializable
@@ -257,10 +258,10 @@ internal class SavedSnippet(val title: String, val words: List<SavedWord>, val t
     constructor(snippet: FloorSnippet) : this(
         snippet.title,
         snippet.inlines.mapNotNull(SavedWord::of),
-        snippet.targets.map { SavedTarget(it.floor, it.name, it.kind) },
+        snippet.targets.map { SavedTarget(it.floor, it.name, SavedReplyKind.of(it.kind)) },
     )
 
-    fun toSnippet() = FloorSnippet(title, words.map(SavedWord::toInline), targets.map { SnippetTarget(it.floor, it.name, it.kind) })
+    fun toSnippet() = FloorSnippet(title, words.map(SavedWord::toInline), targets.map { SnippetTarget(it.floor, it.name, it.kind.kind) })
 }
 
 @Serializable
@@ -289,4 +290,18 @@ internal sealed interface SavedWord {
 }
 
 @Serializable
-internal class SavedTarget(val floor: Int, val name: String, val kind: ReplyKind)
+internal class SavedTarget(val floor: Int, val name: String, val kind: SavedReplyKind)
+
+/** 存在本机的回复种类，存的值写死，不跟着 [ReplyKind] 的名字变 */
+@Serializable
+internal enum class SavedReplyKind(val kind: ReplyKind) {
+    @SerialName("reply") Reply(ReplyKind.Reply),
+    @SerialName("quote") Quote(ReplyKind.Quote);
+
+    companion object {
+        fun of(kind: ReplyKind): SavedReplyKind = when (kind) {
+            ReplyKind.Reply -> Reply
+            ReplyKind.Quote -> Quote
+        }
+    }
+}

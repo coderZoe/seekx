@@ -4,7 +4,10 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -21,12 +24,23 @@ private const val IV_BYTES = 12
 internal class SecretStore(context: Context, fileName: String) {
     private val preferences = context.getSharedPreferences(fileName, Context.MODE_PRIVATE)
 
-    /** 密钥失效时密文无法解开，这时清掉旧数据 */
+    /**
+     * 存的这一项，没存时为 null。永远解不开的（加密它的密钥已经没了、存的不是完整的密文）清掉，当作没存；
+     * 系统密钥库一时出错时这次读不到，返回 null，但不删
+     */
     fun get(entry: String): String? {
         val stored = preferences.getString(entry, null) ?: return null
-        return runCatching { decrypt(stored) }.getOrElse {
-            Diagnostics.failed("解开本机加密的数据", it)
-            remove(entry)
+        return try {
+            decrypt(stored)
+        } catch (e: AEADBadTagException) {
+            forget(entry, e)
+        } catch (e: IllegalArgumentException) {
+            forget(entry, e)
+        } catch (e: GeneralSecurityException) {
+            Diagnostics.failed("解开本机加密的数据", e)
+            null
+        } catch (e: ProviderException) {
+            Diagnostics.failed("解开本机加密的数据", e)
             null
         }
     }
@@ -40,6 +54,12 @@ internal class SecretStore(context: Context, fileName: String) {
 
     fun remove(entry: String) {
         preferences.edit().remove(entry).apply()
+    }
+
+    private fun forget(entry: String, cause: Exception): String? {
+        Diagnostics.failed("解开本机加密的数据", cause)
+        remove(entry)
+        return null
     }
 
     private fun encrypt(text: String): String {

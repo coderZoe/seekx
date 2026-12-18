@@ -70,7 +70,7 @@ class Settings internal constructor(context: Context) {
     val notificationAsked: Boolean get() = preferences.getBoolean(NOTIFICATION_ASKED_KEY, false)
 
     fun setAppearance(value: Appearance) {
-        preferences.edit().putString(APPEARANCE_KEY, value.name).apply()
+        preferences.edit().putString(APPEARANCE_KEY, value.stored).apply()
         appearanceState.value = value
     }
 
@@ -100,14 +100,14 @@ class Settings internal constructor(context: Context) {
     }
 
     fun setBlockedReplies(value: BlockedReplies) {
-        preferences.edit().putString(BLOCKED_REPLIES_KEY, value.name).apply()
+        preferences.edit().putString(BLOCKED_REPLIES_KEY, value.stored).apply()
         blockedRepliesState.value = value
     }
 
     /** 这种消息发不发系统通知 */
     fun setNotified(kind: InboxKind, notified: Boolean) {
         val muted = if (notified) mutedKindsState.value - kind else mutedKindsState.value + kind
-        preferences.edit().putStringSet(MUTED_KINDS_KEY, muted.mapTo(HashSet()) { it.name }).apply()
+        preferences.edit().putStringSet(MUTED_KINDS_KEY, muted.mapTo(HashSet()) { it.stored }).apply()
         mutedKindsState.value = muted
     }
 
@@ -127,16 +127,39 @@ class Settings internal constructor(context: Context) {
 
     private fun readAppearance(): Appearance {
         val stored = preferences.getString(APPEARANCE_KEY, null)
-        return Appearance.entries.firstOrNull { it.name == stored } ?: Appearance.System
+        return Appearance.entries.firstOrNull { it.stored == stored } ?: Appearance.System
     }
 
     private fun readBlockedReplies(): BlockedReplies {
         val stored = preferences.getString(BLOCKED_REPLIES_KEY, null)
-        return BlockedReplies.entries.firstOrNull { it.name == stored } ?: BlockedReplies.Hidden
+        return BlockedReplies.entries.firstOrNull { it.stored == stored } ?: BlockedReplies.Hidden
     }
 
     private fun readMutedKinds(): Set<InboxKind> {
         val stored = preferences.getStringSet(MUTED_KINDS_KEY, null).orEmpty()
-        return InboxKind.entries.filterTo(HashSet()) { it.name in stored }
+        return InboxKind.entries.filterTo(HashSet()) { it.stored in stored }
     }
 }
+
+/** 下面三个是选项存在本机的值：写死，不跟着选项在代码里的名字变 */
+private val Appearance.stored: String
+    get() = when (this) {
+        Appearance.System -> "System"
+        Appearance.Light -> "Light"
+        Appearance.Dark -> "Dark"
+    }
+
+private val BlockedReplies.stored: String
+    get() = when (this) {
+        BlockedReplies.Hidden -> "Hidden"
+        BlockedReplies.Folded -> "Folded"
+    }
+
+private val InboxKind.stored: String
+    get() = when (this) {
+        InboxKind.Comments -> "Comments"
+        InboxKind.Chats -> "Chats"
+        InboxKind.Reactions -> "Reactions"
+        InboxKind.Following -> "Following"
+        InboxKind.System -> "System"
+    }

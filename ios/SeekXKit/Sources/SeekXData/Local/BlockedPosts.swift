@@ -13,6 +13,23 @@ nonisolated public struct BlockedPost: Codable, Hashable, Sendable {
     public let lastActive: Date?
 }
 
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension BlockedPost {
+    private enum CodingKeys: String, CodingKey {
+        case postId = "postId", title = "title", category = "category", authorUid = "authorUid", authorName = "authorName", lastActive = "lastActive"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        postId = try c.decode(Int.self, forKey: .postId)
+        title = try c.decode(String.self, forKey: .title)
+        category = try c.decodeIfPresent(String.self, forKey: .category)
+        authorUid = try c.decodeIfPresent(Int.self, forKey: .authorUid)
+        authorName = try c.decodeIfPresent(String.self, forKey: .authorName)
+        lastActive = try c.decodeIfPresent(Date.self, forKey: .lastActive)
+    }
+}
+
 /// 屏蔽的帖子，由 app 自己做：在首页、推荐阅读的列表里左滑屏蔽，这两个列表里就不显示；按身份存在本机，最多 `maxBlockedPosts` 个。
 /// 要显示它们的界面盯着它
 public final class BlockedPosts: ObservableObject {

@@ -13,12 +13,13 @@ private let notificationTipClosedKey = "settings.notificationTipClosed"
 
 /// app 的外观：跟着系统，或者一直浅色、一直深色
 public enum Appearance: String, CaseIterable, Sendable {
-    case system, light, dark
+    // 存在本机的值写死，不跟着名字变；下面几个选项也是
+    case system = "system", light = "light", dark = "dark"
 }
 
 /// 帖子里屏蔽的人的回复怎么显示：不显示（和网页一样），或者折成一行、点开再看
 public enum BlockedReplies: String, CaseIterable, Sendable {
-    case hidden, folded
+    case hidden = "hidden", folded = "folded"
 }
 
 /// app 的设置，存在本机，所有账号共用；要跟着设置变的界面盯着它

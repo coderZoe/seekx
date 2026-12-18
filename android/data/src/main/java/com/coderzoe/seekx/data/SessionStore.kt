@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 /** 本机记账号的那一块，和里面的键 */
 private const val FILE = "session"
@@ -31,7 +30,7 @@ internal data class AccountRecord(
     val level: Int,
     val admin: Boolean,
     val expired: Boolean,
-    val cookies: List<SiteCookie>,
+    @Serializable(with = SiteCookieList::class) val cookies: List<SiteCookie>,
     val tokens: SiteTokens,
 ) {
     val user: CurrentUser get() = CurrentUser(uid, name, level, admin)
@@ -40,9 +39,16 @@ internal data class AccountRecord(
     fun with(user: CurrentUser) = copy(name = user.name, level = user.level, admin = user.admin)
 }
 
+/** 存在本机的一列账号，一个一个读：一个读不出来不连累别的 */
+private object AccountList : LenientList<AccountRecord>(AccountRecord.serializer())
+
 /** 手机上记着的账号（按加进来的先后）和当前是哪一个，没登录时 current 为 null；loggedOutCookies 是没登录时发请求带的 Cookie */
 @Serializable
-private data class Accounts(val list: List<AccountRecord> = emptyList(), val current: Long? = null, val loggedOutCookies: List<SiteCookie> = emptyList()) {
+internal data class Accounts(
+    @Serializable(with = AccountList::class) val list: List<AccountRecord> = emptyList(),
+    val current: Long? = null,
+    @Serializable(with = SiteCookieList::class) val loggedOutCookies: List<SiteCookie> = emptyList(),
+) {
     val currentAccount: AccountRecord? get() = current?.let(::find)
 
     fun find(uid: Long): AccountRecord? = list.find { it.uid == uid }
@@ -184,13 +190,13 @@ internal class SessionStore(context: Context) {
         stored = next
         state.value = next.session()
         listState.value = next.shown()
-        saved.edit().clear().putString(ACCOUNTS_KEY, Json.encodeToString(Accounts.serializer(), next)).apply()
+        saved.edit().clear().putString(ACCOUNTS_KEY, LocalJson.encodeToString(Accounts.serializer(), next)).apply()
     }
 
     private fun read(): Accounts {
         val text = saved.getString(ACCOUNTS_KEY, null) ?: return Accounts()
         return try {
-            Json.decodeFromString(Accounts.serializer(), text)
+            LocalJson.decodeFromString(Accounts.serializer(), text)
         } catch (e: SerializationException) {
             Diagnostics.failed("读记着的账号", e)
             Accounts()

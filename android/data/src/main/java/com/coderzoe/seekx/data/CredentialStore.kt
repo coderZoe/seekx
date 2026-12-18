@@ -3,7 +3,6 @@ package com.coderzoe.seekx.data
 import android.content.Context
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 private const val FILE_NAME = "credentials"
 private const val ENTRY_PREFIX = "login-"
@@ -22,7 +21,7 @@ internal class CredentialStore(context: Context) {
     fun load(uid: Long): Credentials? {
         val stored = secrets.get(entry(uid)) ?: return null
         return try {
-            Json.decodeFromString(Credentials.serializer(), stored)
+            LocalJson.decodeFromString(Credentials.serializer(), stored)
         } catch (e: SerializationException) {
             Diagnostics.failed("读记住的账号", e)
             null
@@ -30,7 +29,7 @@ internal class CredentialStore(context: Context) {
     }
 
     fun save(uid: Long, credentials: Credentials) {
-        secrets.put(entry(uid), Json.encodeToString(Credentials.serializer(), credentials))
+        secrets.put(entry(uid), LocalJson.encodeToString(Credentials.serializer(), credentials))
     }
 
     fun clear(uid: Long) {

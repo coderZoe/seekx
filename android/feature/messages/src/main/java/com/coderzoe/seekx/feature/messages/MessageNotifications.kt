@@ -55,9 +55,25 @@ sealed interface NotificationTarget {
     data object Messages : NotificationTarget
 }
 
-/** 一种消息的通知类别（系统设置里的一项）和通知编号：同一种只有一条通知，有新的时换掉 */
-internal val InboxKind.channelId: String get() = name.lowercase()
-private val InboxKind.notificationId: Int get() = ordinal + 1
+/** 一种消息的通知类别（系统设置里的一项，用户在系统里给它定的提醒方式跟着这个编号走），写死，不跟着代码里的名字变 */
+internal val InboxKind.channelId: String
+    get() = when (this) {
+        InboxKind.Comments -> "comments"
+        InboxKind.Chats -> "chats"
+        InboxKind.Reactions -> "reactions"
+        InboxKind.Following -> "following"
+        InboxKind.System -> "system"
+    }
+
+/** 一种消息的通知编号：同一种只有一条通知，有新的时换掉；写死，升级前发出的通知升级后照样能换掉 */
+private val InboxKind.notificationId: Int
+    get() = when (this) {
+        InboxKind.Comments -> 1
+        InboxKind.Chats -> 2
+        InboxKind.Reactions -> 3
+        InboxKind.Following -> 4
+        InboxKind.System -> 5
+    }
 
 /** 第一次建通知类别时的提醒方式：评论和@、私信弹横幅、有声音；赞和鸡腿、关注的人只进通知栏、不响；系统通知不弹横幅、有声音 */
 private val InboxKind.importance: Int

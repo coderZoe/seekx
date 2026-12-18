@@ -173,7 +173,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
     /** 选连法；还没存过 App 代理时选不了它，要先在代理服务器页存一个 */
     fun choose(mode: ConnectionMode) {
         if (mode == ConnectionMode.Proxy && proxySettings.server.value == null) return
-        preferences.edit().putString(MODE_KEY, mode.name).apply()
+        preferences.edit().putString(MODE_KEY, mode.stored).apply()
         modeState.value = mode
     }
 
@@ -370,7 +370,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         preferences.getString(FIXED_KEY, null)?.takeIf { it in addressesState.value }?.let(CloudflareChoice::Fixed) ?: CloudflareChoice.Auto
 
     private fun readMode(): ConnectionMode =
-        preferences.getString(MODE_KEY, null)?.let { name -> ConnectionMode.entries.firstOrNull { it.name == name } } ?: ConnectionMode.Direct
+        preferences.getString(MODE_KEY, null)?.let { stored -> ConnectionMode.entries.firstOrNull { it.stored == stored } } ?: ConnectionMode.Direct
 
     private fun routeFor(mode: ConnectionMode, proxied: Boolean, choice: CloudflareChoice, auto: String, server: ProxyServer?): Route = when (mode) {
         ConnectionMode.Direct -> if (proxied || !supported) Route.System else Route.Direct(InetAddress.getByName((choice as? CloudflareChoice.Fixed)?.address ?: auto))
@@ -385,4 +385,12 @@ private val Route.mode: ConnectionMode
         is Route.Direct -> ConnectionMode.Direct
         is Route.Proxy -> ConnectionMode.Proxy
         Route.System -> ConnectionMode.System
+    }
+
+/** 连法存在本机的值：写死，不跟着代码里的名字变 */
+private val ConnectionMode.stored: String
+    get() = when (this) {
+        ConnectionMode.Direct -> "Direct"
+        ConnectionMode.Proxy -> "Proxy"
+        ConnectionMode.System -> "System"
     }

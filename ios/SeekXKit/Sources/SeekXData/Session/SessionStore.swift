@@ -31,8 +31,26 @@ struct AccountRecord: Codable, Hashable {
     }
 }
 
+/// 存在本机的格式（规矩见 `LocalData`）
+extension AccountRecord {
+    private enum CodingKeys: String, CodingKey {
+        case uid = "uid", name = "name", level = "level", admin = "admin", expired = "expired", cookies = "cookies", tokens = "tokens"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try c.decode(Int.self, forKey: .uid)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        level = try c.decode(Int.self, forKey: .level)
+        admin = try c.decode(Bool.self, forKey: .admin)
+        expired = try c.decode(Bool.self, forKey: .expired)
+        cookies = try c.decodeEach(SiteCookie.self, forKey: .cookies)
+        tokens = try c.decode(SiteTokens.self, forKey: .tokens)
+    }
+}
+
 /// 手机上记着的账号（按加进来的先后）和当前是哪一个，没登录时 current 为 nil；loggedOutCookies 是没登录时发请求带的 Cookie
-private struct Accounts: Codable, Equatable {
+struct Accounts: Codable, Equatable {
     var list: [AccountRecord] = []
     var current: Int?
     var loggedOutCookies: [SiteCookie] = []
@@ -53,6 +71,20 @@ private struct Accounts: Codable, Equatable {
     }
 
     var shown: [SavedAccount] { list.map { SavedAccount(user: $0.user, expired: $0.expired) } }
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）：账号一个一个读，一个读不出来不连累别的
+extension Accounts {
+    private enum CodingKeys: String, CodingKey {
+        case list = "list", current = "current", loggedOutCookies = "loggedOutCookies"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        list = try c.decodeEach(AccountRecord.self, forKey: .list)
+        current = try c.decodeIfPresent(Int.self, forKey: .current)
+        loggedOutCookies = try c.decodeEach(SiteCookie.self, forKey: .loggedOutCookies)
+    }
 }
 
 /// 手机上记着的一个账号，切换账号的列表里一行：站点上的资料，和它的登录是不是已失效

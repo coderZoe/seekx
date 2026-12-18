@@ -11,6 +11,19 @@ public struct SiteTokens: Hashable, Sendable, Codable {
     }
 }
 
+/// 存在本机账号记录里的格式：每个字段在文件里的名字写死；后来加的字段读不到时用默认值
+extension SiteTokens {
+    private enum CodingKeys: String, CodingKey {
+        case security = "security", csrf = "csrf"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        security = try c.decodeIfPresent(String.self, forKey: .security)
+        csrf = try c.decodeIfPresent(String.self, forKey: .csrf)
+    }
+}
+
 /// 写请求和站点令牌的关系，照网页
 public enum TokenUse: Hashable, Sendable {
     case none

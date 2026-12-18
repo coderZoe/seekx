@@ -12,7 +12,8 @@ private let socksFieldMax = 255
 
 /// App 代理的类型
 public enum ProxyKind: String, CaseIterable, Sendable {
-    case http, socks5
+    // 存在本机的值写死，不跟着名字变
+    case http = "http", socks5 = "socks5"
 }
 
 /// 只给这个 app 用的代理：类型、地址、端口，代理要求登录时的用户名和密码（不要求时都是 nil）

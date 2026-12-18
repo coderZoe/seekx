@@ -52,16 +52,23 @@ internal class ProxySettings(context: Context) {
     val server: StateFlow<ProxyServer?> = state
 
     fun save(server: ProxyServer) {
-        preferences.edit().putString(KIND_KEY, server.kind.name).putString(HOST_KEY, server.host).putInt(PORT_KEY, server.port).apply()
+        preferences.edit().putString(KIND_KEY, server.kind.stored).putString(HOST_KEY, server.host).putInt(PORT_KEY, server.port).apply()
         if (server.username != null) secrets.put(USERNAME_KEY, server.username) else secrets.remove(USERNAME_KEY)
         if (server.password != null) secrets.put(PASSWORD_KEY, server.password) else secrets.remove(PASSWORD_KEY)
         state.value = server
     }
 
     private fun read(): ProxyServer? {
-        val kind = preferences.getString(KIND_KEY, null)?.let { name -> ProxyKind.entries.firstOrNull { it.name == name } } ?: return null
+        val kind = preferences.getString(KIND_KEY, null)?.let { stored -> ProxyKind.entries.firstOrNull { it.stored == stored } } ?: return null
         val host = preferences.getString(HOST_KEY, null) ?: return null
         val username = secrets.takeIf { it.contains(USERNAME_KEY) }?.get(USERNAME_KEY)
         return ProxyServer(kind, host, preferences.getInt(PORT_KEY, 0), username, secrets.takeIf { username != null }?.get(PASSWORD_KEY))
     }
 }
+
+/** 代理类型存在本机的值：写死，不跟着代码里的名字变 */
+private val ProxyKind.stored: String
+    get() = when (this) {
+        ProxyKind.Http -> "Http"
+        ProxyKind.Socks5 -> "Socks5"
+    }

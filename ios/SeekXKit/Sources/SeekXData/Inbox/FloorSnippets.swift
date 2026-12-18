@@ -296,12 +296,12 @@ public final class FloorSnippets: ObservableObject {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return []
         }
-        return try JSONDecoder().decode([SavedFloor].self, from: data)
+        return try JSONDecoder().decodeEach(SavedFloor.self, from: data)
     }
 }
 
 /// 存在本机的一层楼。snippet 为 nil 表示这层已经看不到了，noticeTime 是用到它的最新一条通知的时间
-nonisolated private struct SavedFloor: Codable, Sendable {
+nonisolated struct SavedFloor: Codable, Sendable {
     let postId: Int
     let floor: Int
     let snippet: SavedSnippet?
@@ -318,7 +318,7 @@ nonisolated private struct SavedFloor: Codable, Sendable {
 }
 
 /// 存在本机的楼层内容，和 `FloorSnippet` 一一对应。通知里的楼层只有文字和表情
-nonisolated private struct SavedSnippet: Codable, Sendable {
+nonisolated struct SavedSnippet: Codable, Sendable {
     let title: String
     let words: [SavedWord]
     let targets: [SavedTarget]
@@ -338,7 +338,7 @@ nonisolated private struct SavedSnippet: Codable, Sendable {
     }
 }
 
-nonisolated private enum SavedWord: Codable, Sendable {
+nonisolated enum SavedWord: Codable, Sendable {
     case text(text: String, bold: Bool, italic: Bool, strike: Bool)
     case sticker(url: String, code: String?, still: String?)
 
@@ -359,8 +359,86 @@ nonisolated private enum SavedWord: Codable, Sendable {
     }
 }
 
-nonisolated private struct SavedTarget: Codable, Sendable {
+nonisolated struct SavedTarget: Codable, Sendable {
     let floor: Int
     let name: String
     let quote: Bool
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension SavedFloor {
+    private enum CodingKeys: String, CodingKey {
+        case postId = "postId", floor = "floor", snippet = "snippet", noticeTime = "noticeTime"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        postId = try c.decode(Int.self, forKey: .postId)
+        floor = try c.decode(Int.self, forKey: .floor)
+        snippet = try c.decodeIfPresent(SavedSnippet.self, forKey: .snippet)
+        noticeTime = try c.decode(Date.self, forKey: .noticeTime)
+    }
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension SavedSnippet {
+    private enum CodingKeys: String, CodingKey {
+        case title = "title", words = "words", targets = "targets"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decode(String.self, forKey: .title)
+        words = try c.decode([SavedWord].self, forKey: .words)
+        targets = try c.decode([SavedTarget].self, forKey: .targets)
+    }
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）：不认识的种类读不出来，这一层当作没有存
+nonisolated extension SavedWord {
+    private enum CodingKeys: String, CodingKey {
+        case text = "text", sticker = "sticker"
+    }
+
+    private enum TextCodingKeys: String, CodingKey {
+        case text = "text", bold = "bold", italic = "italic", strike = "strike"
+    }
+
+    private enum StickerCodingKeys: String, CodingKey {
+        case url = "url", code = "code", still = "still"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if c.contains(.sticker) {
+            let sticker = try c.nestedContainer(keyedBy: StickerCodingKeys.self, forKey: .sticker)
+            self = .sticker(
+                url: try sticker.decode(String.self, forKey: .url),
+                code: try sticker.decodeIfPresent(String.self, forKey: .code),
+                still: try sticker.decodeIfPresent(String.self, forKey: .still)
+            )
+        } else {
+            let text = try c.nestedContainer(keyedBy: TextCodingKeys.self, forKey: .text)
+            self = .text(
+                text: try text.decode(String.self, forKey: .text),
+                bold: try text.decode(Bool.self, forKey: .bold),
+                italic: try text.decode(Bool.self, forKey: .italic),
+                strike: try text.decode(Bool.self, forKey: .strike)
+            )
+        }
+    }
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension SavedTarget {
+    private enum CodingKeys: String, CodingKey {
+        case floor = "floor", name = "name", quote = "quote"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        floor = try c.decode(Int.self, forKey: .floor)
+        name = try c.decode(String.self, forKey: .name)
+        quote = try c.decode(Bool.self, forKey: .quote)
+    }
 }

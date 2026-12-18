@@ -19,6 +19,40 @@ nonisolated public struct SearchEntry: Codable, Hashable, Sendable {
     }
 }
 
+/// 存在本机的格式（规矩见 `LocalData`）：不认识的种类读不出来，这一条跳过
+nonisolated extension SearchScope {
+    private enum CodingKeys: String, CodingKey {
+        case posts = "posts", users = "users"
+    }
+
+    private enum PostsCodingKeys: String, CodingKey {
+        case category = "category"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if c.contains(.users) {
+            self = .users
+        } else {
+            let posts = try c.nestedContainer(keyedBy: PostsCodingKeys.self, forKey: .posts)
+            self = .posts(category: try posts.decodeIfPresent(String.self, forKey: .category))
+        }
+    }
+}
+
+/// 存在本机的格式（规矩见 `LocalData`）
+nonisolated extension SearchEntry {
+    private enum CodingKeys: String, CodingKey {
+        case query = "query", scope = "scope"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        query = try c.decode(String.self, forKey: .query)
+        scope = try c.decode(SearchScope.self, forKey: .scope)
+    }
+}
+
 /// 搜索历史，照网页搜索框：每搜一次记一条排到最前，词和种类都一样的只留最新那条，最多 `maxSearchHistory` 条；按身份存在本机。
 /// 要显示它的界面盯着它
 public final class SearchHistory: ObservableObject {
