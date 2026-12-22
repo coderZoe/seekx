@@ -8,22 +8,20 @@ struct Day<Item> {
     let items: [Item]
 }
 
-/// 按手机所在时区的日子把挨着的分到一组，没有时间的跟着前一条。列表要已经按时间排好
+/// 按手机所在时区的日子分组，没有时间的跟着前一条。一天只有一组：手机的时间往回调过时，同一天的记录不一定挨着
 func groupByDay<Item>(_ items: [Item], time: (Item) -> Date?) -> [Day<Item>] {
-    var days: [Day<Item>] = []
+    var dates: [Date?] = []
+    var groups: [Date?: [Item]] = [:]
     var date: Date?
-    var offset = 0
-    var current: [Item] = []
-    for (index, item) in items.enumerated() {
-        let day = time(item).map(localDay) ?? date
-        if !current.isEmpty, day != date {
-            days.append(Day(date: date, offset: offset, items: current))
-            offset = index
-            current = []
-        }
-        date = day
-        current.append(item)
+    for item in items {
+        date = time(item).map(localDay) ?? date
+        if groups[date] == nil { dates.append(date) }
+        groups[date, default: []].append(item)
     }
-    if !current.isEmpty { days.append(Day(date: date, offset: offset, items: current)) }
-    return days
+    var offset = 0
+    return dates.map { date in
+        let items = groups[date] ?? []
+        defer { offset += items.count }
+        return Day(date: date, offset: offset, items: items)
+    }
 }
