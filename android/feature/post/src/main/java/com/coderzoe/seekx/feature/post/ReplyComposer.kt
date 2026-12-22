@@ -82,7 +82,7 @@ internal class ReplyComposer(
                 val floor = when (current) {
                     is ComposerTarget.Reply -> {
                         val published = replies.send(postId, text)
-                        replyDraft.sent()
+                        replyDraft.sent(text)
                         published.floor
                     }
                     is ComposerTarget.Edit -> {
@@ -91,7 +91,7 @@ internal class ReplyComposer(
                         current.comment.floor
                     }
                 }
-                target = null
+                if (target === current) target = null
                 if (floor != null) feed.reloadFloor(floor) else feed.reloadEnd()
             } finally {
                 submitting = false

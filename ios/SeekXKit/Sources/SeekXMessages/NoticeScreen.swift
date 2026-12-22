@@ -134,12 +134,13 @@ final class NoticeModel: ObservableObject {
     func sendReply() {
         guard let target = replyTo, let draft = replyDraft, !sending else { return }
         sending = true
+        let panel = editor?.id
+        let content = draft.text.text
         actions.launch { [weak self, replies] in
             defer { self?.sending = false }
-            _ = try await replies.send(postId: target.floor.postId, content: draft.text.text)
-            draft.sent()
-            self?.replyTo = nil
-            self?.editor = nil
+            _ = try await replies.send(postId: target.floor.postId, content: content)
+            draft.sent(content)
+            if self?.editor?.id == panel { self?.editor = nil }
             self?.toasts.show(.done("已回复 \(nameOrUid(target.user.name, target.user.uid))"))
         }
     }

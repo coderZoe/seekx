@@ -135,11 +135,12 @@ internal class NoticeViewModel(private val forum: Forum, private val tab: Notice
     fun sendReply() {
         val target = replyTo ?: return
         val draft = replyDraft ?: return
+        val panel = editor
         replying.start {
-            forum.replies.send(target.floor.postId, draft.text.text.toString())
-            draft.sent()
-            replyTo = null
-            editor = null
+            val text = draft.text.text.toString()
+            forum.replies.send(target.floor.postId, text)
+            draft.sent(text)
+            if (editor === panel) editor = null
             toasts.show(Toast.done("已回复 ${nameOrUid(target.user.name, target.user.uid)}"))
         }
     }

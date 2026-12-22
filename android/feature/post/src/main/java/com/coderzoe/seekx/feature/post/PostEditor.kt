@@ -90,7 +90,7 @@ internal class PostEditor(
     private fun send(current: PostEditing) = sending.start {
         replies.editPost(postId, current.title.text.toString(), current.readLimit, current.session.text.text.toString())
         current.keeper.sent()
-        editing = null
+        if (editing === current) editing = null
         feed.reloadFloor(current.comment.floor)
     }
 }

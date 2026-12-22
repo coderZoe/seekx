@@ -82,13 +82,13 @@ final class ReplyComposer: ObservableObject {
             switch current {
             case .reply:
                 floor = try await replies.send(postId: postId, content: content).floor
-                self?.replyDraft?.sent()
+                self?.replyDraft?.sent(content)
             case .edit(_, let comment, let keeper):
                 _ = try await replies.editComment(comment.id, content: content)
                 keeper.sent()
                 floor = comment.floor
             }
-            self?.target = nil
+            if self?.target?.session.id == current.session.id { self?.target = nil }
             if let floor { feed.reloadFloor(floor) } else { feed.reloadEnd() }
         }
     }

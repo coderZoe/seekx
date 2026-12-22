@@ -1,7 +1,6 @@
 package com.coderzoe.seekx.editor
 
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.coderzoe.seekx.core.Comment
 import com.coderzoe.seekx.core.NodeSeek
@@ -35,9 +34,9 @@ class ReplyDraft(drafts: Drafts, val postId: Long, scope: CoroutineScope) {
     /** 不再回复这个帖子：马上存，之后不再存 */
     fun close() = keeper.close()
 
-    /** 发出去了：清空，草稿删掉，之后接着能回复 */
-    fun sent() {
-        text.clearText()
+    /** published 发出去了：从草稿里去掉，等站点回话时接着写的留下，之后接着能回复 */
+    fun sent(published: String) {
+        text.setTextAndPlaceCursorAtEnd(text.text.toString().removePrefix(published).trimStart())
         keeper.flush()
     }
 }

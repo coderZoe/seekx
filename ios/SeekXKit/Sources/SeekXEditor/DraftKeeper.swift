@@ -98,9 +98,9 @@ public final class ReplyDraft {
         keeper.flush()
     }
 
-    /// 发出去了：清空，草稿删掉，之后接着能回复
-    public func sent() {
-        text.setText("")
+    /// published 发出去了：从草稿里去掉，等站点回话时接着写的留下，之后接着能回复
+    public func sent(_ published: String) {
+        text.setText(String(text.text.trimmingPrefix(published).trimmingPrefix(while: \.isWhitespace)))
         keeper.flush()
     }
 }
