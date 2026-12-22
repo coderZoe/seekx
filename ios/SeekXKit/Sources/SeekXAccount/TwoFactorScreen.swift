@@ -15,9 +15,6 @@ final class TwoFactorModel: ObservableObject {
     let toasts = ToastState()
     @Published var password = ""
 
-    /// 刚启用时站点这一次给的密钥，显示加进验证器的两步时不为 nil
-    @Published private(set) var secret: OtpSecret?
-
     @Published private(set) var error: String?
     @Published private(set) var working = false
 
@@ -39,8 +36,7 @@ final class TwoFactorModel: ObservableObject {
         working = true
         Task { [weak self, security, password] in
             do {
-                let secret = try await security.enableOtp(password: password)
-                self?.secret = secret
+                try await security.enableOtp(password: password)
                 self?.password = ""
             } catch {
                 if !(error is CancellationError) { self?.error = error.userMessage }
@@ -51,7 +47,7 @@ final class TwoFactorModel: ObservableObject {
 
     /// 收起加进验证器的两步
     func finishSetup() {
-        secret = nil
+        security.otpSaved()
     }
 
     /// 关闭：和启用一样，已经发出的照样做完
@@ -107,7 +103,7 @@ public struct TwoFactorScreen: View {
                         }
                     case .on:
                         Lead(enabled: true)
-                        if let secret = model.secret {
+                        if let secret = accountSecurity.newOtp {
                             Setup(secret: secret, toasts: model.toasts)
                             PrimaryButton("我已加进验证器", action: model.finishSetup).formMargins()
                         } else {

@@ -84,8 +84,9 @@ private const val HIDDEN_SECRET = "*****"
 fun TwoFactorScreen(forum: Forum, onBack: () -> Unit) {
     val vm: TwoFactorViewModel = viewModel { TwoFactorViewModel(forum.accountSecurity, forum.actionScope) }
     val twoFactor by vm.twoFactor.collectAsStateWithLifecycle()
+    val newOtp by vm.newOtp.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
-    var confirmingOff by remember { mutableStateOf(false) }
+    var confirmingOff by rememberSaveable { mutableStateOf(false) }
 
     GroupedPage("两步验证", onBack, scroll, vm.toasts) { padding ->
         Column(
@@ -105,9 +106,9 @@ fun TwoFactorScreen(forum: Forum, onBack: () -> Unit) {
                 }
                 TwoFactor.On -> {
                     Lead(enabled = true, Modifier.padding(top = 12.dp))
-                    val secret = vm.secret
-                    if (secret != null) {
-                        Setup(secret, width.padding(top = 16.dp), vm.toasts::show)
+                    val added = newOtp
+                    if (added != null) {
+                        Setup(added, width.padding(top = 16.dp), vm.toasts::show)
                         PrimaryButton("我已加进验证器", vm::finishSetup, form)
                     } else {
                         PasswordStep(vm.password, vm.error, form) {
@@ -238,9 +239,8 @@ private fun hasAuthenticator(context: Context, uri: String): Boolean =
 internal class TwoFactorViewModel(private val security: AccountSecurity, actionScope: CoroutineScope) : ViewModel() {
     val twoFactor: StateFlow<TwoFactor> = security.twoFactor
 
-    /** 刚启用时站点这一次给的密钥，显示加进验证器的两步时不为 null */
-    var secret by mutableStateOf<OtpSecret?>(null)
-        private set
+    /** 刚启用时站点给的密钥，显示加进验证器的两步时不为 null */
+    val newOtp: StateFlow<OtpSecret?> = security.newOtp
 
     var error by mutableStateOf<String?>(null)
         private set
@@ -263,15 +263,13 @@ internal class TwoFactorViewModel(private val security: AccountSecurity, actionS
     fun enable() {
         error = null
         working.start {
-            secret = security.enableOtp(password.text.toString())
+            security.enableOtp(password.text.toString())
             password.clearText()
         }
     }
 
     /** 收起加进验证器的两步 */
-    fun finishSetup() {
-        secret = null
-    }
+    fun finishSetup() = security.otpSaved()
 
     fun disable() {
         error = null

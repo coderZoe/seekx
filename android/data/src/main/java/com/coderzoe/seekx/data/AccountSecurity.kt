@@ -65,6 +65,7 @@ class AccountSecurity internal constructor(
     scope: CoroutineScope,
 ) {
     private val twoFactorState = AccountState<TwoFactor>(sessionStore, scope) { TwoFactor.Unknown }
+    private val newOtpState = AccountState<OtpSecret?>(sessionStore, scope) { null }
     private val twoFactorLoading = Mutex()
     private val emailState = AccountState<BoundEmail>(sessionStore, scope) { BoundEmail.Unknown }
     private val telegramState = AccountState<BoundTelegram>(sessionStore, scope) { BoundTelegram.Unknown }
@@ -73,6 +74,9 @@ class AccountSecurity internal constructor(
 
     /** 两步验证开没开，属于登录的账号，只放在内存里 */
     val twoFactor: StateFlow<TwoFactor> = twoFactorState.value
+
+    /** 刚启用两步验证时站点给的密钥，站点只给这一次：留到用户说加进验证器了（[otpSaved]），中途离开页面再回来还在；只放在内存里 */
+    val newOtp: StateFlow<OtpSecret?> = newOtpState.value
 
     /** 重新取两步验证开没开，进账号与安全页时调用；取的时候照常用已知的 */
     suspend fun refreshTwoFactor() = loadTwoFactor(always = true)
@@ -125,15 +129,18 @@ class AccountSecurity internal constructor(
         telegramState.update(owner) { BoundTelegram.Unbound }
     }
 
-    /** 用账户密码启用两步验证，返回站点这一次给的密钥和放进验证器的链接 */
-    suspend fun enableOtp(password: String): OtpSecret {
+    /** 用账户密码启用两步验证，站点给的密钥放进 [newOtp] */
+    suspend fun enableOtp(password: String) {
         sessionStore.requireUser(LOGIN_MESSAGE)
         val owner = sessionStore.identity
         NodeSeek.otpPasswordProblem(password)?.let { throw CheckFailed(it) }
         val secret = NodeSeek.parseOtpCreated(site.post(NodeSeek.otpRequest(enable = true, password = password)))
+        newOtpState.update(owner) { secret }
         twoFactorState.update(owner) { TwoFactor.On }
-        return secret
     }
+
+    /** 用户把 [newOtp] 加进验证器了，不再留着 */
+    fun otpSaved() = newOtpState.update(sessionStore.identity) { null }
 
     /** 用账户密码关闭两步验证 */
     suspend fun disableOtp(password: String) {
@@ -141,6 +148,7 @@ class AccountSecurity internal constructor(
         val owner = sessionStore.identity
         NodeSeek.otpPasswordProblem(password)?.let { throw CheckFailed(it) }
         NodeSeek.checkOtpRemoved(site.post(NodeSeek.otpRequest(enable = false, password = password)))
+        newOtpState.update(owner) { null }
         twoFactorState.update(owner) { TwoFactor.Off }
     }
 

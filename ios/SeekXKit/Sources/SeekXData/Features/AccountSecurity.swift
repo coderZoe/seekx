@@ -41,6 +41,9 @@ public final class AccountSecurity: ObservableObject {
     /// 两步验证开没开
     @Published public private(set) var twoFactor: TwoFactor = .unknown
 
+    /// 刚启用两步验证时站点给的密钥，站点只给这一次：留到用户说加进验证器了（`otpSaved`），中途离开页面再回来还在
+    @Published public private(set) var newOtp: OtpSecret?
+
     /// 绑定的邮箱
     @Published public private(set) var email: BoundEmail = .unknown
 
@@ -67,6 +70,7 @@ public final class AccountSecurity: ObservableObject {
         self.pacer = pacer
         sessionStore.followIdentity { [weak self] _ in
             self?.twoFactor = .unknown
+            self?.newOtp = nil
             self?.email = .unknown
             self?.telegram = .unknown
         }
@@ -141,14 +145,20 @@ public final class AccountSecurity: ObservableObject {
         if owner == sessionStore.identity { telegram = .unbound }
     }
 
-    /// 用账户密码启用两步验证，返回站点这一次给的密钥和放进验证器的链接
-    public func enableOtp(password: String) async throws -> OtpSecret {
+    /// 用账户密码启用两步验证，站点给的密钥放进 `newOtp`
+    public func enableOtp(password: String) async throws {
         _ = try sessionStore.requireUser(loginMessage)
         let owner = sessionStore.identity
         if let problem = NodeSeek.otpPasswordProblem(password) { throw DataError.checkFailed(problem) }
         let secret = try NodeSeek.parseOtpCreated(try await site.post(NodeSeek.otpRequest(enable: true, password: password)))
-        if owner == sessionStore.identity { twoFactor = .on }
-        return secret
+        guard owner == sessionStore.identity else { return }
+        newOtp = secret
+        twoFactor = .on
+    }
+
+    /// 用户把 `newOtp` 加进验证器了，不再留着
+    public func otpSaved() {
+        newOtp = nil
     }
 
     /// 用账户密码关闭两步验证
@@ -157,7 +167,9 @@ public final class AccountSecurity: ObservableObject {
         let owner = sessionStore.identity
         if let problem = NodeSeek.otpPasswordProblem(password) { throw DataError.checkFailed(problem) }
         try NodeSeek.checkOtpRemoved(try await site.post(NodeSeek.otpRequest(enable: false, password: password)))
-        if owner == sessionStore.identity { twoFactor = .off }
+        guard owner == sessionStore.identity else { return }
+        newOtp = nil
+        twoFactor = .off
     }
 
     /// 最近登录的地址和时间，每次看都从站点取
