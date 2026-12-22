@@ -75,6 +75,7 @@ import com.coderzoe.seekx.ui.swipeGroup
 import com.coderzoe.seekx.ui.visitedTitle
 import kotlin.math.min
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 
 private val CARD_SHAPE = RoundedCornerShape(14.dp)
 private val CARD_MARGIN = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
@@ -105,12 +106,13 @@ internal fun blockPost(blockedPosts: BlockedPosts, post: PostSummary, toasts: To
     toasts.show(Toast.done("已屏蔽这个帖子") { blockedPosts.unblock(post.id) })
 }
 
-/** refreshes 发出时（又点了底部栏的这一格）先回到列表顶部，再调 onRefresh */
+/** refreshes 发出时（又点了底部栏的这一格）先回到列表顶部，再调 onRefresh；往回滚的途中手指碰到屏幕，这一次就停下，不刷新 */
 @Composable
 internal fun RefreshOnReselect(listState: LazyListState, refreshes: Flow<Unit>, onRefresh: () -> Unit) {
     val refresh by rememberUpdatedState(onRefresh)
     LaunchedEffect(listState, refreshes) {
-        refreshes.collect {
+        // 滚动被手指打断时抛取消，用 collectLatest 只停这一次，下次再点照样有反应
+        refreshes.collectLatest {
             listState.scrollToTop()
             refresh()
         }
