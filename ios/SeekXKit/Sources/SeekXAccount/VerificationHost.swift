@@ -95,8 +95,8 @@ private struct VerificationCard: View {
             .background(Theme.groupedCard, in: RoundedRectangle(cornerRadius: cardRadius))
             .padding(cardPadding)
         }
-        .onChange(of: asked) { asking in
-            if !asking { modal.dismiss() }
+        .task(id: asked) {
+            if !asked { modal.dismiss() }
         }
     }
 
