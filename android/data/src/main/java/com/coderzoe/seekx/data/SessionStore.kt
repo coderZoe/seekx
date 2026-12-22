@@ -137,7 +137,8 @@ internal class SessionStore(context: Context) {
     fun signIn(user: CurrentUser, cookies: List<SiteCookie>, tokens: SiteTokens) = synchronized(lock) {
         logins++
         val account = AccountRecord(user.uid, user.name, user.level, user.admin, expired = false, cookies, tokens)
-        set(Accounts(if (stored.find(user.uid) == null) stored.list + account else stored.replacing(account).list, user.uid))
+        val next = if (stored.find(user.uid) == null) stored.copy(list = stored.list + account) else stored.replacing(account)
+        set(next.copy(current = user.uid))
     }
 
     /** 换成记着的 uid 这个账号，null 是没登录 */
@@ -190,7 +191,7 @@ internal class SessionStore(context: Context) {
         stored = next
         state.value = next.session()
         listState.value = next.shown()
-        saved.edit().clear().putString(ACCOUNTS_KEY, LocalJson.encodeToString(Accounts.serializer(), next)).apply()
+        saved.edit().putString(ACCOUNTS_KEY, LocalJson.encodeToString(Accounts.serializer(), next)).apply()
     }
 
     private fun read(): Accounts {
