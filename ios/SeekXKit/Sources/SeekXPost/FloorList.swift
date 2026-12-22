@@ -511,7 +511,6 @@ private struct FloorListRow: View {
     }
 }
 
-/// 一层楼里的一行，左右留出页边；是楼层最后一行时下面画贯穿屏幕的分隔线
 /// 盯着查到的用户等级，把 uid 的等级交给 content，还没查到时是 nil：等级查到了，这一层的头部跟着换上
 private struct KnownLevel<Content: View>: View {
     @ObservedObject var levels: MemberLevels
@@ -523,6 +522,7 @@ private struct KnownLevel<Content: View>: View {
     }
 }
 
+/// 一层楼里的一行，左右留出页边；是楼层最后一行时下面画贯穿屏幕的分隔线
 private struct FloorRowView: View {
     let row: FloorRow
     let feed: PostFeed
