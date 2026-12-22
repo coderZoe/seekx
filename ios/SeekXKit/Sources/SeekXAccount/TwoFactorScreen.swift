@@ -83,12 +83,7 @@ public struct TwoFactorScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("两步验证").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("两步验证", scrolled: scrolled, toasts: model.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     switch accountSecurity.twoFactor {
@@ -118,8 +113,6 @@ public struct TwoFactorScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(model.toasts) }
         .task { model.load() }
         .modal(isPresented: $confirmingOff) {
             AlertDialog(

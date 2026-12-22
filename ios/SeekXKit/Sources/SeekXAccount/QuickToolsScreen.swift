@@ -17,12 +17,7 @@ public struct QuickToolsScreen: View {
 
     public var body: some View {
         let tools = QuickTool.available(loggedIn: sessionStore.session.user != nil)
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("快捷功能").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("快捷功能", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 if !tools.isEmpty {
                     GroupCard {
@@ -35,6 +30,5 @@ public struct QuickToolsScreen: View {
                 }
             }
         }
-        .background(Theme.groupedBackground)
     }
 }

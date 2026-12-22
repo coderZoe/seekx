@@ -9,6 +9,38 @@ public let groupCardMargin: CGFloat = 16
 /// 分组列表里两张没有小标题的卡上下隔多远
 public let groupCardGap: CGFloat = 16
 
+/// 灰底、上面排着白卡的一页（设置、记录这些）：标题栏左边返回、中间标题，内容滚下去后（scrolled）标题栏下面有分界线；toasts 是这一页的提示
+public struct GroupedPage<Content: View>: View {
+    private let title: String
+    private let scrolled: Bool
+    private let toasts: ToastState?
+    private let onBack: () -> Void
+    private let content: Content
+
+    public init(_ title: String, scrolled: Bool, toasts: ToastState? = nil, onBack: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.scrolled = scrolled
+        self.toasts = toasts
+        self.onBack = onBack
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            TopBar(lined: scrolled, color: Theme.groupedBackground) {
+                Text(title).textStyle(.titleLarge)
+            } navigation: {
+                BackButton(action: onBack)
+            }
+            content
+        }
+        .background(Theme.groupedBackground)
+        .overlay {
+            if let toasts { ToastHost(toasts) }
+        }
+    }
+}
+
 /// 灰底上的一张白卡（"我"页、记录页、屏蔽页这类灰底白卡的页面），横屏和平板上最宽 `pageMaxWidth`
 public struct GroupCard<Content: View>: View {
     private let content: Content

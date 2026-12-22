@@ -110,12 +110,7 @@ private struct LedgerPage<Record, Key, Row: View>: View {
 
     var body: some View {
         let days = groupByDay(list.items, time: time)
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text(title).textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage(title, scrolled: scrolled, toasts: toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: { await list.refresh(toasts: toasts) }) { _ in
                 LazyVStack(spacing: 0) {
                     Summary(amount: amount, unit: unit, today: todayChange(days))
@@ -125,8 +120,6 @@ private struct LedgerPage<Record, Key, Row: View>: View {
                 .padding(.bottom, 16)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
     }
 
     /// 今天的增减：今天的记录还没取全时为 nil，今天没有记录时也是 nil

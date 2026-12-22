@@ -20,12 +20,7 @@ public struct SiteCheckScreen: View {
 
     public var body: some View {
         let hosts = if case .checked(let hosts) = network.sites[site] { hosts } else { [HostCheck]() }
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text(site.label).textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage(site.label, scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     ForEach(hosts, id: \.host) { host in
@@ -35,7 +30,6 @@ public struct SiteCheckScreen: View {
                 .padding(.bottom, 16)
             }
         }
-        .background(Theme.groupedBackground)
     }
 }
 

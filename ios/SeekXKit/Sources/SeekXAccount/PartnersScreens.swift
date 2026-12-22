@@ -152,12 +152,7 @@ private struct PartnerPage<Page, Content: View>: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text(title).textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage(title, scrolled: scrolled, toasts: toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 if let page = model.page {
                     content(page, links)
@@ -168,8 +163,6 @@ private struct PartnerPage<Page, Content: View>: View {
                 }
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
         .task { model.open() }
     }
 

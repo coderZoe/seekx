@@ -91,12 +91,7 @@ public struct EmailScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("邮箱").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("邮箱", scrolled: scrolled, toasts: form.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     switch accountSecurity.email {
@@ -135,8 +130,6 @@ public struct EmailScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(form.toasts) }
         .task { form.open() }
     }
 }

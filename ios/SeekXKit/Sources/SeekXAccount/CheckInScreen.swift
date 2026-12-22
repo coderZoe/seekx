@@ -78,12 +78,7 @@ public struct CheckInScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("签到").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("签到", scrolled: scrolled, toasts: model.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: { [list = model.list, toasts = model.toasts] in await list.refresh(toasts: toasts) }) { proxy in
                 LazyVStack(spacing: 0) {
                     Status(board: attendance.board, busy: model.busy, onCheckIn: model.checkIn)
@@ -108,8 +103,6 @@ public struct CheckInScreen: View {
                 .settingFocus(focus.map { SettingFocusRequest(title: $0) }, proxy: proxy)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(model.toasts) }
     }
 }
 

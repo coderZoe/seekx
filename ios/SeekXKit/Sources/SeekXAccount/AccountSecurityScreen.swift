@@ -18,12 +18,7 @@ public struct AccountSecurityScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("账号与安全").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("账号与安全", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     GroupCard {
@@ -47,7 +42,6 @@ public struct AccountSecurityScreen: View {
                 .padding(.top, 12)
             }
         }
-        .background(Theme.groupedBackground)
         .task {
             async let twoFactor: Void = security.refreshTwoFactor()
             async let contact: Void = security.refreshContact()
@@ -103,12 +97,7 @@ public struct SignInHistoryScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("最近登录").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("最近登录", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     GroupTitle("最近登录的ip地址")
@@ -125,7 +114,6 @@ public struct SignInHistoryScreen: View {
                 }
             }
         }
-        .background(Theme.groupedBackground)
         .task(id: round) {
             failure = nil
             do {

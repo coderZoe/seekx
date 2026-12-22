@@ -39,12 +39,7 @@ public struct GeneralSettingsScreen: View {
 
     public var body: some View {
         let loggedIn = sessionStore.session.user != nil
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("通用设置").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("通用设置", scrolled: scrolled, toasts: toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { proxy in
                 VStack(spacing: 0) {
                     if loggedIn {
@@ -81,8 +76,6 @@ public struct GeneralSettingsScreen: View {
                 .settingFocus(focus.map { SettingFocusRequest(title: $0) }, proxy: proxy)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
         .task(id: sessionStore.session.user?.uid) {
             if sessionStore.session.user != nil { await forum.homeSections.ensure() }
         }

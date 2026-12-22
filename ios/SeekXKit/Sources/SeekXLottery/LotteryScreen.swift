@@ -74,12 +74,7 @@ public struct LotteryScreen: View {
     public var body: some View {
         let draw = model.draw
         let digits = String(draw.count).count
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("抽奖").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("抽奖", scrolled: scrolled, toasts: model.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 LazyVStack(spacing: 0) {
                     GroupTitle("抽奖信息")
@@ -105,8 +100,6 @@ public struct LotteryScreen: View {
                 .padding(.bottom, 24)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(model.toasts) }
         .task { model.open() }
     }
 

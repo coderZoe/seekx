@@ -78,12 +78,7 @@ struct IntroPage<Content: View>: View {
     @State private var scrolled = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text(title).textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage(title, scrolled: scrolled, toasts: toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { proxy in
                 VStack(spacing: 0) {
                     content()
@@ -93,8 +88,6 @@ struct IntroPage<Content: View>: View {
                 .settingFocus(focus.map { SettingFocusRequest(title: $0) }, proxy: proxy)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
     }
 }
 

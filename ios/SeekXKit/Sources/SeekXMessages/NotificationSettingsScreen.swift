@@ -28,12 +28,7 @@ public struct NotificationSettingsScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("消息通知").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("消息通知", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { proxy in
                 VStack(spacing: 0) {
                     if !allowed {
@@ -60,7 +55,6 @@ public struct NotificationSettingsScreen: View {
                 .settingFocus(focus.map { SettingFocusRequest(title: $0) }, proxy: proxy)
             }
         }
-        .background(Theme.groupedBackground)
         .modifier(NotificationsAllowed(allowed: $allowed))
         .task { await forum.accountSecurity.ensureTelegram() }
     }

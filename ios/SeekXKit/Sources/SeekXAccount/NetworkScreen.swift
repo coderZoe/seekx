@@ -29,12 +29,7 @@ public struct NetworkScreen: View {
     public var body: some View {
         let checking = network.sites.values.contains { if case .checking = $0 { true } else { false } }
         let checked = network.sites.values.contains { if case .checked = $0 { true } else { false } }
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("网络配置").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("网络配置", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { proxy in
                 VStack(spacing: 0) {
                     if network.mode == .direct, network.proxied {
@@ -78,7 +73,6 @@ public struct NetworkScreen: View {
                 .settingFocus(focus.map { SettingFocusRequest(title: $0) }, proxy: proxy)
             }
         }
-        .background(Theme.groupedBackground)
     }
 }
 

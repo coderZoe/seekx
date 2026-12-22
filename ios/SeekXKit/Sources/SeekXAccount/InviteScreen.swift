@@ -115,12 +115,7 @@ public struct InviteScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("邀请好友").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("邀请好友", scrolled: scrolled, toasts: model.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: model.refresh) { _ in
                 LazyVStack(spacing: 0) {
                     Purchase(prices: model.prices, error: model.pricesError, buying: model.buying, balance: wallet.balance, onRetry: model.loadPrices) {
@@ -131,8 +126,6 @@ public struct InviteScreen: View {
                 .padding(.bottom, 16)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(model.toasts) }
         .task { model.open() }
         .modal(item: $confirming) { pending in
             AlertDialog(

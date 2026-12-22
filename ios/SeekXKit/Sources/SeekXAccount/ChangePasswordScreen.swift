@@ -136,12 +136,7 @@ public struct ChangePasswordScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("修改密码").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("修改密码", scrolled: scrolled, toasts: form.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(alignment: .leading, spacing: 0) {
                     FormCaption(text: "验证身份").padding(.top, 12)
@@ -173,8 +168,6 @@ public struct ChangePasswordScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(form.toasts) }
         .task { form.open() }
     }
 }

@@ -37,12 +37,7 @@ public struct RulingsScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("管理记录").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("管理记录", scrolled: scrolled, toasts: toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: { await list.refresh(toasts: toasts) }) { _ in
                 LazyVStack(spacing: 0) {
                     let items = list.items
@@ -73,8 +68,6 @@ public struct RulingsScreen: View {
                 .padding(.bottom, 16)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
     }
 }
 

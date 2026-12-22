@@ -13,12 +13,7 @@ public struct LicensesScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("开源许可").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("开源许可", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 GroupCard {
                     ForEach(Array(openSource.enumerated()), id: \.element.name) { index, item in
@@ -30,7 +25,6 @@ public struct LicensesScreen: View {
                 .padding(.bottom, groupCardGap)
             }
         }
-        .background(Theme.groupedBackground)
     }
 }
 

@@ -16,12 +16,7 @@ public struct LotteryMakerScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("幸运抽奖").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("幸运抽奖", scrolled: scrolled, toasts: toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(alignment: .leading, spacing: 8) {
                     LotteryFields(form: form)
@@ -41,8 +36,6 @@ public struct LotteryMakerScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
     }
 }
 

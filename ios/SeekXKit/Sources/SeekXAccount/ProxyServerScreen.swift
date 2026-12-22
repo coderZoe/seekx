@@ -33,12 +33,7 @@ public struct ProxyServerScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("代理服务器").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("代理服务器", scrolled: scrolled, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(alignment: .leading, spacing: 0) {
                     FormCaption(text: "类型").padding(.top, 12)
@@ -74,7 +69,6 @@ public struct ProxyServerScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Theme.groupedBackground)
     }
 
     private func save() {

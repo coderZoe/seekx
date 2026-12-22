@@ -78,12 +78,7 @@ public struct TelegramScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(lined: scrolled, color: Theme.groupedBackground) {
-                Text("Telegram").textStyle(.titleLarge)
-            } navigation: {
-                BackButton(action: onBack)
-            }
+        GroupedPage("Telegram", scrolled: scrolled, toasts: model.toasts, onBack: onBack) {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     switch security.telegram {
@@ -114,8 +109,6 @@ public struct TelegramScreen: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(Theme.groupedBackground)
-        .overlay { ToastHost(model.toasts) }
         .task { model.load() }
         .modal(item: Binding(get: { security.telegramAuthPage }, set: { if $0 == nil { model.closeAuth() } })) { page in
             AuthPanel(page: page)
