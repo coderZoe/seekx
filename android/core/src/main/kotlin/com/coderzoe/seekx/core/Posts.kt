@@ -37,6 +37,7 @@ internal object Posts {
     /** 指向帖子的站内地址，别的地址为 null */
     fun link(url: String): SiteLink.Post? {
         val match = SiteLinks.path(url)?.let(PATH::matchEntire) ?: return null
-        return SiteLink.Post(match.groupValues[1].toLong(), match.groupValues[2].toIntOrNull())
+        val postId = match.groupValues[1].toLongOrNull() ?: return null
+        return SiteLink.Post(postId, match.groupValues[2].toIntOrNull())
     }
 }
