@@ -179,7 +179,7 @@ class AccountSecurity internal constructor(
         credentials.passwordChanged(uid, password)
     }
 
-    /** 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到两样都记成没读到 */
+    /** 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到时已知的照旧，还不知道的记成没读到 */
     private suspend fun loadContact(always: Boolean, known: () -> Boolean = { false }) = contactLoading.withLock {
         val owner = sessionStore.identity
         if (!always && known()) return@withLock
@@ -191,8 +191,9 @@ class AccountSecurity internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            emailState.update(owner) { BoundEmail.Failed(e.userMessage()) }
-            telegramState.update(owner) { BoundTelegram.Failed(e.userMessage()) }
+            Diagnostics.failed("读绑定的邮箱和 Telegram", e)
+            emailState.update(owner) { if (it == BoundEmail.Unknown) BoundEmail.Failed(e.userMessage()) else it }
+            telegramState.update(owner) { if (it == BoundTelegram.Unknown) BoundTelegram.Failed(e.userMessage()) else it }
             return@withLock
         }
         emailState.update(owner) { BoundEmail.Known(contact.email) }
@@ -217,7 +218,7 @@ class AccountSecurity internal constructor(
         telegramState.update(owner) { if (it is BoundTelegram.Bound) BoundTelegram.Bound(name) else it }
     }
 
-    /** always 为 false 时已经知道开没开就不取；取不到记成 [TwoFactor.Failed] */
+    /** always 为 false 时已经知道开没开就不取；取不到时已知的照旧，还不知道时记成 [TwoFactor.Failed] */
     private suspend fun loadTwoFactor(always: Boolean) = twoFactorLoading.withLock {
         val owner = sessionStore.identity
         val known = twoFactor.value.let { it == TwoFactor.On || it == TwoFactor.Off }
@@ -229,8 +230,9 @@ class AccountSecurity internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Diagnostics.failed("取两步验证开没开", e)
             TwoFactor.Failed(e.userMessage())
         }
-        twoFactorState.update(owner) { next }
+        twoFactorState.update(owner) { if (next is TwoFactor.Failed && it != TwoFactor.Unknown) it else next }
     }
 }

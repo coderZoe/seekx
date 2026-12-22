@@ -184,7 +184,7 @@ public final class AccountSecurity: ObservableObject {
         credentials.passwordChanged(uid, to: password)
     }
 
-    /// 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到两样都记成没读到
+    /// 从网页设置页一次读出绑定的邮箱和绑没绑 Telegram，绑了再取绑定的账号；always 为 false 且 known 时不读；读不到时已知的照旧，还不知道的记成没读到
     private func loadContact(always: Bool, known: () -> Bool) async {
         await contactLoading.lock()
         defer { contactLoading.unlock() }
@@ -200,8 +200,9 @@ public final class AccountSecurity: ObservableObject {
             return
         } catch {
             guard owner == sessionStore.identity else { return }
-            email = .failed(error.userMessage)
-            telegram = .failed(error.userMessage)
+            Diagnostics.failed("读绑定的邮箱和 Telegram", error)
+            if email == .unknown { email = .failed(error.userMessage) }
+            if telegram == .unknown { telegram = .failed(error.userMessage) }
             return
         }
         guard owner == sessionStore.identity else { return }
@@ -227,22 +228,22 @@ public final class AccountSecurity: ObservableObject {
         telegram = .bound(name)
     }
 
-    /// always 为 false 时已经知道开没开就不取；取不到记成 `.failed`
+    /// always 为 false 时已经知道开没开就不取；取不到时已知的照旧，还不知道时记成 `.failed`
     private func loadTwoFactor(always: Bool) async {
         await twoFactorLoading.lock()
         defer { twoFactorLoading.unlock() }
         if !always, twoFactor == .on || twoFactor == .off { return }
         let owner = sessionStore.identity
         if case .failed = twoFactor { twoFactor = .unknown }
-        let next: TwoFactor
         do {
             _ = try sessionStore.requireUser(loginMessage)
-            next = try await site.read(NodeSeek.otpStatusUrl) { try NodeSeek.parseOtpEnabled($0) } ? .on : .off
+            let on = try await site.read(NodeSeek.otpStatusUrl) { try NodeSeek.parseOtpEnabled($0) }
+            if owner == sessionStore.identity { twoFactor = on ? .on : .off }
         } catch is CancellationError {
             return
         } catch {
-            next = .failed(error.userMessage)
+            Diagnostics.failed("取两步验证开没开", error)
+            if owner == sessionStore.identity, twoFactor == .unknown { twoFactor = .failed(error.userMessage) }
         }
-        if owner == sessionStore.identity { twoFactor = next }
     }
 }
