@@ -486,7 +486,7 @@ private struct FloorListRow: View {
     var body: some View {
         switch row {
         case .previousPages:
-            ListLoading().frame(maxWidth: .infinity).padding(16)
+            PreviousStatus(feed: feed)
         case .title(let info):
             PostTitleView(info: info)
         case .hotTitle:
@@ -672,6 +672,23 @@ private struct EndStatus: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 16)
         .padding(.bottom, listEndSpace)
+    }
+}
+
+/// 列表最上面：前面还有页时显示正在加载，没取到时写原因、能重试
+private struct PreviousStatus: View {
+    @ObservedObject var feed: PostFeed
+
+    var body: some View {
+        Group {
+            if let error = feed.previousError {
+                ListNote(error.message, action: error.gone ? nil : "重试", perform: feed.retryPrevious)
+            } else {
+                ListLoading()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(16)
     }
 }
 

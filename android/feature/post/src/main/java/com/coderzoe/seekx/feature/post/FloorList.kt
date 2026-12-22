@@ -168,7 +168,7 @@ internal fun FloorList(
                     is PostRow.Title -> PostTitle(row)
                     PostRow.HotTitle -> HotTitle()
                     is PostRow.AllTitle -> AllTitle(row.text, row.count)
-                    PostRow.PreviousPages -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ListLoading() }
+                    PostRow.PreviousPages -> PreviousStatus(feed.previousError, feed::retryPrevious)
                     PostRow.Switching -> Skeleton { Column(Modifier.padding(horizontal = 16.dp)) { FLOOR_BONES.forEach { FloorBone(it, withActions = actions != null) } } }
                     PostRow.End -> if (onlyOp.on) {
                         OpEndStatus(feed.error, feed.loading, onlyOp.paused, content, feed::retry, onlyOp::searchOn, feed::reloadEnd)
@@ -396,6 +396,14 @@ private fun Pill(text: String, enabled: Boolean = true, onClick: () -> Unit) {
             .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
+}
+
+/** 列表最上面：前面还有页时显示正在加载，没取到时写原因、能重试 */
+@Composable
+private fun PreviousStatus(error: LoadError?, onRetry: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        if (error == null) ListLoading() else ListNote(error.message, action = "重试".takeUnless { error.gone }, onAction = onRetry)
+    }
 }
 
 /** 列表末尾：加载中、失败，或者到底了。点"已经到底了"重新取最后一页，看有没有新回复 */

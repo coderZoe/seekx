@@ -52,11 +52,26 @@ struct PostContent: Equatable {
 final class PostFeed: ObservableObject {
     private enum Placement { case replace, append, prepend }
 
+    /// 一次加载：取 pages 这几页，按 placement 并进列表，floor 不为 nil 时取完跳到那一层；fresh 为 true 时取过的页也向站点重新取
+    private struct Load {
+        let pages: [Int]
+        let placement: Placement
+        var floor: Int?
+        var fresh = false
+    }
+
+    /// 没取到的一次加载和原因，重试就是重做这一次
+    private struct Failure {
+        let load: Load
+        let reason: LoadError
+    }
+
     @Published private(set) var content: PostContent
     @Published private(set) var loading = false
     /// 用户下拉刷新、第一页还没取回来；后台接着补的页不算
-    @Published private(set) var refreshing = false
-    @Published private(set) var error: LoadError?
+    private var refreshing = false
+    @Published private var failure: Failure?
+    @Published private var previousFailure: Failure?
     @Published private(set) var jump: Jump?
     /// 正在取目标所在的页时的目标楼层
     @Published private(set) var pendingFloor: Int?
@@ -84,59 +99,59 @@ final class PostFeed: ObservableObject {
         ahead?.cancel()
     }
 
+    /// 没取到的原因：还没有内容时占满页面，有内容时写在列表末尾。出了错就停下，等用户点重试
+    var error: LoadError? { failure?.reason }
+
+    /// 往前取一页没取到的原因，写在列表最上面
+    var previousError: LoadError? { previousFailure?.reason }
+
     /// 打开帖子，floor 是要跳到的楼层
     func open(floor: Int?) {
-        if let floor {
-            let page = NodeSeek.pageOfFloor(floor)
-            loadForJump([page], .replace, floor: floor)
-        } else {
-            load([1], .replace)
-        }
+        start(Load(pages: [floor.map(NodeSeek.pageOfFloor) ?? NodeSeek.firstPage], placement: .replace, floor: floor))
     }
 
-    /// 现在能往后取一页：取到过、后面还有页、没在取、没出错、没在跳
-    var canLoadNext: Bool { content.loaded && content.hasMoreAfter && idle }
+    /// 现在能往后取一页：取到过、后面还有页、没在取、上次没出错、没在跳
+    var canLoadNext: Bool { content.loaded && content.hasMoreAfter && idle && failure == nil }
 
     /// 现在能往前取一页
-    var canLoadPrevious: Bool { content.loaded && content.firstPage > 1 && idle }
+    var canLoadPrevious: Bool { content.loaded && content.firstPage > 1 && idle && previousFailure == nil }
 
-    private var idle: Bool { !loading && error == nil && jump == nil }
+    private var idle: Bool { !loading && jump == nil }
 
     func loadNext() {
-        guard canLoadNext else { return }
-        load([content.lastPage + 1], .append)
+        if canLoadNext { start(Load(pages: [content.lastPage + 1], placement: .append)) }
     }
 
     func loadPrevious() {
-        guard canLoadPrevious else { return }
-        load([content.firstPage - 1], .prepend)
+        if canLoadPrevious { start(Load(pages: [content.firstPage - 1], placement: .prepend)) }
     }
 
+    /// 重做 `error` 说的那一次
     func retry() {
-        error = nil
-        if content.comments.isEmpty { load([1], .replace) } else { loadNext() }
+        if let failure { start(failure.load) }
+    }
+
+    /// 重做 `previousError` 说的那一次
+    func retryPrevious() {
+        if let previousFailure { start(previousFailure.load) }
     }
 
     /// 回到第 1 页的最上面：已经从第 1 页连着取到这里时不用再取，否则换成第 1 页，取过的页不再请求
     func showStart() {
-        if content.firstPage > 1 { load([1], .replace) }
+        if content.firstPage > 1 { start(Load(pages: [1], placement: .replace)) }
         jumpSequence += 1
         jump = Jump(floor: nil, sequence: jumpSequence)
     }
 
     /// 下拉刷新：从头重新取，第一页取回来就返回
     func refresh() async {
-        pages.forgetAll()
-        refreshing = true
-        load([1], .replace)
+        start(Load(pages: [1], placement: .replace, fresh: true), pulled: true)
         _ = await requested?.value
     }
 
     /// 重新取最后一页，看有没有新回复
     func reloadEnd() {
-        let last = content.lastPage
-        pages.forget(last)
-        load([last], .append)
+        start(Load(pages: [content.lastPage], placement: .append, fresh: true))
     }
 
     /// 主楼：第一页已经取到时直接用，从后面的页打开时先取第一页
@@ -149,9 +164,8 @@ final class PostFeed: ObservableObject {
     /// 重新取楼层所在的页并跳过去，发布和编辑之后用。那一页和列表相连时并入，否则换成那一页
     func reloadFloor(_ floor: Int) {
         let page = NodeSeek.pageOfFloor(floor)
-        pages.forget(page)
         let connected = page >= content.firstPage && page <= content.lastPage + 1
-        loadForJump([page], connected ? .append : .replace, floor: floor)
+        start(Load(pages: [page], placement: connected ? .append : .replace, floor: floor, fresh: true))
     }
 
     /// 改一层楼（表态后的状态和数），取过的页里的那一层一起改
@@ -185,21 +199,16 @@ final class PostFeed: ObservableObject {
         if (first...max(first, last)).contains(page), last >= first {
             requestJump(floor)
         } else if page > last, page - last <= connectPages {
-            loadForJump(Array(last + 1...page), .append, floor: floor)
+            start(Load(pages: Array(last + 1...page), placement: .append, floor: floor))
         } else if page < first, first - page <= connectPages {
-            loadForJump(Array((page..<first).reversed()), .prepend, floor: floor)
+            start(Load(pages: (page..<first).reversed(), placement: .prepend, floor: floor))
         } else {
-            loadForJump([page], .replace, floor: floor)
+            start(Load(pages: [page], placement: .replace, floor: floor))
         }
     }
 
     func jumpHandled() {
         jump = nil
-    }
-
-    private func loadForJump(_ numbers: [Int], _ placement: Placement, floor: Int) {
-        pendingFloor = floor
-        load(numbers, placement, jumpFloor: floor)
     }
 
     private func requestJump(_ floor: Int) {
@@ -212,66 +221,71 @@ final class PostFeed: ObservableObject {
         }
     }
 
-    /// 取用户要看的 numbers 这几页；不超过 `eagerPageLimit` 页的帖子，接着在后台把后面的页取完。
-    /// 为跳楼层取的页没取到时只提示一句，列表还是原来的样子；别的没取到时列表末尾显示原因。被新的加载顶掉的这次，结果和出错都不算数
-    private func load(_ numbers: [Int], _ placement: Placement, jumpFloor: Int? = nil) {
+    /// 停下还没做完的那次，做 load，pulled 为 true 时是用户下拉刷新；不超过 `eagerPageLimit` 页的帖子，接着在后台把后面的页取完。
+    /// 被新的加载顶掉的这次，结果和出错都不算数
+    private func start(_ load: Load, pulled: Bool = false) {
         requested?.cancel()
         ahead?.cancel()
         loading = true
-        error = nil
-        let jumping = jumpFloor != nil
+        refreshing = pulled
+        pendingFloor = load.floor
+        if load.placement != .prepend { failure = nil }
+        if load.placement != .append { previousFailure = nil }
         let requested = Task { [weak self, pages] in
             do {
-                for number in numbers {
-                    let page = try await pages.page(number)
-                    try Task.checkCancellation()
-                    self?.merge(page, placement)
+                for number in load.pages {
+                    let page = try await pages.page(number, fresh: load.fresh)
+                    if load.fresh, load.placement == .replace { pages.keepOnly(number) }
+                    self?.merge(page, load.placement)
                 }
-                self?.arrived(jumpingTo: jumpFloor)
+                self?.arrived(load)
                 return true
             } catch {
-                if !Task.isCancelled { self?.fail(error, jumping: jumping) }
+                if !Task.isCancelled { self?.fail(load, error) }
                 return false
             }
         }
         self.requested = requested
         ahead = Task { [weak self, pages] in
             guard await requested.value, !Task.isCancelled else { return }
-            do {
-                try await SiteWork.run(.prefetch("帖子后面的页")) {
-                    while let number = self?.eagerNext {
-                        let page = try await pages.page(number)
-                        try Task.checkCancellation()
-                        self?.merge(page, .append)
+            await SiteWork.run(.prefetch("帖子后面的页")) {
+                while let next = self?.eagerNext {
+                    do {
+                        for number in next.pages { self?.merge(try await pages.page(number), next.placement) }
+                    } catch {
+                        if !Task.isCancelled { self?.fail(next, error) }
+                        return
                     }
                 }
-                self?.loading = false
-            } catch {
-                if !Task.isCancelled { self?.fail(error, jumping: jumping) }
             }
+            if !Task.isCancelled { self?.loading = false }
         }
     }
 
     /// 用户在等的页都到了
-    private func arrived(jumpingTo floor: Int?) {
+    private func arrived(_ load: Load) {
         refreshing = false
-        if let floor { requestJump(floor) }
+        if let floor = load.floor { requestJump(floor) }
     }
 
     /// 后台接着取的下一页：不超过 `eagerPageLimit` 页的帖子取到最后一页，更长的不接着取
-    private var eagerNext: Int? {
-        content.pageCount <= eagerPageLimit && content.hasMoreAfter ? content.lastPage + 1 : nil
+    private var eagerNext: Load? {
+        content.pageCount <= eagerPageLimit && content.hasMoreAfter ? Load(pages: [content.lastPage + 1], placement: .append) : nil
     }
 
-    private func fail(_ error: Error, jumping: Bool) {
+    /// 已经有内容时，跳楼层和下拉刷新没取到只提示一句，列表还是原来的样子；别的记下来，显示在取的那一头
+    private func fail(_ load: Load, _ error: Error) {
+        let reason = LoadError(message: error.userMessage, gone: error.isGone)
+        if content.loaded, load.floor != nil || refreshing {
+            notify(.failed(reason.message))
+        } else if load.placement == .prepend {
+            previousFailure = Failure(load: load, reason: reason)
+        } else {
+            failure = Failure(load: load, reason: reason)
+        }
         loading = false
         refreshing = false
         pendingFloor = nil
-        if jumping {
-            notify(.failed(error.userMessage))
-        } else {
-            self.error = LoadError(message: error.userMessage, gone: error.isGone)
-        }
     }
 
     /// 并入一页。热评和置顶回复除了在第 1 页出现，也在各自的页里，主列表只收属于这一页的楼层
@@ -334,21 +348,19 @@ private final class PostPages {
     /// 取过的页里的所有楼层
     var comments: [Comment] { pages.values.flatMap(\.comments) }
 
-    /// 第 number 页：取过的直接用。请求回来时这次已经取消了（被新的加载顶掉、页面关了），取到的页不留，免得混进新的那次里
-    func page(_ number: Int) async throws -> PostPage {
-        if let page = pages[number] { return page }
+    /// 第 number 页：取过的直接用，fresh 为 true 时向站点重新取，取到了再换掉旧的。请求回来时这次已经取消了（被新的加载顶掉、页面关了），
+    /// 取到的页不留，免得混进新的那次里
+    func page(_ number: Int, fresh: Bool = false) async throws -> PostPage {
+        if !fresh, let page = pages[number] { return page }
         let page = try await posts.page(postId: postId, page: number)
         try Task.checkCancellation()
         pages[number] = page
         return page
     }
 
-    func forget(_ number: Int) {
-        pages[number] = nil
-    }
-
-    func forgetAll() {
-        pages.removeAll()
+    /// 别的页都不留
+    func keepOnly(_ number: Int) {
+        pages = pages.filter { $0.key == number }
     }
 
     func updateComment(_ id: Int, _ change: (inout Comment) -> Void) {
