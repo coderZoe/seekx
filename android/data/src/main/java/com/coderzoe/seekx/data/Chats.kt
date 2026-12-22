@@ -201,6 +201,7 @@ class Chats internal constructor(
                 change(owner, uid, message.key, OutgoingState.Failed(e.userMessage()))
                 return@launch
             }
+            if (sessionStore.identity != owner) return@launch
             change(owner, uid, message.key, OutgoingState.Sent(acceptances.incrementAndGet()))
             try {
                 load(uid)

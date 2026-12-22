@@ -185,7 +185,7 @@ public final class Chats: ObservableObject {
         editOutgoing(uid) { list in list.filter { $0.key != key } }
     }
 
-    /// 在后台发一条：没收下时记下原因；收下后重取这个对话，没取到时它照样显示成已发出，再重取对话列表
+    /// 在后台发一条：没收下时记下原因；收下后重取这个对话，没取到时它照样显示成已发出（`load` 记了日志），再重取对话列表；这期间换了账号就不取了
     private func deliver(_ message: OutgoingMessage, to uid: Int, owner: Identity) {
         Task {
             do {
@@ -195,18 +195,11 @@ public final class Chats: ObservableObject {
                 change(owner, uid, message.key, to: .failed(reason: error.userMessage))
                 return
             }
+            guard owner == sessionStore.identity else { return }
             acceptances += 1
             change(owner, uid, message.key, to: .sent(order: acceptances))
-            do {
-                try await load(uid)
-            } catch {
-                if !(error is CancellationError) { Diagnostics.failed("发私信后重取对话", error) }
-            }
-            do {
-                try await SiteWork.run(.prefetch("私信")) { try await refresh() }
-            } catch {
-                if !(error is CancellationError) { Diagnostics.failed("发私信后更新对话列表", error) }
-            }
+            _ = try? await load(uid)
+            await prefetch()
         }
     }
 
@@ -228,7 +221,7 @@ public final class Chats: ObservableObject {
         outgoing[uid] = next.isEmpty ? nil : next
     }
 
-    /// 未读数里私信那一项变了：重新取对话列表，有没看过的消息的对话跟着取好
+    /// 未读数里私信那一项变了、发完一条私信后：在后台重新取对话列表，有没看过的消息的对话跟着取好
     private func prefetch() async {
         do {
             try await SiteWork.run(.prefetch("私信")) { try await refresh() }
