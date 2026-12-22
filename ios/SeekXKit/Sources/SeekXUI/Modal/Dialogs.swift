@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// 对话框里的一个按钮：destructive 用红字，enabled 为 false 时点了没反应，closes 为 false 时点了对话框留着
-public struct DialogAction: Identifiable {
-    public let id = UUID()
+public struct DialogAction {
     let label: String
     let destructive: Bool
     let enabled: Bool
@@ -52,14 +51,14 @@ public struct AlertDialog<Content: View>: View {
                 Hairline()
                 if actions.count <= 2 {
                     HStack(spacing: 0) {
-                        ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                        ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                             if index > 0 { Hairline(vertical: true) }
                             ActionCell(action: action, tall: false)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                    ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                         if index > 0 { Hairline() }
                         ActionCell(action: action, tall: false)
                     }
@@ -121,7 +120,7 @@ public struct ActionPanel: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)
                     }
-                    ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                    ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                         if index > 0 || !header.isEmpty { Hairline() }
                         ActionCell(action: action, tall: true)
                     }

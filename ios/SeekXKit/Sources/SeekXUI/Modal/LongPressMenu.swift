@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// 长按弹出的那排按钮里的一项
-public struct TextMenuAction: Identifiable {
-    public let id = UUID()
+public struct TextMenuAction {
     let label: String
     let action: () -> Void
 
@@ -110,7 +109,7 @@ private struct PressBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array(actions.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(actions.enumerated()), id: \.offset) { index, item in
                 if index > 0 {
                     Rectangle().fill(Theme.textMenuDivider).frame(width: 1).padding(.vertical, 10)
                 }
