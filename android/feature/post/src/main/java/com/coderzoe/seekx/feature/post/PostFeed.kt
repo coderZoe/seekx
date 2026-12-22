@@ -173,8 +173,9 @@ internal class PostFeed(
         }
     }
 
-    fun onJumpHandled() {
-        jump = null
+    /** handled 这一次移完了，或者移的途中被手指打断；这期间又要移到别处时不算 */
+    fun onJumpHandled(handled: Jump) {
+        if (jump == handled) jump = null
     }
 
     /** 重新取楼层所在的页并跳过去，用于发布和编辑之后。那一页和列表相连时并入，否则换成那一页 */

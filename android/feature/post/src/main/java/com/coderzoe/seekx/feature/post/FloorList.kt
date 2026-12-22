@@ -209,16 +209,20 @@ internal fun FloorList(
 
     LaunchedEffect(jump) {
         if (jump == null) return@LaunchedEffect
-        val floor = jump.floor
-        if (floor == null) {
-            listState.scrollToItem(0)
-        } else {
-            val target = FloorId(floor, hot = false)
-            val index = rows.indexOfFirst { it is FloorRow && it.opensFloor && it.id == target }
-            if (index >= 0) listState.animateScrollToItem(index)
-            scope.launch { flash.play(floor) }
+        try {
+            val floor = jump.floor
+            if (floor == null) {
+                listState.scrollToItem(0)
+            } else {
+                val target = FloorId(floor, hot = false)
+                val index = rows.indexOfFirst { it is FloorRow && it.opensFloor && it.id == target }
+                if (index >= 0) listState.animateScrollToItem(index)
+                scope.launch { flash.play(floor) }
+            }
+        } finally {
+            // 手指碰到屏幕会打断滚动，后面的不再做，但这一次也算移完了：不告诉 feed，它会一直当成还在移，不再取相邻的页
+            feed.onJumpHandled(jump)
         }
-        feed.onJumpHandled()
     }
 }
 
