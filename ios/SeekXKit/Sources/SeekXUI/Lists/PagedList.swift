@@ -41,7 +41,7 @@ public final class PagedList<Item, Key>: ObservableObject {
     public var waitingFirst: Bool { items.isEmpty && error == nil && (loading || !started) }
 
     /// 能自己接着往下取：没在取、还有下一页、上次没出错，出错后等用户点重试
-    public var canLoadMore: Bool { !loading && !ended && error == nil }
+    var canLoadMore: Bool { !loading && !ended && error == nil }
 
     /// 取下一页，还没取过时取第一页，出错后的重试也是它
     public func loadMore() {

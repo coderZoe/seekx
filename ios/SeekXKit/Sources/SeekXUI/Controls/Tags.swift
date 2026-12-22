@@ -40,19 +40,19 @@ public struct Tag: View {
 
 extension View {
     /// 标签的内边距。pill 为 true 时是两头半圆的胶囊形，左右多留一些
-    public func tagPadding(size: TagSize, pill: Bool = false) -> some View {
+    func tagPadding(size: TagSize, pill: Bool = false) -> some View {
         let compact = size == .compact
         return padding(.horizontal, compact && !pill ? compactTagPaddingH : tagPaddingH)
             .padding(.vertical, compact ? compactTagPaddingV : tagPaddingV)
     }
 
     /// 标签的底和内边距，形状见 `tagShape`
-    public func tagBackground(_ fill: ThemeColor, size: TagSize, pill: Bool = false) -> some View {
+    func tagBackground(_ fill: ThemeColor, size: TagSize, pill: Bool = false) -> some View {
         tagPadding(size: size, pill: pill).background(fill, in: tagShape(size: size, pill: pill))
     }
 
     /// 只画一圈细线、不填底色的小标签外形，大小和内边距和 `tagBackground` 一样
-    public func tagOutline(_ color: ThemeColor, size: TagSize) -> some View {
+    func tagOutline(_ color: ThemeColor, size: TagSize) -> some View {
         tagPadding(size: size)
             .overlay {
                 RoundedRectangle(cornerRadius: size == .compact ? compactTagRadius : tagRadius)

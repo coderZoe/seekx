@@ -7,11 +7,10 @@ nonisolated public enum Theme {
 
     public static let primary = ThemeColor { $0.primary }
     /// 主色实心底上选中文字时两头的把手：浅色模式是主色底上的字色，深色模式是反色的主色
-    public static let onAccentSelectionHandle = ThemeColor { $0.isLight ? $0.onPrimary : $0.inversePrimary }
+    static let onAccentSelectionHandle = ThemeColor { $0.isLight ? $0.onPrimary : $0.inversePrimary }
     public static let onPrimary = ThemeColor { $0.onPrimary }
     public static let primaryContainer = ThemeColor { $0.primaryContainer }
     public static let onPrimaryContainer = ThemeColor { $0.onPrimaryContainer }
-    public static let secondary = ThemeColor { $0.secondary }
     public static let secondaryContainer = ThemeColor { $0.secondaryContainer }
     public static let onSecondaryContainer = ThemeColor { $0.onSecondaryContainer }
     public static let tertiaryContainer = ThemeColor { $0.tertiaryContainer }
@@ -20,15 +19,14 @@ nonisolated public enum Theme {
     public static let surface = ThemeColor { $0.surface }
     /// 页面上的字
     public static let onSurface = ThemeColor { $0.onSurface }
-    public static let surfaceVariant = ThemeColor { $0.surfaceVariant }
+    static let surfaceVariant = ThemeColor { $0.surfaceVariant }
     /// 次要的字和图标
     public static let onSurfaceVariant = ThemeColor { $0.onSurfaceVariant }
     /// 更淡的字和图标
     public static let outline = ThemeColor { $0.outline }
     public static let outlineVariant = ThemeColor { $0.outlineVariant }
-    public static let surfaceContainerLowest = ThemeColor { $0.surfaceContainerLowest }
     public static let surfaceContainerLow = ThemeColor { $0.surfaceContainerLow }
-    public static let surfaceContainer = ThemeColor { $0.surfaceContainer }
+    static let surfaceContainer = ThemeColor { $0.surfaceContainer }
     public static let surfaceContainerHigh = ThemeColor { $0.surfaceContainerHigh }
     public static let surfaceContainerHighest = ThemeColor { $0.surfaceContainerHighest }
 
@@ -73,7 +71,7 @@ nonisolated public enum Theme {
     public static let selectedRow = ThemeColor { $0.primary.scaledAlpha($0.isLight ? 0.12 : 0.16) }
 
     /// 底部面板、侧边抽屉后面的遮罩，压暗下面的页面
-    public static let panelScrim = ThemeColor { $0.scrim.scaledAlpha(0.32) }
+    static let panelScrim = ThemeColor { $0.scrim.scaledAlpha(0.32) }
 
     /// 浮着的卡片后面的遮罩：比面板的深，六成压暗
     public static let cardScrim = ThemeColor { $0.scrim.scaledAlpha(0.6) }
@@ -90,7 +88,7 @@ nonisolated public enum Theme {
     public static let fadedText = faded(onSurfaceVariant)
 
     /// 比原来的颜色淡一档，用在更次要的字和图标上
-    public static func faded(_ color: ThemeColor) -> ThemeColor { color.opacity(0.7) }
+    static func faded(_ color: ThemeColor) -> ThemeColor { color.opacity(0.7) }
 
     /// 帖子列表里看过的帖子标题：往后退一些但还读得清，浅色下更淡，深色下更暗
     public static let visitedTitle = ThemeColor.either(light: Palette.visitedLight, dark: Palette.visitedDark)
@@ -116,7 +114,7 @@ nonisolated public enum Theme {
     public static let slateAccent = ThemeColor(fixed: Palette.slate)
     public static let greenAccent = ThemeColor(fixed: Palette.green)
     public static let redAccent = ThemeColor(fixed: Palette.red)
-    public static let goldAccent = ThemeColor(fixed: Palette.gold)
+    static let goldAccent = ThemeColor(fixed: Palette.gold)
 
     /// 彩色方块上的图标和字
     public static let onAccent = ThemeColor(fixed: .white)
@@ -127,8 +125,8 @@ nonisolated public enum Theme {
     }
 
     /// 强调色的浅底标签：底和边框都是同一种颜色淡淡地铺开
-    public static func chipFill(_ accent: ThemeColor) -> ThemeColor { accent.opacity(0.08) }
-    public static func chipBorder(_ accent: ThemeColor) -> ThemeColor { accent.opacity(0.1) }
+    static func chipFill(_ accent: ThemeColor) -> ThemeColor { accent.opacity(0.08) }
+    static func chipBorder(_ accent: ThemeColor) -> ThemeColor { accent.opacity(0.1) }
 
     // MARK: 操作的结果
 
@@ -186,14 +184,14 @@ nonisolated public enum Theme {
     public static let floatingCautionTile = cautionTile.opacity(0.8)
 
     /// 设置搜索点进来时，那一行闪一下的主色淡底
-    public static let settingFlash = accentTile(primary)
+    static let settingFlash = accentTile(primary)
 
     /// 页面处在某种筛选里时顶栏下面那条提示：主色淡底、主色的字和图标
     public static let filterBanner = accentTile(primary)
     public static let onFilterBanner = primary
 
     /// 金色淡底上的字，浅色模式下深一些
-    public static let onGoldTile = ThemeColor.either(light: Palette.goldTextLight, dark: Palette.goldTextDark)
+    static let onGoldTile = ThemeColor.either(light: Palette.goldTextLight, dark: Palette.goldTextDark)
 
     /// 精品帖的标记：金色淡底、深金色的字、金色的钻石
     public static let awardTile = accentTile(goldAccent)
@@ -277,10 +275,10 @@ nonisolated public enum Theme {
     // MARK: 标志和站点
 
     /// SeekX 标志的脸和竹蜻蜓
-    public static let logoInk = ThemeColor.either(light: Palette.logoInk, dark: Palette.logoInkOnDark)
+    static let logoInk = ThemeColor.either(light: Palette.logoInk, dark: Palette.logoInkOnDark)
 
     /// SeekX 标志两边的弧
-    public static let logoArc = ThemeColor.either(light: Palette.logoArc, dark: Palette.logoArcOnDark)
+    static let logoArc = ThemeColor.either(light: Palette.logoArc, dark: Palette.logoArcOnDark)
 
     /// 合作商家标志垫的底：照网页第一排格子取的黄色，标志是照它画的，不少带白字，深色模式也用它；底上的字用 `onLogoTile`
     public static let logoTile = ThemeColor(fixed: Palette.logoTile)
@@ -355,9 +353,6 @@ nonisolated public enum Theme {
 
     /// 淡灰的小记号：勾选框和单选圈没选时的那一圈细线、搜索框里清除按钮的圆底
     static let faintMark = outline.opacity(0.55)
-
-    /// 占位灰块：content 淡成一成
-    static func bone(_ content: ThemeColor) -> ThemeColor { content.opacity(0.1) }
 
     /// 灰底按钮的底：浅色模式 5% 的黑，深色模式 8% 的白，放在页面和白卡片上都看得出来
     public static let buttonFill = ThemeColor { $0.onSurface.scaledAlpha($0.isLight ? 0.05 : 0.08) }

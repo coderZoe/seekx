@@ -49,9 +49,9 @@ final class ImageUploads: ObservableObject {
 /// 当前账号授权 NodeImage 图床：授权过没有、正在授权、授权失败的原因。用户在原生对话框里确认，授权在后台完成
 public final class ImageHostAuth: ObservableObject {
     @Published public private(set) var error: String?
-    @Published public private(set) var authorizing = false
+    @Published private(set) var authorizing = false
     /// 在这里授权成功的次数，每成功一次加一；对话框看到它变了就收起
-    @Published public private(set) var successes = 0
+    @Published private(set) var successes = 0
 
     private let host: ImageHost
 

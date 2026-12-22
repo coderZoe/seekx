@@ -27,7 +27,7 @@ public final class ToastState: ObservableObject {
     }
 
     /// toast 还显示着
-    public func isShowing(_ toast: Toast) -> Bool {
+    func isShowing(_ toast: Toast) -> Bool {
         current?.id == toast.id
     }
 
