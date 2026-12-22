@@ -58,7 +58,7 @@ final class WebViews {
         configuration.websiteDataStore = .nonPersistent()
         let view = probe ?? WKWebView(frame: .zero, configuration: configuration)
         probe = view
-        let agent = try await view.evaluateJavaScript("navigator.userAgent") as? String ?? ""
+        guard let agent = try await view.evaluateJavaScript("navigator.userAgent") as? String else { throw URLError(.cannotParseResponse) }
         probe = nil
         cachedUserAgent = agent
         return agent
