@@ -1,13 +1,14 @@
 @_spi(SiteAccess) import SeekXCore
 import Foundation
 
-private let httpNotModified = 304
+nonisolated private let httpNotModified = 304
 /// 回复里没写有效期、只写了最后修改时间时，按它到回复时间的几分之一估有效期（RFC 9111 4.2.2 建议的十分之一）
-private let heuristicFraction = 0.1
+nonisolated private let heuristicFraction = 0.1
 
 /// 站点图片存在磁盘上的两份：头像和表情一份，别的图一份，按地址存原样的回复，满了系统先删最久没用的。
-/// 头像照站点给的有效期（HTTP 缓存的规则），过了有效期带上核对用的头去问站点，没换就接着用；别的图存下就一直用
-final class ImageCache {
+/// 头像照站点给的有效期（HTTP 缓存的规则），过了有效期带上核对用的头去问站点，没换就接着用；别的图存下就一直用。
+/// 读写磁盘的都在后台做，不占着界面
+nonisolated final class ImageCache: Sendable {
     private let reused = URLCache(memoryCapacity: 0, diskCapacity: reusedImageCacheBytes, directory: URL.cachesDirectory.appending(path: "images"))
     private let photos = URLCache(memoryCapacity: 0, diskCapacity: photoCacheBytes, directory: URL.cachesDirectory.appending(path: "photos"))
     private let dateFormatter: DateFormatter = {
@@ -19,7 +20,8 @@ final class ImageCache {
     }()
 
     /// 存下的这张图，没存过时为 nil
-    func stored(_ url: URL) -> CachedURLResponse? {
+    @concurrent
+    func stored(_ url: URL) async -> CachedURLResponse? {
         cache(for: url).cachedResponse(for: URLRequest(url: url))
     }
 
@@ -38,7 +40,8 @@ final class ImageCache {
     }
 
     /// 站点的回复：取到了新图（存下来，站点说不能存的不存），或者站点说没换（304，存下的那份换上新的有效期接着用）。返回要用的图，回复不是这两种时为 nil
-    func accept(_ data: Data, _ response: HTTPURLResponse, for url: URL, stored: CachedURLResponse?) -> CachedURLResponse? {
+    @concurrent
+    func accept(_ data: Data, _ response: HTTPURLResponse, for url: URL, stored: CachedURLResponse?) async -> CachedURLResponse? {
         let key = URLRequest(url: url)
         if response.statusCode == httpNotModified, let stored, let old = stored.response as? HTTPURLResponse {
             let headers = (old.allHeaderFields as? [String: String] ?? [:]).merging(response.allHeaderFields as? [String: String] ?? [:]) { _, new in new }

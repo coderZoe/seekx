@@ -62,7 +62,7 @@ public final class SiteImages: ObservableObject {
     /// 向站点核对这张图有没有换：不用存下的那份、直接问站点，所以先领名额；取到的和存下的不一样时记一次换图（`versions`），显示着的跟着重新取
     public func refresh(_ address: String) async {
         guard let url = Self.secure(address) else { return }
-        let stored = files.stored(url)?.data
+        let stored = await files.stored(url)?.data
         guard (try? await pacer.acquire(SiteWork.current, page: false)) != nil,
               let file = await fetch(address, fresh: true), file.data != stored
         else { return }
@@ -73,7 +73,7 @@ public final class SiteImages: ObservableObject {
     /// fresh 为 true 时不用存下的、直接问站点。取到的照样存下；跟着跳转，Cookie 用当前账号的
     private func fetch(_ address: String, fresh: Bool = false) async -> (data: Data, mimeType: String?)? {
         guard let url = Self.secure(address) else { return nil }
-        let stored = fresh ? nil : files.stored(url)
+        let stored = fresh ? nil : await files.stored(url)
         if let stored, files.usable(stored, for: url) { return (stored.data, stored.response.mimeType) }
         var request = URLRequest(url: url)
         request.setValue("\(NodeSeek.baseUrl)/", forHTTPHeaderField: "Referer")
@@ -81,7 +81,7 @@ public final class SiteImages: ObservableObject {
         if let stored { files.addValidators(&request, from: stored) }
         do {
             let (data, response) = try await site.transfer(request, cookies: site.session.cookies, follows: true)
-            guard let image = files.accept(data, response, for: url, stored: stored) else { return nil }
+            guard let image = await files.accept(data, response, for: url, stored: stored) else { return nil }
             return (image.data, image.response.mimeType)
         } catch {
             if !(error is CancellationError) {
