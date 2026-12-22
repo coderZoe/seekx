@@ -40,9 +40,6 @@ final class NoticeModel: ObservableObject {
     /// 正在回复的帖子的回复草稿，和在帖子页回复这个帖子是同一份
     private var replyDraft: ReplyDraft?
 
-    /// 这一页现在给哪个账号看，换了账号时新旧通知、点过的赞都从头算
-    private var owner: Int?
-
     init(forum: Forum, tab: NoticeTab) {
         self.tab = tab
         notices = forum.notices
@@ -68,14 +65,8 @@ final class NoticeModel: ObservableObject {
 
     private var onlyNew: Bool { !showingAll && !fresh.isEmpty }
 
-    /// 页面显示时、换了账号时调：这个账号的通知还没取过时取一次
-    func open(for uid: Int?) {
-        if uid != owner {
-            owner = uid
-            fresh = []
-            showingAll = false
-            upvoted = []
-        }
+    /// 页面显示时、重新登录后调：通知还没取过时取一次。换账号时外壳会关掉这一页，不用管
+    func open() {
         if all == nil { Task { await load() } }
     }
 
@@ -227,7 +218,7 @@ public struct NoticeScreen: View {
             .background(Theme.surface)
         }
         .modal(item: $viewing) { ImageViewer(url: $0.url) }
-        .task(id: sessionStore.session.user?.uid) { model.open(for: sessionStore.session.user?.uid) }
+        .task(id: sessionStore.session.user?.uid) { model.open() }
         .onAppear(perform: model.see)
         .onChange(of: model.all) { _ in model.see() }
         .onDisappear { model.flush() }
