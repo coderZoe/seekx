@@ -53,7 +53,7 @@ internal class NewPostViewModel(forum: Forum, categoryKey: String?) : ViewModel(
     var published by mutableStateOf<PublishedPost?>(null)
         private set
 
-    private val sending = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val sending = Work(forum.actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
     private val preparing = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     val submitting: Boolean get() = sending.running

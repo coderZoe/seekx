@@ -25,7 +25,7 @@ internal class PostViewModel(
 ) : ViewModel(), FloorActions {
     val toasts = ToastState()
 
-    private val actions = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val actions = Work(forum.actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     val feed = PostFeed(forum.posts, postId, title, listedCount, viewModelScope, toasts::show)
     val reactions = PostReactions(forum.reactions, forum.collections, postId, feed, actions, toasts::show)
@@ -38,6 +38,7 @@ internal class PostViewModel(
         postId = postId,
         feed = feed,
         scope = viewModelScope,
+        actionScope = forum.actionScope,
         readLimits = forum.newPosts.readLimits,
     )
 
@@ -51,7 +52,7 @@ internal class PostViewModel(
     val votes = PostVotes(forum.votes, viewModelScope, actions)
 
     /** 帖子里的收款码 */
-    val payments = PostPayments(forum.payments, viewModelScope)
+    val payments = PostPayments(forum.payments, viewModelScope, forum.actionScope)
 
     /** 一楼正文下面的交易风险提醒 */
     val riskAlert = PostRiskAlert(forum.levels, feed, viewModelScope)

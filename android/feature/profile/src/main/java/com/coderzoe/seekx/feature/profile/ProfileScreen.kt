@@ -79,7 +79,6 @@ import com.coderzoe.seekx.ui.rememberCopyText
 import com.coderzoe.seekx.ui.rememberLinkContext
 import com.coderzoe.seekx.ui.shareLink
 import com.coderzoe.seekx.ui.unselected
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** 收起后顶栏中间的小头像 */
@@ -119,9 +118,7 @@ fun ProfileScreen(
     onOpenStardust: () -> Unit,
     onEditProfile: () -> Unit,
 ) {
-    val vm: ProfileViewModel = viewModel {
-        ProfileViewModel(forum.members, forum.blocks, forum.wallet, uid, name, forum.myProfile.changes.filter { forum.login.session.value.isMe(uid) })
-    }
+    val vm: ProfileViewModel = viewModel { ProfileViewModel(forum, uid, name) }
     val state = vm.member
     val member = state.member
     val shownName = member?.name ?: name

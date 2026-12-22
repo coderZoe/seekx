@@ -74,8 +74,8 @@ private val CHIP_SHAPE = RoundedCornerShape(10.dp)
 
 /** 一次转账，放在主页的 ViewModel 里：填好数额先向站点确认收款人，用户在确认框里同意后才转出，打开时让钱包重新读一次余额 */
 @Stable
-internal class TransferState(private val wallet: Wallet, scope: CoroutineScope, val uid: Long, private val onSent: (amount: Int) -> Unit) {
-    private val work = Work(scope, Throwable::userMessage) { error = it }
+internal class TransferState(private val wallet: Wallet, scope: CoroutineScope, actionScope: CoroutineScope, val uid: Long, private val onSent: (amount: Int) -> Unit) {
+    private val work = Work(actionScope, Throwable::userMessage) { error = it }
     private val balanceWork = Work(scope, Throwable::userMessage) { error = it }
 
     /** 我现在的星辰数，还不知道时为 null */

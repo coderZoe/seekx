@@ -40,6 +40,7 @@ internal class PostEditor(
     private val postId: Long,
     private val feed: PostFeed,
     private val scope: CoroutineScope,
+    actionScope: CoroutineScope,
     val readLimits: StateFlow<List<ReadLimit?>>,
 ) {
     var editing by mutableStateOf<PostEditing?>(null)
@@ -50,7 +51,7 @@ internal class PostEditor(
 
     val toasts = ToastState()
 
-    private val sending = Work(scope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val sending = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     val submitting: Boolean get() = sending.running
 

@@ -284,8 +284,8 @@ private fun String.oneLine(): String = trim().replace(Regex("\\s+"), " ")
 /** 编辑资料页：改三项文字和换头像各是一件事，这里只把它们放在一起 */
 internal class EditProfileViewModel(forum: Forum) : ViewModel() {
     val toasts = ToastState()
-    val introduction = IntroductionEditor(forum.myProfile, viewModelScope, toasts::show)
-    val avatar = AvatarChange(forum.myProfile, viewModelScope, toasts::show)
+    val introduction = IntroductionEditor(forum.myProfile, viewModelScope, forum.actionScope, toasts::show)
+    val avatar = AvatarChange(forum.myProfile, viewModelScope, forum.actionScope, toasts::show)
 
     /** Readme 用的整页编辑器的工具：表情、图片上传 */
     val tools = EditorTools(forum, viewModelScope)

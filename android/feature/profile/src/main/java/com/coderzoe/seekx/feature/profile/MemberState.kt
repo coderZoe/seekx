@@ -27,7 +27,7 @@ internal sealed interface MemberLookup {
 internal val MemberLookup.member: Member? get() = (this as? MemberLookup.Found)?.member
 
 /** 一个用户的信息和关注操作，卡片和主页共用：uid 为 null 时先按名字找人，name 为 null 时只知道 uid；已经有信息时再取失败、关注失败的原因交给 onFailure */
-internal class MemberState(private val members: Members, scope: CoroutineScope, uid: Long?, val name: String?, onFailure: (String) -> Unit) {
+internal class MemberState(private val members: Members, scope: CoroutineScope, actionScope: CoroutineScope, uid: Long?, val name: String?, onFailure: (String) -> Unit) {
     var uid by mutableStateOf(uid)
         private set
     var lookup by mutableStateOf<MemberLookup>(MemberLookup.Waiting)
@@ -37,7 +37,7 @@ internal class MemberState(private val members: Members, scope: CoroutineScope, 
     private val loadWork = Work(scope, Throwable::userMessage) { reason ->
         if (member == null) lookup = MemberLookup.Failed(reason) else onFailure(reason)
     }
-    private val followWork = Work(scope, Throwable::userMessage, onFailure)
+    private val followWork = Work(actionScope, Throwable::userMessage, onFailure)
 
     /** 正在取用户信息，下拉刷新时也是 */
     val loading: Boolean get() = loadWork.running

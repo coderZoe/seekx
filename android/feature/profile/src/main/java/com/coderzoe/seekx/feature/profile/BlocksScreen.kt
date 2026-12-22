@@ -65,6 +65,7 @@ import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.localDay
 import com.coderzoe.seekx.ui.nameOrUid
 import com.coderzoe.seekx.ui.pageWidth
+import kotlinx.coroutines.CoroutineScope
 
 private val ROW_PADDING = 16.dp
 
@@ -90,7 +91,7 @@ fun BlocksScreen(
     onOpenProfile: (uid: Long, name: String?) -> Unit,
     onOpenPost: (PostTarget) -> Unit,
 ) {
-    val vm: BlocksViewModel = viewModel { BlocksViewModel(forum.blocks, forum.blockedPosts) }
+    val vm: BlocksViewModel = viewModel { BlocksViewModel(forum.blocks, forum.blockedPosts, forum.actionScope) }
     val session by forum.login.session.collectAsStateWithLifecycle()
     val blockList by forum.blocks.list.collectAsStateWithLifecycle()
     val posts by forum.blockedPosts.posts.collectAsStateWithLifecycle()
@@ -136,10 +137,10 @@ fun BlocksScreen(
 }
 
 /** 屏蔽页的操作：进来时重新取名单，解除屏蔽的人和帖子；已经有名单时再取失败、解除失败都提示一次 */
-internal class BlocksViewModel(private val blocks: Blocks, private val blockedPosts: BlockedPosts) : ViewModel() {
+internal class BlocksViewModel(private val blocks: Blocks, private val blockedPosts: BlockedPosts, actionScope: CoroutineScope) : ViewModel() {
     val toasts = ToastState()
 
-    val buttons = BlockButtons(blocks, viewModelScope) { toasts.show(Toast.failed(it)) }
+    val buttons = BlockButtons(blocks, viewModelScope, actionScope) { toasts.show(Toast.failed(it)) }
 
     private val refreshing = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 

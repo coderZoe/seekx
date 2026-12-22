@@ -72,6 +72,7 @@ import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.rememberCopyText
 import com.coderzoe.seekx.ui.softButton
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -85,7 +86,7 @@ private const val HIDDEN_SECRET = "*****"
 /** 两步验证页，照网页设置页的"双因素验证"：输账户密码启用或关闭，刚启用时显示加进验证器的两步 */
 @Composable
 fun TwoFactorScreen(forum: Forum, onBack: () -> Unit) {
-    val vm: TwoFactorViewModel = viewModel { TwoFactorViewModel(forum.accountSecurity) }
+    val vm: TwoFactorViewModel = viewModel { TwoFactorViewModel(forum.accountSecurity, forum.actionScope) }
     val twoFactor by vm.twoFactor.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     var confirmingOff by remember { mutableStateOf(false) }
@@ -249,7 +250,7 @@ private fun hasAuthenticator(context: Context, uri: String): Boolean =
     Intent(Intent.ACTION_VIEW, Uri.parse(uri)).resolveActivity(context.packageManager) != null
 
 /** 两步验证页的数据：开没开、刚启用时站点给的密钥、输的账户密码、交不了的原因 */
-internal class TwoFactorViewModel(private val security: AccountSecurity) : ViewModel() {
+internal class TwoFactorViewModel(private val security: AccountSecurity, actionScope: CoroutineScope) : ViewModel() {
     val twoFactor: StateFlow<TwoFactor> = security.twoFactor
 
     /** 刚启用时站点这一次给的密钥，显示加进验证器的两步时不为 null */
@@ -263,7 +264,7 @@ internal class TwoFactorViewModel(private val security: AccountSecurity) : ViewM
 
     val password = TextFieldState()
 
-    val working = Work(viewModelScope, Throwable::userMessage) { error = it }
+    val working = Work(actionScope, Throwable::userMessage) { error = it }
 
     init {
         load()

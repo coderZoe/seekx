@@ -28,6 +28,7 @@ import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
+import kotlinx.coroutines.CoroutineScope
 
 /** 按用户名找人：名字里包含输入内容的都列出来，按键盘上的搜索才查，点一个人进他的主页 */
 @Composable
@@ -38,7 +39,7 @@ fun MemberSearchScreen(forum: Forum, onBack: () -> Unit, onOpenProfile: (uid: Lo
 /** 搜要屏蔽的人：和找人一样按名字搜，每人卡片右边一个"屏蔽"，点卡片本身进主页；已经在名单里的是灰的"已屏蔽"，正在屏蔽时那个按钮转圈、别的不能点，名单还没取到时都不能点 */
 @Composable
 fun BlockSearchScreen(forum: Forum, onBack: () -> Unit, onOpenProfile: (uid: Long, name: String?) -> Unit) {
-    val vm: BlockSearchViewModel = viewModel { BlockSearchViewModel(forum.blocks) }
+    val vm: BlockSearchViewModel = viewModel { BlockSearchViewModel(forum.blocks, forum.actionScope) }
     val buttons = vm.buttons
     MemberSearchPage(forum.members, "搜索要屏蔽的用户", onBack, onOpenProfile, toastHost = { ToastHost(vm.toasts) }) { member ->
         val blocked = buttons.stateOf(member.uid)
@@ -103,8 +104,8 @@ internal class MemberSearchViewModel(private val source: Members) : ViewModel() 
 }
 
 /** 搜人屏蔽的页面状态：正在屏蔽谁、出错时提示一次 */
-internal class BlockSearchViewModel(blocks: Blocks) : ViewModel() {
+internal class BlockSearchViewModel(blocks: Blocks, actionScope: CoroutineScope) : ViewModel() {
     val toasts = ToastState()
 
-    val buttons = BlockButtons(blocks, viewModelScope) { toasts.show(Toast.failed(it)) }
+    val buttons = BlockButtons(blocks, viewModelScope, actionScope) { toasts.show(Toast.failed(it)) }
 }

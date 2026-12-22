@@ -117,7 +117,7 @@ internal class ChangePasswordViewModel(forum: Forum) : ViewModel() {
     private val tokens = forum.verification.openTokens()
 
     val toasts = ToastState()
-    val form = PasswordForm(forum.accountSecurity, tokens, viewModelScope) { toasts.show(it) }
+    val form = PasswordForm(forum.accountSecurity, tokens, viewModelScope, forum.actionScope) { toasts.show(it) }
 
     init {
         form.loadEmail()

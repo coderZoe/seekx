@@ -74,6 +74,7 @@ import com.coderzoe.seekx.ui.localDay
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.pagedItems
 import com.coderzoe.seekx.ui.rememberCopyText
+import kotlinx.coroutines.CoroutineScope
 
 private val ROW_PADDING = 16.dp
 private val ROW_HEIGHT = 60.dp
@@ -87,7 +88,7 @@ private const val BONE_ROWS = 2
 /** 邀请好友，照网页的邀请页：上面用鸡腿或星辰买邀请码，下面是我的邀请码，没用过的点了复制 */
 @Composable
 fun InviteScreen(forum: Forum, onBack: () -> Unit) {
-    val vm: InviteViewModel = viewModel { InviteViewModel(forum.invites) }
+    val vm: InviteViewModel = viewModel { InviteViewModel(forum.invites, forum.actionScope) }
     val balance by forum.wallet.balance.collectAsStateWithLifecycle()
     val copy = rememberCopyText(vm.toasts::show)
     var confirming by rememberSaveable { mutableStateOf<InvitePayment?>(null) }
@@ -135,7 +136,7 @@ fun InviteScreen(forum: Forum, onBack: () -> Unit) {
 }
 
 /** 邀请页的数据：价格和我的邀请码，下拉时都重新取，买完不管成没成都重新取邀请码 */
-internal class InviteViewModel(private val invites: Invites) : ViewModel() {
+internal class InviteViewModel(private val invites: Invites, actionScope: CoroutineScope) : ViewModel() {
     val toasts = ToastState()
 
     /** 每种付法要多少，还没取到时为 null */
@@ -153,7 +154,7 @@ internal class InviteViewModel(private val invites: Invites) : ViewModel() {
     val codes = PagedList(viewModelScope, Throwable::userMessage, InviteCode::code, invites::codes)
 
     private val pricesLoading = Work(viewModelScope, Throwable::userMessage, ::onPricesError)
-    private val purchase = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val purchase = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
     private var pulled by mutableStateOf(false)
 
     val refreshing: Boolean get() = codes.refreshing || (pulled && pricesLoading.running)

@@ -31,6 +31,8 @@ import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupTitle
 import com.coderzoe.seekx.ui.Segmented
 import com.coderzoe.seekx.ui.SettingDivider
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
 import com.coderzoe.seekx.ui.SettingStatus
 import com.coderzoe.seekx.ui.SwitchRow
@@ -40,8 +42,7 @@ import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.groupedBackground
-import com.coderzoe.seekx.ui.SettingFocus
-import com.coderzoe.seekx.ui.SettingFocusRequest
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -68,7 +69,7 @@ fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
     val showLevels by settings.showLevels.collectAsStateWithLifecycle()
     val showSignatures by settings.showSignatures.collectAsStateWithLifecycle()
     val offerDrafts by settings.offerDrafts.collectAsStateWithLifecycle()
-    val vm: GeneralSettingsViewModel = viewModel { GeneralSettingsViewModel(forum.homeSections) }
+    val vm: GeneralSettingsViewModel = viewModel { GeneralSettingsViewModel(forum.homeSections, forum.actionScope) }
     val chosen by vm.sections.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val uid = session.user?.uid
@@ -139,10 +140,10 @@ private fun HomeSectionsCard(chosen: ChosenSections, onToggle: (HomeSection) -> 
 }
 
 /** 通用设置页里要等站点的部分：首页显示的版块直接用内存里的（进"我"页时提前取好），还不知道时取一次；拨开关的结果由数据层记下，站点拒绝时提示原因 */
-internal class GeneralSettingsViewModel(private val homeSections: HomeSections) : ViewModel() {
+internal class GeneralSettingsViewModel(private val homeSections: HomeSections, actionScope: CoroutineScope) : ViewModel() {
     val sections: StateFlow<ChosenSections> = homeSections.sections
     val toasts = ToastState()
-    private val saving = Work(viewModelScope, Throwable::userMessage) { reason -> toasts.show(Toast.failed(reason)) }
+    private val saving = Work(actionScope, Throwable::userMessage) { reason -> toasts.show(Toast.failed(reason)) }
 
     fun ensure() {
         viewModelScope.launch { homeSections.ensure() }

@@ -19,8 +19,8 @@ internal enum class Blocked { Unknown, No, Yes }
 
 /** 页面上屏蔽和解除屏蔽的按钮：自己读 [Blocks] 的名单；同一时间只改一个人，失败的原因交给 onError */
 @Stable
-internal class BlockButtons(private val blocks: Blocks, scope: CoroutineScope, onError: (String) -> Unit) {
-    private val work = Work(scope, Throwable::userMessage, onError)
+internal class BlockButtons(private val blocks: Blocks, scope: CoroutineScope, actionScope: CoroutineScope, onError: (String) -> Unit) {
+    private val work = Work(actionScope, Throwable::userMessage, onError)
     private var target by mutableStateOf<Long?>(null)
     private var list by mutableStateOf(blocks.list.value)
 

@@ -108,6 +108,7 @@ internal class EmailForm(
     private val security: AccountSecurity,
     tokens: VerificationTokens,
     scope: CoroutineScope,
+    actionScope: CoroutineScope,
     private val onToast: (Toast) -> Unit,
 ) {
     val newEmail = TextFieldState()
@@ -120,7 +121,7 @@ internal class EmailForm(
     /** 发到新邮箱的验证码 */
     val code = EmailCode(scope) { security.sendEmailCode(tokens, it, EmailCodeUse.Email) }
 
-    val submitting = Work(scope, Throwable::userMessage) { errorText = it }
+    val submitting = Work(actionScope, Throwable::userMessage) { errorText = it }
 
     fun sendCode() {
         errorText = null
@@ -146,7 +147,7 @@ internal class EmailViewModel(forum: Forum) : ViewModel() {
 
     val toasts = ToastState()
     val email: StateFlow<BoundEmail> = security.email
-    val form = EmailForm(security, tokens, viewModelScope) { toasts.show(it) }
+    val form = EmailForm(security, tokens, viewModelScope, forum.actionScope) { toasts.show(it) }
 
     init {
         loadEmail()

@@ -112,7 +112,7 @@ fun UserCard(
 ) {
     val scope = rememberCoroutineScope()
     var failure by remember(uid, name) { mutableStateOf<String?>(null) }
-    val state = remember(uid, name) { MemberState(forum.members, scope, uid, name) { failure = it } }
+    val state = remember(uid, name) { MemberState(forum.members, scope, forum.actionScope, uid, name) { failure = it } }
     val session by forum.login.session.collectAsStateWithLifecycle()
     val toasts = rememberToastState()
     val copy = rememberCopyText(toasts::show)

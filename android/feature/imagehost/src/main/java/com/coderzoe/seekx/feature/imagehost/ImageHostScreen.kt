@@ -76,6 +76,7 @@ import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.rememberCopyText
 import com.coderzoe.seekx.ui.rememberHaptics
 import com.coderzoe.seekx.ui.softFill
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** 缩略图格子最窄多宽，一行能放几个就放几个 */
@@ -89,7 +90,7 @@ private const val CLIP_LABEL = "图片链接"
 /** 图床管理：NodeImage 上传过的图按图床给的顺序排成缩略图格子，右上角上传和"选择"；点一张看大图，长按大图能复制链接、删除；长按格子里的一张进入选择并选中它；选择时点一张选一张，横着滑或长按后滑连着选（[gridDragSelect]），选中或取消一张轻震一下，下面是全选、复制链接、删除，按返回退出选择。没授权时先授权 */
 @Composable
 fun ImageHostScreen(forum: Forum, onBack: () -> Unit) {
-    val vm: ImageHostViewModel = viewModel { ImageHostViewModel(forum.images) }
+    val vm: ImageHostViewModel = viewModel { ImageHostViewModel(forum.images, forum.actionScope) }
     val copy = rememberCopyText(vm.toasts::show)
     val haptics = rememberHaptics()
     val authorized by vm.auth.authorized.collectAsStateWithLifecycle()
@@ -253,7 +254,7 @@ private fun SelectionBar(allSelected: Boolean, count: Int, onSelectAll: () -> Un
 }
 
 /** 图床管理的数据：授权、我的图片、选择、上传和删除；当前账号授权过就取图片，授权状态变了跟着重取或清掉 */
-internal class ImageHostViewModel(private val host: ImageHost) : ViewModel() {
+internal class ImageHostViewModel(private val host: ImageHost, actionScope: CoroutineScope) : ViewModel() {
     val toasts = ToastState()
     val auth = ImageHostAuth(host, viewModelScope)
 
@@ -270,8 +271,8 @@ internal class ImageHostViewModel(private val host: ImageHost) : ViewModel() {
         private set
 
     private val loading = Work(viewModelScope, Throwable::userMessage) { failure = it }
-    val uploading = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
-    private val deleting = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    val uploading = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val deleting = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     init {
         viewModelScope.launch {

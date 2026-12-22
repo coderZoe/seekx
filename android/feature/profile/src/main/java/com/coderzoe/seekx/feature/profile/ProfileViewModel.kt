@@ -7,26 +7,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.coderzoe.seekx.core.MemberComment
 import com.coderzoe.seekx.core.MemberPost
-import com.coderzoe.seekx.data.Blocks
-import com.coderzoe.seekx.data.Members
-import com.coderzoe.seekx.data.Wallet
+import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.PagedList
 import com.coderzoe.seekx.ui.Toast
 import com.coderzoe.seekx.ui.ToastState
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
-/** 一个用户主页的数据：用户信息，主题帖和评论两个列表；进来时向站点核对一次他的头像；edits 来一次就重新取用户信息 */
-internal class ProfileViewModel(members: Members, blocks: Blocks, private val wallet: Wallet, private val uid: Long, name: String?, edits: Flow<Unit>) : ViewModel() {
+/** 一个用户主页的数据：用户信息，主题帖和评论两个列表；进来时向站点核对一次他的头像；是自己的主页时，资料改过就重新取用户信息 */
+internal class ProfileViewModel(private val forum: Forum, private val uid: Long, name: String?) : ViewModel() {
+    private val members = forum.members
     val toasts = ToastState()
-    val blocking = BlockButtons(blocks, viewModelScope) { toasts.show(Toast.failed(it)) }
+    val blocking = BlockButtons(forum.blocks, viewModelScope, forum.actionScope) { toasts.show(Toast.failed(it)) }
 
-    val member = MemberState(members, viewModelScope, uid, name) { toasts.show(Toast.failed(it)) }.also { it.load() }
+    val member = MemberState(members, viewModelScope, forum.actionScope, uid, name) { toasts.show(Toast.failed(it)) }.also { it.load() }
 
     init {
         viewModelScope.launch { members.refreshAvatar(uid) }
-        viewModelScope.launch { edits.collect { member.load() } }
+        viewModelScope.launch { forum.myProfile.changes.filter { forum.login.session.value.isMe(uid) }.collect { member.load() } }
     }
 
     val posts = PagedList<MemberPost, Int>(viewModelScope, Throwable::userMessage, MemberPost::postId) { page -> members.posts(uid, page) }
@@ -42,7 +41,7 @@ internal class ProfileViewModel(members: Members, blocks: Blocks, private val wa
 
     fun openTransfer() {
         if (transfer != null) return
-        transfer = TransferState(wallet, viewModelScope, uid) { amount ->
+        transfer = TransferState(forum.wallet, viewModelScope, forum.actionScope, uid) { amount ->
             toasts.show(Toast.done("已转账 $amount 星辰"))
             member.load()
         }

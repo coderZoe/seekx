@@ -36,7 +36,7 @@ internal enum class IntroductionField(val title: String, val placeholder: String
 }
 
 /** 改 Bio、签名和 Readme：取到的三项、正在改的那一项和它的文字；保存时只换掉这一项，另两项用站点上现在的，存好后交给 onToast 网页的原话 */
-internal class IntroductionEditor(private val myProfile: MyProfile, scope: CoroutineScope, private val onToast: (Toast) -> Unit) {
+internal class IntroductionEditor(private val myProfile: MyProfile, scope: CoroutineScope, actionScope: CoroutineScope, private val onToast: (Toast) -> Unit) {
     /** 取到的三项，还没取到时为 null */
     var loaded by mutableStateOf<Introduction?>(null)
         private set
@@ -59,7 +59,7 @@ internal class IntroductionEditor(private val myProfile: MyProfile, scope: Corou
     val toasts = ToastState()
 
     private val loading = Work(scope, Throwable::userMessage) { failure = it }
-    private val sending = Work(scope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val sending = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     val submitting: Boolean get() = sending.running
 

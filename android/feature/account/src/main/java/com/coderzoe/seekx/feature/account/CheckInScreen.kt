@@ -102,7 +102,7 @@ private const val MANUAL = "手动"
 /** 签到页，照网页的排行榜页：上面签到，中间自动签到，下面今日签到鸡腿排行榜 */
 @Composable
 fun CheckInScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenProfile: (uid: Long, name: String?) -> Unit) {
-    val vm: CheckInViewModel = viewModel { CheckInViewModel(forum.attendance) }
+    val vm: CheckInViewModel = viewModel { CheckInViewModel(forum.attendance, forum.actionScope) }
     val board by forum.attendance.board.collectAsStateWithLifecycle()
     val auto by forum.attendance.autoCheckIn.collectAsStateWithLifecycle()
     val state = rememberLazyListState()
@@ -141,14 +141,14 @@ fun CheckInScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenProfil
 }
 
 /** 签到页的数据：排行榜一页页取，第一页和今天的进度一起取（[Attendance.refreshToday]），签到后重新取第一页 */
-internal class CheckInViewModel(private val attendance: Attendance) : ViewModel() {
+internal class CheckInViewModel(private val attendance: Attendance, actionScope: CoroutineScope) : ViewModel() {
     val toasts = ToastState()
 
     val list = PagedList<CheckInEntry, Int>(viewModelScope, Throwable::userMessage, CheckInEntry::uid) { page ->
         if (page == null) attendance.refreshToday() else attendance.boardPage(page)
     }.apply { loadMore() }
 
-    val checkIn = CheckIn(attendance, viewModelScope, onDone = list::reload) { toasts.show(it) }
+    val checkIn = CheckIn(attendance, actionScope, onDone = list::reload) { toasts.show(it) }
 
     fun setWay(kind: CheckInKind?) = attendance.setCheckInWay(kind)
 
@@ -156,8 +156,8 @@ internal class CheckInViewModel(private val attendance: Attendance) : ViewModel(
 
 /** 签到：签上了、站点不让签、没签成的原因都写成一条提示交给 onToast，站点回答了之后调 onDone 重新取 */
 @Stable
-internal class CheckIn(private val attendance: Attendance, scope: CoroutineScope, private val onDone: () -> Unit, private val onToast: (Toast) -> Unit) {
-    private val work = Work(scope, Throwable::userMessage) { onToast(Toast.failed(it)) }
+internal class CheckIn(private val attendance: Attendance, actionScope: CoroutineScope, private val onDone: () -> Unit, private val onToast: (Toast) -> Unit) {
+    private val work = Work(actionScope, Throwable::userMessage) { onToast(Toast.failed(it)) }
 
     val busy: Boolean get() = work.running
 

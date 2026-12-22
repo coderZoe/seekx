@@ -27,7 +27,7 @@ internal sealed interface PaymentStep {
 internal data class Payment(val code: ReceiveCode, val step: PaymentStep)
 
 /** 帖子里的收款码：卡片第一次显示时查付款情况；点"付款"后先向站点确认收款人，用户确认后付款，付款面板关掉后重新查那张卡的付款情况 */
-internal class PostPayments(private val payments: Payments, private val scope: CoroutineScope) {
+internal class PostPayments(private val payments: Payments, private val scope: CoroutineScope, private val actionScope: CoroutineScope) {
     private val stats = mutableStateMapOf<ReceiveCode, ReceiveStats>()
     private val loading = mutableSetOf<ReceiveCode>()
 
@@ -59,7 +59,7 @@ internal class PostPayments(private val payments: Payments, private val scope: C
         if (step.sending) return
         val started = confirming.copy(step = step.copy(sending = true))
         current = started
-        scope.launch {
+        actionScope.launch {
             val done = attempt {
                 payments.pay(started.code)
                 PaymentStep.Done(paid = true, message = PAID_MESSAGE)

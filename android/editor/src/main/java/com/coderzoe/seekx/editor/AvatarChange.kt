@@ -24,7 +24,7 @@ import kotlinx.coroutines.CoroutineScope
  * 换自己的头像：读出选的图、用 app 自己的裁剪层裁、上传，传好后各处的头像跟着换；编辑资料页和自己主页的头像大图共用。
  * 页面用 [rememberAvatarPicker] 打开相册选图，把 [AvatarChangeLayer] 放在最外层；网页的原话交给 onToast
  */
-class AvatarChange(private val myProfile: MyProfile, scope: CoroutineScope, private val onToast: (Toast) -> Unit) {
+class AvatarChange(private val myProfile: MyProfile, scope: CoroutineScope, actionScope: CoroutineScope, private val onToast: (Toast) -> Unit) {
     /** 选好、正在裁的头像原图，没在裁时为 null */
     internal var source by mutableStateOf<AvatarSource?>(null)
         private set
@@ -41,7 +41,7 @@ class AvatarChange(private val myProfile: MyProfile, scope: CoroutineScope, priv
     internal val toasts = ToastState()
 
     private val opening = Work(scope, Throwable::userMessage) { onToast(Toast.failed(it)) }
-    private val uploading = Work(scope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    private val uploading = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     /** 正在读选的图 */
     val reading: Boolean get() = opening.running

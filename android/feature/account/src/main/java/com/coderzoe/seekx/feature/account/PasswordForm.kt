@@ -40,6 +40,7 @@ internal class PasswordForm(
     private val security: AccountSecurity,
     tokens: VerificationTokens,
     private val scope: CoroutineScope,
+    actionScope: CoroutineScope,
     private val onToast: (Toast) -> Unit,
 ) {
     val oldPassword = TextFieldState()
@@ -66,7 +67,7 @@ internal class PasswordForm(
     /** 发到绑定邮箱的验证码 */
     val code = EmailCode(scope) { security.sendEmailCode(tokens, it, EmailCodeUse.Password) }
 
-    val submitting = Work(scope, Throwable::userMessage) { error = PasswordError.Failed(it) }
+    val submitting = Work(actionScope, Throwable::userMessage) { error = PasswordError.Failed(it) }
 
     fun choose(proof: PasswordProof) {
         this.proof = proof

@@ -21,6 +21,9 @@ class Forum(context: Context) {
     /** 不随页面结束的工作 */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** 用户亲手触发的写操作（回复、点赞、转账、改密码这些）在这里做：从发出去到记下结果是一件事，中途离开页面也做完 */
+    val actionScope: CoroutineScope get() = scope
+
     /** 这台手机上 app 自己的设置 */
     val settings = Settings(context)
 
