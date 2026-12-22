@@ -80,7 +80,6 @@ internal class AlphaVideoDecoder(private val result: SourceFetchResult, private 
                 }
             }
         } finally {
-            codec.stop()
             codec.release()
         }
         return output
