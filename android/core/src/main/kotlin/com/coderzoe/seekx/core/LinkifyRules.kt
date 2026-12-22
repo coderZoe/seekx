@@ -32,7 +32,11 @@ internal object LinkifyRules {
         ")+|/)?"
     private const val XN = "xn--[a-z0-9\\-]{1,59}"
     private const val DOMAIN_ROOT = "(?:$XN|$PSEUDO_LETTER{1,63})"
-    private const val DOMAIN = "(?:$XN|(?:$PSEUDO_LETTER)|(?:$PSEUDO_LETTER(?:-|$PSEUDO_LETTER){0,61}$PSEUDO_LETTER))"
+    /**
+     * 域名的一级。规则本来是三选一，`xn--` 开头的一级常常有两种都对得上，一串这样的域名对不上时要把每种组合都试一遍，级数每多一级时间翻一倍；
+     * 这里让后两种在第一种已经对得上整级时不再试，认出的一样
+     */
+    private const val DOMAIN = "(?:$XN|(?!$XN(?!-|$PSEUDO_LETTER))(?:$PSEUDO_LETTER|$PSEUDO_LETTER(?:-|$PSEUDO_LETTER){0,61}$PSEUDO_LETTER))"
     private const val HOST = "(?:(?:(?:(?:$DOMAIN)\\.)*$DOMAIN))"
     private const val TLDS = "$SITE_TLDS|$XN"
 

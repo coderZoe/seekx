@@ -244,7 +244,9 @@ enum LinkifyRules {
         + ")+|/)?"
     private static let xn = "xn--[a-z0-9\\-]{1,59}"
     private static let domainRoot = "(?:\(xn)|\(pseudoLetter){1,63})"
-    private static let domain = "(?:\(xn)|(?:\(pseudoLetter))|(?:\(pseudoLetter)(?:-|\(pseudoLetter)){0,61}\(pseudoLetter)))"
+    /// 域名的一级。规则本来是三选一，`xn--` 开头的一级常常有两种都对得上，一串这样的域名对不上时要把每种组合都试一遍，级数每多一级时间翻一倍；
+    /// 这里让后两种在第一种已经对得上整级时不再试，认出的一样
+    private static let domain = "(?:\(xn)|(?!\(xn)(?!-|\(pseudoLetter)))(?:\(pseudoLetter)|\(pseudoLetter)(?:-|\(pseudoLetter)){0,61}\(pseudoLetter)))"
     private static let host = "(?:(?:(?:(?:\(domain))\\.)*\(domain)))"
     private static let tlds = "\(siteTlds)|\(xn)"
 
