@@ -109,8 +109,9 @@ class HumanVerification internal constructor(private val webViews: WebViews, pri
     /** 打开一份验证令牌（登录、发邮箱验证码、改密码用），验证马上在后台开始，用完关掉 */
     fun openTokens(): VerificationTokens = VerificationTokens(this)
 
-    /** 用户取消了 page 的验证 */
+    /** 用户取消了正在等他点的 page，马上不再等他点 */
     fun cancel(page: VerificationPage) {
+        askingPages.update { it - page }
         cancels.tryEmit(page)
     }
 

@@ -70,8 +70,10 @@ public final class HumanVerification: ObservableObject {
         VerificationTokens(verification: self)
     }
 
-    /// 用户取消了 page 的验证
+    /// 用户取消了正在等他点的 page，马上不再等他点；没在等他点的（通过了、出错了）不算取消
     public func cancel(_ page: any VerificationPage) {
+        guard asking.contains(where: { $0 === page }) else { return }
+        asking.removeAll { $0 === page }
         cancelled.insert(ObjectIdentifier(page))
     }
 
@@ -93,7 +95,6 @@ public final class HumanVerification: ObservableObject {
         let attachedHere = !attached.contains { $0 === page }
         if attachedHere { attach(page) }
         let key = ObjectIdentifier(page)
-        cancelled.remove(key)
         let reveal = Task {
             try await Task.sleep(for: verificationQuiet)
             asking.append(page)
@@ -105,12 +106,12 @@ public final class HumanVerification: ObservableObject {
             if attachedHere { detach(page) }
         }
         while true {
-            if cancelled.contains(key) { throw DataError.verificationCancelled }
             switch page.status {
             case .passed: return
             case .failed(let reason): throw DataError.site(reason)
             default: break
             }
+            if cancelled.contains(key) { throw DataError.verificationCancelled }
             await nextChange(page.state.objectWillChange.merge(with: $cancelled.dropFirst().map { _ in }))
             try Task.checkCancellation()
         }

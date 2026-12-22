@@ -27,24 +27,28 @@ public struct VerificationHost: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear(perform: showNext)
-        .onChange(of: verification.asking.map(\.view)) { _ in showNext() }
+        .onChange(of: next?.id) { _ in showNext() }
         .modal(item: closing) { shown in
             VerificationCard(page: shown.page, asked: verification.asking.contains { $0 === shown.page })
         }
     }
 
-    /// 没在显示卡片、又有页面在等用户点时，显示排在最前的那一页
-    private func showNext() {
-        if shown == nil, let next = verification.asking.first { shown = ShownPage(page: next) }
+    /// 该换到卡片上的那一页：卡片空着时，是等用户点的里面排在最前的
+    private var next: ShownPage? {
+        shown == nil ? verification.asking.first.map { ShownPage(page: $0) } : nil
     }
 
-    /// 卡片收起：没通过就收起的（点了取消、点了外面）算用户取消
+    private func showNext() {
+        if let next { shown = next }
+    }
+
+    /// 卡片收起：还在等用户点就收起的（点了取消、点了外面）算用户取消
     private var closing: Binding<ShownPage?> {
         Binding {
             shown
-        } set: { next in
-            if next == nil, let page = shown?.page, page.status != .passed { verification.cancel(page) }
-            shown = next
+        } set: { item in
+            if item == nil, let page = shown?.page { verification.cancel(page) }
+            shown = item
         }
     }
 }

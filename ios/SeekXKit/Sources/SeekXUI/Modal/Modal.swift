@@ -139,7 +139,9 @@ private final class ModalHostController<Layer: View>: UIViewController {
     var onClosed: () -> Void = {}
     /// 盖着的那一层，没盖时为 nil
     private var layer: UIHostingController<ModalScene<Layer>>?
-    /// 要盖上时自己还不在窗口里（页面还没出现），出现以后再盖
+    /// 上一层正在撤下，撤完之前系统不让再往上盖
+    private var leaving = false
+    /// 要盖上时还盖不了（页面还没出现，或者上一层还没撤完），能盖了再盖
     private var waiting: ModalScene<Layer>?
     /// 这一层撤下以后要做的事
     private var afterClose: (() -> Void)?
@@ -155,10 +157,13 @@ private final class ModalHostController<Layer: View>: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if let waiting {
-            self.waiting = nil
-            show(waiting)
-        }
+        showWaiting()
+    }
+
+    private func showWaiting() {
+        guard let waiting else { return }
+        self.waiting = nil
+        show(waiting)
     }
 
     /// 盖上这一层，已经盖着时换成新的内容
@@ -167,7 +172,7 @@ private final class ModalHostController<Layer: View>: UIViewController {
             layer.rootView = scene
             return
         }
-        guard view.window != nil else {
+        guard view.window != nil, !leaving else {
             waiting = scene
             return
         }
@@ -195,7 +200,12 @@ private final class ModalHostController<Layer: View>: UIViewController {
             return
         }
         below.view.accessibilityElementsHidden = false
-        layer.dismiss(animated: false) { afterClose?() }
+        leaving = true
+        layer.dismiss(animated: false) {
+            self.leaving = false
+            afterClose?()
+            self.showWaiting()
+        }
     }
 
     /// 现在盖在最上面的页面：UIKit 只让它再往上弹，下面已经盖着一层时从这里弹不出来。
