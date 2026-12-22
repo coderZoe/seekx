@@ -170,15 +170,18 @@ struct AlertMarks {
 /// 现在没看过的消息，按种类；unknown 是不知道有哪些没看的那几部分的写法开头
 private struct Unseen {
     let items: [(InboxKind, [AlertItem])]
-    let unknown: [String]
+    private let unknown: [String]
+    private let current: Set<String>
+
+    init(items: [(InboxKind, [AlertItem])], unknown: [String]) {
+        self.items = items
+        self.unknown = unknown
+        current = Set(items.flatMap { $0.1.map(\.key) })
+    }
 
     /// 记着的这一条还要留着：它还没看，或者它所在的那部分现在不知道
     func keeps(_ key: String) -> Bool {
         current.contains(key) || unknown.contains { key.hasPrefix($0) }
-    }
-
-    private var current: Set<String> {
-        Set(items.flatMap { $0.1.map(\.key) })
     }
 }
 
