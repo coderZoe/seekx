@@ -175,9 +175,8 @@ final class PostFeed: ObservableObject {
         content.hot = content.hot.updating(id, change)
     }
 
-    /// 收藏了没有和收藏数，取过的页一起改
+    /// 收藏了没有和收藏数
     func setCollected(_ collected: Bool, count: Int) {
-        pages.setCollected(collected, count: count)
         content.collected = collected
         content.collectionCount = count
     }
@@ -236,7 +235,7 @@ final class PostFeed: ObservableObject {
                 for number in load.pages {
                     let page = try await pages.page(number, fresh: load.fresh)
                     if load.fresh, load.placement == .replace { pages.keepOnly(number) }
-                    self?.merge(page, load.placement)
+                    self?.merge(page, load)
                 }
                 self?.arrived(load)
                 return true
@@ -251,7 +250,7 @@ final class PostFeed: ObservableObject {
             await SiteWork.run(.prefetch("帖子后面的页")) {
                 while let next = self?.eagerNext {
                     do {
-                        for number in next.pages { self?.merge(try await pages.page(number), next.placement) }
+                        for number in next.pages { self?.merge(try await pages.page(number), next) }
                     } catch {
                         if !Task.isCancelled { self?.fail(next, error) }
                         return
@@ -288,8 +287,10 @@ final class PostFeed: ObservableObject {
         pendingFloor = nil
     }
 
-    /// 并入一页。热评和置顶回复除了在第 1 页出现，也在各自的页里，主列表只收属于这一页的楼层
-    private func merge(_ page: PostPage, _ placement: Placement) {
+    /// 把 load 取到的一页并进来。热评和置顶回复除了在第 1 页出现，也在各自的页里，主列表只收属于这一页的楼层。
+    /// 收藏没收藏每一页都带着，只在第一次取到和重新取时照页面的：接着往后、往前取的页可能是点收藏之前发出去的
+    private func merge(_ page: PostPage, _ load: Load) {
+        let placement = load.placement
         let floors = page.comments.filter { NodeSeek.pageOfFloor($0.floor) == page.page }.sorted { $0.floor < $1.floor }
         let comments: [Comment] = switch placement {
         case .replace: floors
@@ -316,8 +317,10 @@ final class PostFeed: ObservableObject {
         next.firstPage = placement == .append ? content.firstPage : page.page
         next.lastPage = lastPage
         next.floorCount = floorCount(highest: seen.map(\.floor).max() ?? 0, reachedEnd: lastPage == page.pageCount)
-        next.collected = page.collected
-        next.collectionCount = page.collectionCount
+        if !content.loaded || load.fresh {
+            next.collected = page.collected
+            next.collectionCount = page.collectionCount
+        }
         next.award = page.award
         next.locked = page.locked
         next.readLimit = page.readLimit
@@ -334,7 +337,7 @@ final class PostFeed: ObservableObject {
     }
 }
 
-/// 帖子取过的页：再要同一页时直接用，不再请求；楼层和收藏改过的跟着改，之后从这里重新排列表时还是改过的样子
+/// 帖子取过的页：再要同一页时直接用，不再请求；楼层改过的跟着改，之后从这里重新排列表时还是改过的样子
 private final class PostPages {
     private let posts: Posts
     private let postId: Int
@@ -367,15 +370,6 @@ private final class PostPages {
         pages = pages.mapValues { page in
             var page = page
             page.comments = page.comments.updating(id, change)
-            return page
-        }
-    }
-
-    func setCollected(_ collected: Bool, count: Int) {
-        pages = pages.mapValues { page in
-            var page = page
-            page.collected = collected
-            page.collectionCount = count
             return page
         }
     }

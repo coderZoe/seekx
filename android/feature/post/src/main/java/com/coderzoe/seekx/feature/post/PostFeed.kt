@@ -202,7 +202,6 @@ internal class PostFeed(
     }
 
     fun setCollected(collected: Boolean, count: Int) {
-        pages.replaceAll { _, page -> page.copy(collected = collected, collectionCount = count) }
         content = content.copy(collected = collected, collectionCount = count)
     }
 
@@ -242,7 +241,7 @@ internal class PostFeed(
             load.pages.forEach { number ->
                 val page = fetch(number, load.fresh)
                 if (load.fresh && load.placement == Placement.Replace) pages.keys.retainAll(setOf(number))
-                merge(page, load.placement)
+                merge(page, load)
             }
         } catch (e: CancellationException) {
             throw e
@@ -270,8 +269,13 @@ internal class PostFeed(
     private suspend fun fetch(number: Int, fresh: Boolean): PostPage =
         pages[number].takeUnless { fresh } ?: posts.page(postId, number).also { pages[number] = it }
 
-    /** 并入一页。热评和置顶回复除了在第 1 页出现，也在各自的页里，主列表只收属于这一页的楼层 */
-    private fun merge(page: PostPage, placement: Placement) {
+    /**
+     * 把 load 取到的一页并进来。热评和置顶回复除了在第 1 页出现，也在各自的页里，主列表只收属于这一页的楼层。
+     * 收藏没收藏每一页都带着，只在第一次取到和重新取时照页面的：接着往后、往前取的页可能是点收藏之前发出去的
+     */
+    private fun merge(page: PostPage, load: Load) {
+        val placement = load.placement
+        val renewed = !content.loaded || load.fresh
         val floors = page.comments.filter { NodeSeek.pageOfFloor(it.floor) == page.page }.sortedBy { it.floor }
         val comments = when (placement) {
             Placement.Replace -> floors
@@ -299,8 +303,8 @@ internal class PostFeed(
             firstPage = if (placement == Placement.Append) content.firstPage else page.page,
             lastPage = lastPage,
             floorCount = floorCount(seen.maxOfOrNull { it.floor } ?: 0, lastPage == page.pageCount),
-            collected = page.collected,
-            collectionCount = page.collectionCount,
+            collected = if (renewed) page.collected else content.collected,
+            collectionCount = if (renewed) page.collectionCount else content.collectionCount,
             award = page.award,
             locked = page.locked,
             readLimit = page.readLimit,
