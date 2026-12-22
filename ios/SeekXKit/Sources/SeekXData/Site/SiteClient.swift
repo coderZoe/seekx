@@ -155,10 +155,9 @@ final class SiteClient {
     }
 
     /// 和 `post` 一样发写请求，连状态码一起返回，给按状态码判断成没成的写操作用。照站点网页带上请求头、签名和令牌，回复里给了新令牌就存下；
-    /// 被限速拒绝时不重发；这个访问已经不用了时不发出
+    /// 被限速拒绝时不重发；轮到它时这个访问已经不用了就不发出
     func send(_ request: SiteRequest, on: WebSession? = nil) async throws -> SiteReply {
         let on = on ?? session
-        if on.closed { throw DataError.site(accountSwitched) }
         let url = NodeSeek.baseUrl + request.path
         let stored = on.tokens.current
         var post = URLRequest(url: URL(string: url)!)
@@ -217,13 +216,14 @@ final class SiteClient {
         throw DataError.busy
     }
 
-    /// 发原生请求：带上网页的浏览器标识，每一跳领到名额再发，Cookie 用这个访问的（见 `transfer`）。
+    /// 发原生请求：带上网页的浏览器标识，每一跳领到名额再发，Cookie 用这个访问的（见 `transfer`）；领到时 on 已经不用了的写请求不发出。
     /// 语言（Accept-Language）由系统按手机的语言加上，和网页发的一样（2026-12-07 中文、英文两种都实测过），经连接库发的照系统加的补上（`LibraryHeaders`）
     private func execute(_ request: URLRequest, on: WebSession, followRedirects: Bool, page: Bool) async throws -> SiteReply {
         var request = request
         request.setValue(try await webViews.userAgent(), forHTTPHeaderField: "User-Agent")
-        let (data, http) = try await transfer(request, cookies: on.cookies, follows: followRedirects) {
+        let (data, http) = try await transfer(request, cookies: on.cookies, follows: followRedirects) { hop in
             try await self.pacer.acquire(SiteWork.current, page: page)
+            if on.closed, hop.httpMethod == "POST" { throw DataError.site(accountSwitched) }
         }
         let text = String(decoding: data, as: UTF8.self)
         return SiteReply(
@@ -235,12 +235,12 @@ final class SiteClient {
         )
     }
 
-    /// 发出去，照浏览器的规则跟着跳转：每一跳发出前先调 before（站点请求在这里领名额），带上 cookies 里该带的 Cookie、收下回复里的
+    /// 发出去，照浏览器的规则跟着跳转：每一跳发出前先把它交给 before（站点请求在这里领名额），带上 cookies 里该带的 Cookie、收下回复里的
     /// （cookies 为 nil 时一概不带不收）；站点把请求跳去禁止扫描的提醒页时不跟过去，报站点的原话。follows 为 false 时不跟着跳，交回跳转的回复
-    func transfer(_ request: URLRequest, cookies: (any CookieStorage)?, follows: Bool, before: () async throws -> Void = {}) async throws -> (Data, HTTPURLResponse) {
+    func transfer(_ request: URLRequest, cookies: (any CookieStorage)?, follows: Bool, before: (URLRequest) async throws -> Void = { _ in }) async throws -> (Data, HTTPURLResponse) {
         var request = request
         for _ in 0...redirectLimit {
-            try await before()
+            try await before(request)
             guard let url = request.url else { throw URLError(.badURL) }
             if let cookies { request.setValue(cookies.header(for: url), forHTTPHeaderField: "Cookie") }
             let (data, http) = try await send(request)

@@ -155,10 +155,9 @@ internal class SiteClient(
 
     /**
      * 和 [post] 一样发写请求，连状态码一起返回，给按状态码判断成没成的写操作用。照站点网页带上请求头、签名和令牌，回复里给了新令牌就存下；
-     * 被限速拒绝时不重发；这个访问已经不用了时不发出
+     * 被限速拒绝时不重发；轮到它时这个访问已经不用了就不发出
      */
     suspend fun send(request: SiteRequest, on: WebSession = session): SiteReply {
-        if (on.closed) throw SiteError(ACCOUNT_SWITCHED)
         val url = NodeSeek.BASE_URL + request.path
         val stored = on.tokens.current
         val headers = NodeSeek.PAGE_HEADERS + request.headers + signature(request, url) + NodeSeek.tokenHeaders(request.tokens, stored)
@@ -179,10 +178,10 @@ internal class SiteClient(
      */
     private suspend fun exchange(on: WebSession, client: OkHttpClient, request: Request, retries: Int, page: Boolean): SiteReply {
         val sentAt = SystemClock.elapsedRealtime()
-        val reply = limited(retries) { execute(client, request, page) }
+        val reply = limited(retries) { execute(on, client, request, page) }
         if (!reply.challenged) return reply
         on.pass(request.url.toString(), sentAt)
-        return limited(retries) { execute(client, request, page) }.also { if (it.challenged) throw SiteError(STILL_CHALLENGED) }
+        return limited(retries) { execute(on, client, request, page) }.also { if (it.challenged) throw SiteError(STILL_CHALLENGED) }
     }
 
     /** 读到的正文。页面不存在时抛出 [PageGone]，站点说了不接受的原因时抛出带原话的 SiteRefusal */
@@ -203,9 +202,10 @@ internal class SiteClient(
         throw SiteBusy()
     }
 
-    /** 领到名额再发原生请求，page 表示打开的是网页 */
-    private suspend fun execute(client: OkHttpClient, request: Request, page: Boolean): SiteReply {
+    /** 领到名额再发原生请求，page 表示打开的是网页；领到时 on 已经不用了的写请求不发出 */
+    private suspend fun execute(on: WebSession, client: OkHttpClient, request: Request, page: Boolean): SiteReply {
         pacer.acquire(SiteWork.current(), page)
+        if (on.closed && request.method == "POST") throw SiteError(ACCOUNT_SWITCHED)
         return client.call(request) { response ->
             val body = response.body.string()
             SiteReply(
