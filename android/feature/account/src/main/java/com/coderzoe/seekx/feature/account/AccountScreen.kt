@@ -38,21 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.coderzoe.seekx.core.Balance
 import com.coderzoe.seekx.core.CurrentUser
 import com.coderzoe.seekx.core.NodeSeek
-import com.coderzoe.seekx.core.TodayProgress
 import com.coderzoe.seekx.data.Appearance
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.SessionState
@@ -60,7 +52,6 @@ import com.coderzoe.seekx.ui.ActionSheet
 import com.coderzoe.seekx.ui.ArcSpinner
 import com.coderzoe.seekx.ui.Avatar
 import com.coderzoe.seekx.ui.DialogAction
-import com.coderzoe.seekx.ui.EqualColumns
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GROUP_CARD_MARGIN
 import com.coderzoe.seekx.ui.GroupCard
@@ -75,15 +66,12 @@ import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.SettingFocus
 import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
-import com.coderzoe.seekx.ui.Skeleton
-import com.coderzoe.seekx.ui.TextBone
 import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.destructiveTile
-import com.coderzoe.seekx.ui.gained
 import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.nameOrUid
 import com.coderzoe.seekx.ui.pageWidth
@@ -100,49 +88,11 @@ private val HEADER_PADDING = PaddingValues(start = 20.dp, end = 12.dp, top = 8.d
 /** 没登录时头像位置上那个人形图标多大 */
 private val NO_AVATAR_ICON = 30.dp
 
-private val TODAY_BONE = 36.dp
-private val CHECK_IN_SHAPE = RoundedCornerShape(10.dp)
 private val BANNER_SHAPE = RoundedCornerShape(16.dp)
 private val BANNER_SPINNER = 14.dp
 
 /** 外观的三个选项，按这个顺序排 */
 private val APPEARANCES = listOf(Appearance.System, Appearance.Light, Appearance.Dark)
-
-/** "我"页上的入口和设置搜索能打开的页；focus 是打开后要闪一下的那一行的标题，从设置搜索点进来时才有 */
-sealed interface AccountEntry {
-    /** 登录页：uid 是要重新登录的账号，添加账号时为 null；note 是打开时要告诉用户的话 */
-    data class Login(val uid: Long? = null, val note: String? = null) : AccountEntry
-
-    /** 自己的主页 */
-    data class Profile(val uid: Long, val name: String?) : AccountEntry
-
-    data object Collections : AccountEntry
-    data object History : AccountEntry
-    data object Blocks : AccountEntry
-    data class CheckIn(val focus: String? = null) : AccountEntry
-    data object QuickTools : AccountEntry
-
-    /** 快捷功能里的一项 */
-    data class Tool(val tool: QuickTool) : AccountEntry
-    data class GeneralSettings(val focus: String? = null) : AccountEntry
-    data class Network(val focus: String? = null) : AccountEntry
-    data object CloudflareAddress : AccountEntry
-    data object ProxyServer : AccountEntry
-    data class Notifications(val focus: String? = null) : AccountEntry
-    data object Security : AccountEntry
-    data object ChangePassword : AccountEntry
-    data object TwoFactor : AccountEntry
-    data object Email : AccountEntry
-    data object Telegram : AccountEntry
-    data object SignInHistory : AccountEntry
-    data class About(val focus: String? = null) : AccountEntry
-    data object AboutNodeSeek : AccountEntry
-    data object Privacy : AccountEntry
-    data object Licenses : AccountEntry
-    data object EditProfile : AccountEntry
-    data object CoinRecords : AccountEntry
-    data object StardustRecords : AccountEntry
-}
 
 /** "我"页：我的信息和今天的四项，下面收藏、浏览历史、屏蔽，快捷功能、通用设置、账号与安全，外观、清空缓存、关于，退出登录；登录已失效时照登录着的样子，最上面多一条提示重新登录；没登录时是登录按钮和本机能用的几项 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -434,78 +384,6 @@ private fun Header(user: CurrentUser, coin: Int?, onClick: () -> Unit) {
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.outline)
-    }
-}
-
-/** 今天的进度：progress 为 null 时还没取到，loading 表示正在取，reachable 为 false 时登录已失效、取不到；点签到那一格调 onOpenCheckIn 进签到页 */
-private class Today(val progress: TodayProgress?, val loading: Boolean, val reachable: Boolean, val onOpenCheckIn: () -> Unit)
-
-/** 今天的四项，只有字，放在我的信息下面、只靠间距分开：签到、发帖得鸡腿、评论得鸡腿、免费投喂；拿到的数照常、"/上限"小一号淡一些，签过了是绿色的"+N"。签到那一格点了进签到页 */
-@Composable
-private fun TodayRow(today: Today) {
-    val progress = today.progress
-    val gauges = listOf(
-        progress?.let { it.postCoins to it.maxPostCoins } to "发帖得鸡腿",
-        progress?.let { it.commentCoins to it.maxCommentCoins } to "评论得鸡腿",
-        progress?.let { it.freeLikes.used to it.freeLikes.max } to "免费投喂",
-    )
-    Skeleton(active = today.loading) {
-        EqualColumns(spacing = 12.dp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-            CheckInCell(today)
-            gauges.forEach { (value, label) -> TodayCell(label) { TodayValue(value?.let { (done, max) -> outOf(done, max) }, today.reachable) } }
-        }
-    }
-}
-
-/** 签到那一格，点了进签到页：签过了是绿色的"+N 已签到"；没签时是签到按钮的样子 */
-@Composable
-private fun CheckInCell(today: Today) {
-    val scheme = MaterialTheme.colorScheme
-    val gain = today.progress?.checkIn
-    val open = Modifier.clickable(onClickLabel = "打开签到页", onClick = today.onOpenCheckIn)
-    when {
-        today.progress == null -> TodayCell("签到", open) { TodayValue(null, today.reachable) }
-        gain != null -> TodayCell("已签到", open) { TodayValue(AnnotatedString("+$gain"), today.reachable, scheme.gained) }
-        else -> TodayCell(NodeSeek.CHECK_IN_UNSIGNED, open) {
-            Box(Modifier.clip(CHECK_IN_SHAPE).background(scheme.primary).padding(horizontal = 12.dp, vertical = 2.dp)) {
-                Text("签到", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = scheme.onPrimary)
-            }
-        }
-    }
-}
-
-/** 今天四项的一格：上面是 value，下面是名字 */
-@Composable
-private fun TodayCell(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        value()
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** 今天四项里的数，为 null 时没有：还没取到画成灰块，登录已失效取不到（reachable 为 false）写"—" */
-@Composable
-private fun TodayValue(value: AnnotatedString?, reachable: Boolean, color: Color = Color.Unspecified) {
-    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-    when {
-        value != null -> Text(value, style = style, color = color)
-        reachable -> TextBone(style, Modifier.width(TODAY_BONE))
-        else -> Text("—", style = style, color = MaterialTheme.colorScheme.outline)
-    }
-}
-
-/** "已经拿了几个/上限"：拿到的数照常，"/上限"小一号、淡一些 */
-@Composable
-private fun outOf(done: Int, max: Int): AnnotatedString {
-    val limit = SpanStyle(fontSize = MaterialTheme.typography.labelMedium.fontSize, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.outline)
-    return buildAnnotatedString {
-        append(done.toString())
-        withStyle(limit) { append("/$max") }
     }
 }
 
