@@ -67,7 +67,6 @@ val ColorScheme.greyAccent: Color get() = Palette.Grey
 val ColorScheme.slateAccent: Color get() = Palette.Slate
 val ColorScheme.greenAccent: Color get() = Palette.Green
 val ColorScheme.redAccent: Color get() = Palette.Red
-val ColorScheme.goldAccent: Color get() = Palette.Gold
 
 /** 彩色方块上的图标和字 */
 val ColorScheme.onAccent: Color get() = Color.White
@@ -103,13 +102,13 @@ val ColorScheme.onNoticeTileVariant: Color get() = onNoticeTile.copy(alpha = NOT
 val NotificationAccent: Color = LIGHT_COLORS.primary
 
 /** SeekX 标志的脸和竹蜻蜓 */
-val ColorScheme.logoInk: Color get() = if (isLight) Palette.LogoInk else Palette.LogoInkOnDark
+internal val ColorScheme.logoInk: Color get() = if (isLight) Palette.LogoInk else Palette.LogoInkOnDark
 
 /** SeekX 标志两边转动的弧 */
-val ColorScheme.logoArc: Color get() = if (isLight) Palette.LogoArc else Palette.LogoArcOnDark
+internal val ColorScheme.logoArc: Color get() = if (isLight) Palette.LogoArc else Palette.LogoArcOnDark
 
 /** 金色淡底上的字，浅色模式下深一些 */
-val ColorScheme.onGoldTile: Color get() = if (isLight) Palette.GoldTextLight else Palette.GoldTextDark
+internal val ColorScheme.onGoldTile: Color get() = if (isLight) Palette.GoldTextLight else Palette.GoldTextDark
 
 /** 精品帖的标记：金色淡底、深金色的字、金色的钻石 */
 val ColorScheme.awardTile: Color get() = accentTile(Palette.Gold)
@@ -124,7 +123,7 @@ internal val ColorScheme.readLimitTile: Color get() = destructiveTile
 internal val ColorScheme.onReadLimitTile: Color get() = destructive
 
 /** 设置搜索点进来时，那一行闪一下的主色淡底 */
-val ColorScheme.settingFlash: Color get() = accentTile(primary)
+internal val ColorScheme.settingFlash: Color get() = accentTile(primary)
 
 /** 页面处在某种筛选里时顶栏下面那条提示：主色淡底、主色的字和图标 */
 val ColorScheme.filterBanner: Color get() = accentTile(primary)
@@ -202,8 +201,8 @@ internal val ColorScheme.signatureText: Color get() = if (isLight) Palette.Signa
 internal val ColorScheme.signatureLink: Color get() = if (isLight) Palette.SignatureLinkLight else Palette.SignatureLinkDark
 
 /** 强调色的浅底标签：底和边框都是同一种颜色淡淡地铺开 */
-fun ColorScheme.chipFill(accent: Color): Color = accent.copy(alpha = CHIP_FILL_ALPHA)
-fun ColorScheme.chipBorder(accent: Color): Color = accent.copy(alpha = CHIP_BORDER_ALPHA)
+internal fun ColorScheme.chipFill(accent: Color): Color = accent.copy(alpha = CHIP_FILL_ALPHA)
+internal fun ColorScheme.chipBorder(accent: Color): Color = accent.copy(alpha = CHIP_BORDER_ALPHA)
 
 /** 看图时铺满屏幕的底，浅色深色模式下都是黑的 */
 internal val ColorScheme.viewerBackdrop: Color get() = Color.Black
