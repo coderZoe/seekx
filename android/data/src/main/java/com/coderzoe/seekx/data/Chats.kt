@@ -209,7 +209,7 @@ class Chats internal constructor(
             } catch (e: Exception) {
                 Diagnostics.failed("发私信后重取对话", e)
             }
-            launch(background) { refreshAfterSending() }
+            prefetch()
         }
     }
 
@@ -223,7 +223,7 @@ class Chats internal constructor(
         return if (next.isEmpty()) this - uid else this + (uid to next)
     }
 
-    /** 未读数里私信那一项变了：重新取对话列表，有没看过的消息的对话跟着取好 */
+    /** 未读数里私信那一项变了、发完一条私信后：在后台重新取对话列表，有没看过的消息的对话跟着取好；失败时下次再取 */
     private suspend fun prefetch() {
         try {
             withContext(background) { refresh() }
@@ -231,17 +231,6 @@ class Chats internal constructor(
             throw e
         } catch (e: Exception) {
             Diagnostics.failed("预取私信", e)
-        }
-    }
-
-    /** 失败时下次取列表再更新 */
-    private suspend fun refreshAfterSending() {
-        try {
-            refresh()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Diagnostics.failed("发私信后更新对话列表", e)
         }
     }
 

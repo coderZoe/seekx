@@ -56,6 +56,8 @@ private struct FloorQueue {
     private var order: [FloorRef] = []
     private var times: [FloorRef: Date] = [:]
 
+    /// 排着的，按排进来的先后
+    var floors: [FloorRef] { order }
     var first: FloorRef? { order.first }
     var isEmpty: Bool { order.isEmpty }
 
@@ -93,7 +95,7 @@ private final class Account {
     }
 }
 
-/// 通知里显示的楼层内容：按楼层所在的页合并，一页页顺序取，同一页只取一次，取一页出错时这一页记成没取到；
+/// 通知里显示的楼层内容：按楼层所在的页合并，一页页顺序取，同一页只取一次；
 /// 按账号存在本机的缓存里，超过 `maxSnippetFloors` 层时删掉通知时间最早的
 public final class FloorSnippets: ObservableObject {
     /// 取到了的楼层内容
@@ -189,7 +191,7 @@ public final class FloorSnippets: ObservableObject {
         }
     }
 
-    /// 一页页取排着的楼层，同一页只取一次；取一页出错时这一页记成没取到，剩下的等下次用到时再取
+    /// 一页页取，同一页只取一次，取到没有排着的为止。站点不给看、读不懂的那一页记成没取到，别的照常取；网络或站点出了问题时排着的都记成没取到
     private func drain(_ owner: Account) async {
         guard let file = owner.file else { return }
         var loaded: PostPage?
@@ -207,8 +209,10 @@ public final class FloorSnippets: ObservableObject {
                     page = nil
                 } catch {
                     guard owner === account else { return }
-                    fail(first.postId, number)
-                    return
+                    Diagnostics.failed("取通知里的楼层", error)
+                    let onlyThisPage = error is SiteRefusal || error is UnreadableReply
+                    fail(onlyThisPage ? queue.floors(onPage: number, of: first.postId) : queue.floors)
+                    continue
                 }
             }
             guard owner === account else { return }
@@ -234,9 +238,9 @@ public final class FloorSnippets: ObservableObject {
         publish()
     }
 
-    /// 这一页取的时候出错了，排在这一页上的楼层记成没取到
-    private func fail(_ postId: Int, _ number: Int) {
-        for floor in queue.floors(onPage: number, of: postId) {
+    /// 这些楼层不再排着，记成没取到
+    private func fail(_ floors: [FloorRef]) {
+        for floor in floors {
             _ = queue.remove(floor)
             failed.insert(floor)
         }

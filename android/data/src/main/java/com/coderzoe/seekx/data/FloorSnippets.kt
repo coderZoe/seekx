@@ -9,7 +9,9 @@ import com.coderzoe.seekx.core.Inline
 import com.coderzoe.seekx.core.NodeSeek
 import com.coderzoe.seekx.core.PostPage
 import com.coderzoe.seekx.core.ReplyKind
+import com.coderzoe.seekx.core.SiteRefusal
 import com.coderzoe.seekx.core.SnippetTarget
+import com.coderzoe.seekx.core.UnreadableReply
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +76,7 @@ internal data class WantedFloor(val floor: FloorRef, val time: Instant?)
 /** 一个账号的楼层内容存在哪个文件，以及读完了没有。没登录时没有文件 */
 private class Account(val file: AtomicFile?, val restored: Deferred<Unit>)
 
-/** 通知里显示的楼层内容：按楼层所在的页合并，一页页顺序取，同一页只取一次，取一页出错时这一页记成没取到；按账号存在本机，超过上限时删掉通知时间最旧的 */
+/** 通知里显示的楼层内容：按楼层所在的页合并，一页页顺序取，同一页只取一次；按账号存在本机，超过上限时删掉通知时间最旧的 */
 internal class FloorSnippets(
     private val storage: AccountStorage,
     private val sessionStore: SessionStore,
@@ -148,6 +150,7 @@ internal class FloorSnippets(
         NodeSeek.originalFloor(snippet, myName)?.let { want(FloorRef(floor.postId, it), time) }
     }
 
+    /** 一页页取，取到没有排着的为止。站点不给看、读不懂的那一页记成没取到，别的照常取；网络或站点出了问题时排着的都记成没取到 */
     private suspend fun drain(owner: Account) {
         val file = owner.file ?: return
         var loaded: PostPage? = null
@@ -160,9 +163,11 @@ internal class FloorSnippets(
                 throw e
             } catch (_: PageGone) {
                 null
-            } catch (_: Exception) {
-                fail(first.postId, number)
-                break
+            } catch (e: Exception) {
+                Diagnostics.failed("取通知里的楼层", e)
+                val onlyThisPage = e is SiteRefusal || e is UnreadableReply
+                fail(if (onlyThisPage) onPage(first.postId, number) else queue.keys.toList())
+                continue
             }
             loaded = page
             take(first.postId, number, page)
@@ -182,9 +187,8 @@ internal class FloorSnippets(
         publish()
     }
 
-    /** 这一页取的时候出错了，排在这一页上的楼层记成没取到 */
-    private fun fail(postId: Long, number: Int) {
-        val floors = onPage(postId, number)
+    /** 这些楼层不再排着，记成没取到 */
+    private fun fail(floors: List<FloorRef>) {
         floors.forEach(queue::remove)
         failed = failed + floors
         publish()
