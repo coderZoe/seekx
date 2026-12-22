@@ -19,11 +19,11 @@ public final class LocalCache {
 
     /// 一共占多少字节
     public func bytes() async -> Int {
-        images.storedBytes + snippets.storedBytes() + history.storedBytes() + searchHistory.storedBytes() + drafts.storedBytes()
+        await images.storedBytes() + snippets.storedBytes() + history.storedBytes() + searchHistory.storedBytes() + drafts.storedBytes()
     }
 
     /// 全部清掉
-    public func clear() async {
+    public func clear() {
         images.clear()
         snippets.clearAll()
         history.clearAll()

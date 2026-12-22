@@ -57,7 +57,8 @@ nonisolated final class ImageCache: Sendable {
     }
 
     /// 磁盘里存的图片占多少字节，两份加起来
-    var storedBytes: Int {
+    @concurrent
+    func storedBytes() async -> Int {
         reused.currentDiskUsage + photos.currentDiskUsage
     }
 

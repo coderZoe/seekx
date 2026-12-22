@@ -88,14 +88,11 @@ final class AccountModel: ObservableObject {
         }
     }
 
-    /// 清空缓存，清完再算一遍
+    /// 清空缓存，清完一点都不占。不再算一遍：系统的图片缓存在后台删，马上去算还是删之前的数
     func clearCache() {
         cacheWork?.cancel()
-        cacheWork = Task { [weak self, cache = forum.cache] in
-            await cache.clear()
-            let bytes = await cache.bytes()
-            self?.cacheBytes = bytes
-        }
+        forum.cache.clear()
+        cacheBytes = 0
     }
 
     /// 当前账号登录已失效时重新登录：和切换账号一样先用记住的密码自动登录，登录不了时调 onNeedsLogin（参数是要告诉用户的原因）
