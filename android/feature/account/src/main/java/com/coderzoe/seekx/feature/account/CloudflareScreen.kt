@@ -94,7 +94,7 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
     val swipes = rememberSwipeGroup(scroll)
     val toasts = remember { ToastState() }
     val scope = rememberCoroutineScope()
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var picked by rememberSaveable(stateSaver = pickedSaver()) { mutableStateOf(emptySet<String>()) }
     val addresses = list.map { it.address }
@@ -275,7 +275,7 @@ private fun ScanRow(scan: NodeScan?, enabled: Boolean, onClick: () -> Unit) {
 private fun AddAddress(onDismiss: () -> Unit, onSubmit: (String) -> String?) {
     val field = rememberTextFieldState()
     val focus = remember { FocusRequester() }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(focus) { focus.requestFocus() }
     Alert(
         onDismiss = onDismiss,
