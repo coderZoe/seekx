@@ -58,20 +58,19 @@ public final class HomeSections: ObservableObject {
         await fetch()
     }
 
-    /// 让分区 category 在首页显示或不显示：先照改的样子记下，站点拒绝时改回去并抛出 `SiteRefusal`；发完不管成没成都照网页重新查一遍
+    /// 让分区 category 在首页显示或不显示：先照改的样子记下，站点拒绝时改回去并抛出 `SiteRefusal`；站点回答以后不管成没成，都在后台照网页重新查一遍
     public func set(_ category: String, shown: Bool) async throws {
         _ = try sessionStore.requireUser(loginMessage)
         let owner = sessionStore.identity
         sections = sections.with(category, shown: shown)
+        defer { Task { await refresh() } }
         do {
             try NodeSeek.checkHomeSectionSaved(try await site.post(NodeSeek.homeSectionRequest(category: category, shown: shown)))
             changed.send()
         } catch {
             if owner == sessionStore.identity { sections = sections.with(category, shown: !shown) }
-            await refresh()
             throw error
         }
-        await refresh()
     }
 
     private func fetch() async {

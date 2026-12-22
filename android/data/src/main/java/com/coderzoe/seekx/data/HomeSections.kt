@@ -4,13 +4,12 @@ import com.coderzoe.seekx.core.HomeSection
 import com.coderzoe.seekx.core.NodeSeek
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 private const val LOGIN_MESSAGE = "登录后才能选首页显示的版块"
 
@@ -34,7 +33,7 @@ class HomeSections internal constructor(
     private val site: SiteClient,
     private val categories: Categories,
     private val sessionStore: SessionStore,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val state = AccountState<ChosenSections>(sessionStore, scope) { ChosenSections.Unknown }
     private val loading = Mutex()
@@ -52,7 +51,7 @@ class HomeSections internal constructor(
     /** 内存里还没有时查一次，进通用设置页时调用 */
     suspend fun ensure() = loading.withLock { if (sections.value !is ChosenSections.Known) fetch() }
 
-    /** 让分区 category 在首页显示或不显示：先照改的样子记下，站点拒绝时改回去并抛出 SiteRefusal；发完不管成没成都照网页 [refresh] 一遍 */
+    /** 让分区 category 在首页显示或不显示：先照改的样子记下，站点拒绝时改回去并抛出 SiteRefusal；站点回答以后不管成没成，都在后台照网页 [refresh] 一遍 */
     suspend fun set(category: String, shown: Boolean) {
         sessionStore.requireUser(LOGIN_MESSAGE)
         val owner = sessionStore.identity
@@ -64,7 +63,7 @@ class HomeSections internal constructor(
             state.update(owner) { it.with(category, !shown) }
             throw e
         } finally {
-            withContext(NonCancellable) { refresh() }
+            scope.launch { refresh() }
         }
     }
 
