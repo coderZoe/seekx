@@ -9,7 +9,20 @@ internal class ContentParser(private val postId: Long?) {
 
     fun parse(article: Element): CommentBody = CommentBody(toSections(parseBlocks(article)))
 
-    fun parseBlocks(parent: Element): List<Block> = parseNodes(parent.childNodes())
+    /** parent 里的内容；里面套得太深的地方先换成文字（会改 parent） */
+    fun parseBlocks(parent: Element): List<Block> {
+        limitNesting(parent)
+        return blocksIn(parent)
+    }
+
+    /** 套到第 [MAX_NESTING] 层还有里层元素的，那一层只留文字 */
+    private fun limitNesting(root: Element) {
+        var level = listOf(root)
+        repeat(MAX_NESTING) { level = level.flatMap { it.children() } }
+        level.filter { it.childrenSize() > 0 }.forEach { it.text(it.text()) }
+    }
+
+    private fun blocksIn(parent: Element): List<Block> = parseNodes(parent.childNodes())
 
     private fun parseNodes(nodes: List<Node>): List<Block> {
         val flow = Flow()
@@ -27,7 +40,7 @@ internal class ContentParser(private val postId: Long?) {
             }
             node.tagName() in HEADINGS -> flow.add(Block.Heading(node.tagName().drop(1).toInt(), inlinesOf(node)))
             node.tagName() == "ul" || node.tagName() == "ol" -> flow.add(parseList(node))
-            node.tagName() == "blockquote" -> flow.add(quoteBlock(parseBlocks(node)))
+            node.tagName() == "blockquote" -> flow.add(quoteBlock(blocksIn(node)))
             node.tagName() == "pre" -> flow.add(parseCode(node))
             node.tagName() == "table" -> flow.add(parseTable(node))
             node.tagName() == "hr" -> flow.add(Block.Divider)
@@ -103,7 +116,7 @@ internal class ContentParser(private val postId: Long?) {
 
     private fun parseList(list: Element) = Block.Bullets(
         ordered = list.tagName() == "ol",
-        items = list.children().filter { it.tagName() == "li" }.map(::parseBlocks),
+        items = list.children().filter { it.tagName() == "li" }.map(::blocksIn),
     )
 
     private fun parseCode(pre: Element): Block.Code {
@@ -119,7 +132,7 @@ internal class ContentParser(private val postId: Long?) {
     private fun parseTable(table: Element) = Block.Table(
         table.select("tr").map { row ->
             row.children().filter { it.tagName() == "th" || it.tagName() == "td" }
-                .map { cell -> TableCell(parseBlocks(cell), cell.tagName() == "th") }
+                .map { cell -> TableCell(blocksIn(cell), cell.tagName() == "th") }
         },
     )
 
@@ -128,7 +141,7 @@ internal class ContentParser(private val postId: Long?) {
         return Block.Tabs(
             children.filter { it.hasClass("nsk-magic-tab-title") }.map { title ->
                 val body = title.nextElementSibling()?.takeIf { it.hasClass("nsk-magic-tab-body") }
-                ContentTab(title.text(), body?.let(::parseBlocks).orEmpty())
+                ContentTab(title.text(), body?.let(::blocksIn).orEmpty())
             },
         )
     }

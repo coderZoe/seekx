@@ -27,7 +27,7 @@ internal object Draft {
         val quotes = quoteBlocks(text, postId, Regex("> $replyMark ?$QUOTE_TIME_PREFIX.*"))
         val replies = Regex(replyMark).findAll(text)
             .filter { match -> quotes.none { match.range.first in it.start until it.end } }
-            .map { DraftMark.Reply(it.range.first, it.range.last + 1, it.groupValues[1], it.groupValues[2].toInt()) }
+            .mapNotNull { match -> match.groupValues[2].toIntOrNull()?.let { DraftMark.Reply(match.range.first, match.range.last + 1, match.groupValues[1], it) } }
         return (quotes + replies).sortedBy { it.start }
     }
 

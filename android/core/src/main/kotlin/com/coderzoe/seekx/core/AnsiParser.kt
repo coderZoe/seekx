@@ -9,6 +9,9 @@ internal object AnsiParser {
         0x777A75, 0xEF6464, 0x8AE234, 0xFCE94F, 0x729FCF, 0xCF9FCA, 0x34E2E2, 0xEEEEEC,
     )
 
+    /** 颜色编号和红绿蓝每一份的范围 */
+    private val COLOR_RANGE = 0..255
+
     private data class Style(
         val rgb: Int? = null,
         val background: Int? = null,
@@ -92,12 +95,12 @@ internal object AnsiParser {
         return style
     }
 
-    /** 读取 5;n 和 2;r;g;b 两种扩展颜色，返回颜色和用掉的参数个数 */
+    /** 读取 5;n 和 2;r;g;b 两种扩展颜色，返回颜色（编号不在 0 到 255 里的不是颜色，为 null）和用掉的参数个数 */
     private fun extendedColor(codes: List<Int>, start: Int): Pair<Int?, Int> = when (codes.getOrNull(start)) {
-        5 -> codes.getOrNull(start + 1)?.let(::palette256) to 2
+        5 -> codes.getOrNull(start + 1)?.takeIf { it in COLOR_RANGE }?.let(::palette256) to 2
         2 -> {
-            val (r, g, b) = List(3) { codes.getOrNull(start + 1 + it) ?: 0 }
-            ((r shl 16) or (g shl 8) or b) to 4
+            val rgb = List(3) { codes.getOrNull(start + 1 + it) ?: 0 }
+            rgb.takeIf { it.all(COLOR_RANGE::contains) }?.let { (r, g, b) -> (r shl 16) or (g shl 8) or b } to 4
         }
         else -> null to 0
     }

@@ -1,5 +1,9 @@
 internal import SwiftSoup
 
+/// 正文里的元素最多套几层（引用套引用、列表套列表这些），再往里只留文字。列表每层是两个元素、缩进 35，套到 10 层手机上已经没有地方显示字；
+/// 解析和显示都是一层层往里走，不设上限时别人发一段套几千层的内容就能让栈放不下
+private let maxNesting = 20
+
 /// 把站点渲染好的正文 HTML 解析成内容块；postId 是正文所在的帖子，指向这个帖子某一层的链接变成楼层引用，不在帖子里的内容为 nil
 struct ContentParser {
     let postId: Int?
@@ -10,7 +14,20 @@ struct ContentParser {
 
     func parse(_ article: HtmlElement) -> CommentBody { CommentBody(sections: toSections(parseBlocks(article))) }
 
-    func parseBlocks(_ parent: HtmlElement) -> [Block] { parseNodes(parent.getChildNodes()) }
+    /// parent 里的内容；里面套得太深的地方先换成文字（会改 parent）
+    func parseBlocks(_ parent: HtmlElement) -> [Block] {
+        limitNesting(parent)
+        return blocksIn(parent)
+    }
+
+    /// 套到第 `maxNesting` 层还有里层元素的，那一层只留文字
+    private func limitNesting(_ root: HtmlElement) {
+        var level = [root]
+        for _ in 0..<maxNesting { level = level.flatMap(\.childElements) }
+        for element in level where !element.childElements.isEmpty { _ = try? element.text(element.plainText) }
+    }
+
+    private func blocksIn(_ parent: HtmlElement) -> [Block] { parseNodes(parent.getChildNodes()) }
 
     private func parseNodes(_ nodes: [HtmlNode]) -> [Block] {
         let flow = Flow()
@@ -33,7 +50,7 @@ struct ContentParser {
         } else if tag == "ul" || tag == "ol" {
             flow.add(parseList(element))
         } else if tag == "blockquote" {
-            flow.add(quoteBlock(parseBlocks(element)))
+            flow.add(quoteBlock(blocksIn(element)))
         } else if tag == "pre" {
             flow.add(parseCode(element))
         } else if tag == "table" {
@@ -133,7 +150,7 @@ struct ContentParser {
     }
 
     private func parseList(_ list: HtmlElement) -> Block {
-        .bullets(ordered: list.tagName() == "ol", items: list.childElements.filter { $0.tagName() == "li" }.map(parseBlocks))
+        .bullets(ordered: list.tagName() == "ol", items: list.childElements.filter { $0.tagName() == "li" }.map(blocksIn))
     }
 
     private func parseCode(_ pre: HtmlElement) -> Block {
@@ -152,14 +169,14 @@ struct ContentParser {
     private func parseTable(_ table: HtmlElement) -> Block {
         .table(rows: table.all("tr").map { row in
             row.childElements.filter { $0.tagName() == "th" || $0.tagName() == "td" }
-                .map { cell in TableCell(blocks: parseBlocks(cell), header: cell.tagName() == "th") }
+                .map { cell in TableCell(blocks: blocksIn(cell), header: cell.tagName() == "th") }
         })
     }
 
     private func parseTabs(_ tabs: HtmlElement) -> Block {
         .tabs(tabs.childElements.filter { $0.hasClass("nsk-magic-tab-title") }.map { title in
             let body = title.nextSibling.flatMap { $0.hasClass("nsk-magic-tab-body") ? $0 : nil }
-            return ContentTab(title: title.plainText, blocks: body.map(parseBlocks) ?? [])
+            return ContentTab(title: title.plainText, blocks: body.map(blocksIn) ?? [])
         })
     }
 
@@ -374,6 +391,9 @@ enum AnsiParser {
         0x777A75, 0xEF6464, 0x8AE234, 0xFCE94F, 0x729FCF, 0xCF9FCA, 0x34E2E2, 0xEEEEEC,
     ]
 
+    /// 颜色编号和红绿蓝每一份的范围
+    private static let colorRange = 0...255
+
     private struct Style {
         var rgb: Int?
         var background: Int?
@@ -456,13 +476,13 @@ enum AnsiParser {
         return style
     }
 
-    /// 读取 5;n 和 2;r;g;b 两种扩展颜色，返回颜色和用掉的参数个数
+    /// 读取 5;n 和 2;r;g;b 两种扩展颜色，返回颜色（编号不在 0 到 255 里的不是颜色，为 nil）和用掉的参数个数
     private static func extendedColor(_ codes: [Int], _ start: Int) -> (Int?, Int) {
         switch codes[safe: start] {
-        case 5: return (codes[safe: start + 1].map(palette256), 2)
+        case 5: return (codes[safe: start + 1].flatMap { colorRange.contains($0) ? palette256($0) : nil }, 2)
         case 2:
             let rgb = (0..<3).map { codes[safe: start + 1 + $0] ?? 0 }
-            return ((rgb[0] << 16) | (rgb[1] << 8) | rgb[2], 4)
+            return (rgb.allSatisfy(colorRange.contains) ? (rgb[0] << 16) | (rgb[1] << 8) | rgb[2] : nil, 4)
         default: return (nil, 0)
         }
     }
