@@ -286,7 +286,7 @@ public final class FloorSnippets: ObservableObject {
                 try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try JSONEncoder().encode(floors).write(to: file, options: .atomic)
             } catch {
-                Task { @MainActor in Diagnostics.failed("存楼层内容", error) }
+                Diagnostics.failed("存楼层内容", error)
             }
         }
     }

@@ -15,7 +15,7 @@ public struct SiteWork: Sendable {
     public static func prefetch(_ name: String) -> SiteWork { SiteWork(kind: .prefetch, name: name) }
 
     /// 每隔一会儿查一次的，要写成查完再等的循环
-    public static func poll(_ name: String) -> SiteWork { SiteWork(kind: .poll, name: name) }
+    static func poll(_ name: String) -> SiteWork { SiteWork(kind: .poll, name: name) }
 
     /// 用户在等、一下子会有一批的，单独算一件事，和别的用户在等的轮流
     static func interactive(_ name: String) -> SiteWork { SiteWork(kind: .interactive, name: name) }

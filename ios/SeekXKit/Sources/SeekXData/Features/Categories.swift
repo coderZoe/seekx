@@ -19,7 +19,7 @@ public final class Categories: ObservableObject {
     public var searchable: [SeekXCore.Category] { NodeSeek.searchCategories(all) }
 
     /// 还不知道有哪些分区时取一页站点页面
-    public func ensureKnown() async throws {
+    func ensureKnown() async throws {
         guard all.isEmpty else { return }
         if let info = try await site.read(NodeSeek.newPostPage, parse: NodeSeek.parsePageInfo) {
             take(info.categories)
