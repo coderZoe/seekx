@@ -27,6 +27,7 @@ final class FollowListModel: ObservableObject {
     @Published private(set) var members: [MemberSummary]?
     @Published private(set) var error: String?
     @Published private(set) var loading = false
+    let toasts = ToastState()
 
     private let fetch: () async throws -> [MemberSummary]
     private var task: Task<Void, Never>?
@@ -55,7 +56,7 @@ final class FollowListModel: ObservableObject {
         await task?.value
     }
 
-    /// 取名单；又开始了新的一次时，这一次的结果不算数
+    /// 取名单；又开始了新的一次时，这一次的结果不算数。已经有名单时没取到，名单不动，只提示一句
     func load() {
         task?.cancel()
         error = nil
@@ -67,7 +68,7 @@ final class FollowListModel: ObservableObject {
                 self?.members = members
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
-                self?.error = error.userMessage
+                if self?.members == nil { self?.error = error.userMessage } else { self?.toasts.show(.failed(error.userMessage)) }
             }
             self?.loading = false
         }
@@ -112,6 +113,7 @@ public struct FollowListScreen: View {
             }
         }
         .background(Theme.surface)
+        .overlay { ToastHost(model.toasts) }
         .task { model.open() }
     }
 }

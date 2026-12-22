@@ -26,6 +26,9 @@ import com.coderzoe.seekx.ui.MemberListBone
 import com.coderzoe.seekx.ui.RefreshBox
 import com.coderzoe.seekx.ui.StatusAction
 import com.coderzoe.seekx.ui.StatusView
+import com.coderzoe.seekx.ui.Toast
+import com.coderzoe.seekx.ui.ToastHost
+import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
 
@@ -42,6 +45,7 @@ fun FollowListScreen(forum: Forum, tab: FollowTab, onBack: () -> Unit, onOpenPro
     val listState = rememberLazyListState()
     Scaffold(
         topBar = { TopBar(title = { Text(tab.title) }, navigation = { BackButton(onBack) }, lined = listState.canScrollBackward) },
+        snackbarHost = { ToastHost(vm.toasts) },
     ) { padding ->
         val members = vm.members
         val error = vm.error
@@ -64,7 +68,10 @@ internal class FollowListViewModel(private val source: Members, private val tab:
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    private val work = Work(viewModelScope, Throwable::userMessage) { error = it }
+    val toasts = ToastState()
+
+    /** 已经有名单时没取到，名单不动，只提示一句 */
+    private val work = Work(viewModelScope, Throwable::userMessage) { if (members == null) error = it else toasts.show(Toast.failed(it)) }
     val loading: Boolean get() = work.running
 
     /** 已经有名单时重新取，就是下拉刷新 */
