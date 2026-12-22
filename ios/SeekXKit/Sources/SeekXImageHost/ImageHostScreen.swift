@@ -71,7 +71,7 @@ final class ImageHostModel: ObservableObject {
         selected = selected == all ? [] : all
     }
 
-    /// 一张张传上去，传完重新取图片
+    /// 一张张传上去，传完、或者有一张没传成时重新取图片，已经传上去的显示出来
     func upload(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty, !uploading else { return }
         uploading = true
@@ -81,12 +81,12 @@ final class ImageHostModel: ObservableObject {
                     _ = try await host.upload { try await item.loadTransferable(type: Data.self) }
                 }
                 self?.toasts.show(.done("已上传"))
-                self?.load()
             } catch is CancellationError {
             } catch {
                 self?.toasts.show(.failed(error.userMessage))
             }
             self?.uploading = false
+            self?.load()
         }
     }
 
