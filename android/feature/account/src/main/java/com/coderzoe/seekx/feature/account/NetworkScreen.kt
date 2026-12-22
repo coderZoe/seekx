@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -41,7 +40,6 @@ import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.SettingFocus
 import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
-import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.noticeTile
@@ -70,10 +68,9 @@ fun NetworkScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenCloudf
     val auto by network.nodes.auto.collectAsStateWithLifecycle()
     val sites by network.sites.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
-    val toasts = remember { ToastState() }
     val checking = sites.values.any { it == SiteStatus.Checking }
 
-    GroupedPage("网络配置", onBack, scroll, toasts) { padding ->
+    GroupedPage("网络配置", onBack, scroll) { padding ->
         SettingFocus(focus?.let(::SettingFocusRequest)) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (mode == ConnectionMode.Direct && proxied) ProxyBanner(Modifier.padding(top = 8.dp, bottom = GROUP_CARD_GAP)) else Spacer(Modifier.height(TOP_GAP))
@@ -105,6 +102,7 @@ fun NetworkScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenCloudf
                         },
                         color = MaterialTheme.colorScheme.primary,
                         enabled = !checking,
+                        title = "测试连接",
                         onClick = network::checkSites,
                     )
                 }

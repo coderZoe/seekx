@@ -16,10 +16,10 @@ import com.coderzoe.seekx.ui.settingFocus
 /** 居中的那一行最矮多高，和设置行一样 */
 private val ACTION_ROW_HEIGHT = 52.dp
 
-/** 卡片里居中的一行字，点了做一件事（切换账号、登录、退出登录、测试连接）；enabled 为 false 时灰字、点了没反应 */
+/** 卡片里居中的一行字，点了做一件事（切换账号、登录、退出登录、测试连接）；enabled 为 false 时灰字、点了没反应。设置搜索按 title 找这一行，字会跟着状态变时写固定的那个 */
 @Composable
-internal fun ActionRow(text: String, color: Color, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(Modifier.settingFocus(text).fillMaxWidth().heightIn(min = ACTION_ROW_HEIGHT).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+internal fun ActionRow(text: String, color: Color, enabled: Boolean = true, title: String = text, onClick: () -> Unit) {
+    Box(Modifier.settingFocus(title).fillMaxWidth().heightIn(min = ACTION_ROW_HEIGHT).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = if (enabled) color else MaterialTheme.colorScheme.outline)
     }
 }

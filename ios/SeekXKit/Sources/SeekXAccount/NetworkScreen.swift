@@ -18,7 +18,6 @@ public struct NetworkScreen: View {
     private let onOpen: (AccountEntry) -> Void
     @State private var scrolled = false
     /// 这一页自己没有提示，放着它显示 app 最外层的（代理服务器页保存后的"已保存"）
-    @State private var toasts = ToastState()
 
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpen: @escaping (AccountEntry) -> Void) {
         network = forum.network
@@ -71,7 +70,7 @@ public struct NetworkScreen: View {
                             SiteRow(site: site, status: network.sites[site] ?? .untested) { onOpen(.siteCheck(site)) }
                             SettingDivider()
                         }
-                        ActionRow(checking ? "正在测试…" : checked ? "重新测试" : "测试连接", color: Theme.primary, enabled: !checking, action: network.checkSites)
+                        ActionRow(checking ? "正在测试…" : checked ? "重新测试" : "测试连接", color: Theme.primary, enabled: !checking, title: "测试连接", action: network.checkSites)
                     }
                     .padding(.top, groupCardGap)
                 }
@@ -80,7 +79,6 @@ public struct NetworkScreen: View {
             }
         }
         .background(Theme.groupedBackground)
-        .overlay { ToastHost(toasts) }
     }
 }
 
