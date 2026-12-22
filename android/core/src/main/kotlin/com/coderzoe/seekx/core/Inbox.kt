@@ -103,7 +103,7 @@ internal object Inbox {
         val json = Responses.accepted(text)
         return Chat(
             peer = (json["talkTo"] as? JsonObject)?.let(::chatPeer),
-            messages = json.items(CONVERSATIONS).mapNotNull(::chatMessage),
+            messages = json.items(CONVERSATIONS).mapNotNull(::chatMessage).distinctBy { it.id },
         )
     }
 

@@ -128,7 +128,7 @@ enum PostPageParser {
             award: post.flag("award"),
             locked: post.flag("locked"),
             readLimit: ReadLimit.of(post.int("rank") ?? 0),
-            comments: post.objects("comments").compactMap { parseComment($0, doc, content) }
+            comments: post.objects("comments").compactMap { parseComment($0, doc, content) }.uniqued(by: \.id)
         )
     }
 

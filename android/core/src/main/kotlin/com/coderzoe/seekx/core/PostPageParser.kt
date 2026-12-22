@@ -28,7 +28,7 @@ internal object PostPageParser {
             readLimit = ReadLimit.of(post.int("rank") ?: 0),
             comments = (post["comments"] as? JsonArray).orEmpty().mapNotNull { item ->
                 (item as? JsonObject)?.let { parseComment(it, doc, content) }
-            },
+            }.distinctBy { it.id },
         )
     }
 

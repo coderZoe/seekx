@@ -19,7 +19,7 @@ internal object SystemNotices {
     /** 你关注的用户[名字](…/space/4)发布了一篇[新的帖子](…/post-1-1) */
     private val NEW_POST = Regex("^你关注的用户${USER_LINK}发布了一篇\\[[^\\]]*\\]\\(([^)]*)\\)\\s*$")
 
-    fun parse(text: String): List<SystemNotice> = Inbox.messages(text).mapNotNull(::notice)
+    fun parse(text: String): List<SystemNotice> = Inbox.messages(text).mapNotNull(::notice).distinctBy { it.id }
 
     private fun notice(json: JsonObject): SystemNotice? {
         val id = json.long("id") ?: return null

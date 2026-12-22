@@ -290,7 +290,7 @@ enum Inbox {
 
     static func chat(_ text: String) throws -> Chat {
         let json = try Responses.accepted(text)
-        return Chat(peer: json.object("talkTo").flatMap(chatPeer), messages: json.objects(conversations).compactMap(chatMessage))
+        return Chat(peer: json.object("talkTo").flatMap(chatPeer), messages: json.objects(conversations).compactMap(chatMessage).uniqued(by: \.id))
     }
 
     static func blocks(_ text: String, markdown: Bool) -> [Block] {
@@ -374,7 +374,7 @@ enum SystemNotices {
     /// 你关注的用户[名字](…/space/4)发布了一篇[新的帖子](…/post-1-1)
     private static let newPost = UTF16Regex("^你关注的用户\(userLink)发布了一篇\\[[^\\]]*\\]\\(([^)]*)\\)\\s*$")
 
-    static func parse(_ text: String) throws -> [SystemNotice] { try Inbox.messages(text).compactMap(notice) }
+    static func parse(_ text: String) throws -> [SystemNotice] { try Inbox.messages(text).compactMap(notice).uniqued(by: \.id) }
 
     private static func notice(_ json: JSONObject) -> SystemNotice? {
         guard let id = json.int("id") else { return nil }
