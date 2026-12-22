@@ -72,7 +72,7 @@ internal suspend fun saveToGallery(context: Context, url: String): SaveResult = 
             }
         }
         original ?: write(context, "$name.png", SavedFormat.Png.mime) { out -> result.image.toBitmap().compress(Bitmap.CompressFormat.PNG, 100, out) }
-    } catch (_: IOException) {
+    } catch (_: Exception) {
         false
     }
     if (written) SaveResult.Saved else SaveResult.NotWritten
