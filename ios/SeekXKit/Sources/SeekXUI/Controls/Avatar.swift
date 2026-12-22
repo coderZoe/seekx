@@ -57,7 +57,7 @@ public struct SiteImage: View {
                     picture = nil
                     shownUrl = url
                 }
-                guard let url, let loaded = await load(url, nil) else { return }
+                guard let url, let loaded = await load(url, nil), !Task.isCancelled else { return }
                 picture = loaded
             }
     }
