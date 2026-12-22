@@ -80,6 +80,8 @@ final class PostFeed: ObservableObject {
 
     private let pages: PostPages
     private let listedCount: Int?
+    /// 一层楼在不在列表里（屏蔽的人的可能不在），不在的跳不过去
+    private let listed: (Comment) -> Bool
     private let notify: (Toast) -> Void
     /// 用户在等的那几页，取到了为 true。取页的任务不抓着这份数据：页面关掉时它随即释放，没取完的页跟着停下
     private var requested: Task<Bool, Never>?
@@ -87,9 +89,10 @@ final class PostFeed: ObservableObject {
     private var ahead: Task<Void, Never>?
     private var jumpSequence = 0
 
-    init(posts: Posts, postId: Int, title: String?, listedCount: Int?, notify: @escaping (Toast) -> Void) {
+    init(posts: Posts, postId: Int, title: String?, listedCount: Int?, listed: @escaping (Comment) -> Bool, notify: @escaping (Toast) -> Void) {
         pages = PostPages(posts: posts, postId: postId)
         self.listedCount = listedCount
+        self.listed = listed
         self.notify = notify
         content = PostContent(title: title)
     }
@@ -212,12 +215,10 @@ final class PostFeed: ObservableObject {
 
     private func requestJump(_ floor: Int) {
         pendingFloor = nil
-        if content.comments.contains(where: { $0.floor == floor }) {
-            jumpSequence += 1
-            jump = Jump(floor: floor, sequence: jumpSequence)
-        } else {
-            notify(.failed("#\(floor) 不存在"))
-        }
+        guard let target = content.comments.first(where: { $0.floor == floor }) else { return notify(.failed("#\(floor) 不存在")) }
+        guard listed(target) else { return notify(.hint("这一层已被屏蔽")) }
+        jumpSequence += 1
+        jump = Jump(floor: floor, sequence: jumpSequence)
     }
 
     /// 停下还没做完的那次，做 load，pulled 为 true 时是用户下拉刷新；不超过 `eagerPageLimit` 页的帖子，接着在后台把后面的页取完。

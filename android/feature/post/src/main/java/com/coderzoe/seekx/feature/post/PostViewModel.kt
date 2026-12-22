@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.coderzoe.seekx.core.Comment
 import com.coderzoe.seekx.core.Reaction
+import com.coderzoe.seekx.data.BlockedReplies
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.editor.EditorTools
@@ -27,7 +28,7 @@ internal class PostViewModel(
 
     private val actions = Work(forum.actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
-    val feed = PostFeed(forum.posts, postId, title, listedCount, viewModelScope, toasts::show)
+    val feed = PostFeed(forum.posts, postId, title, listedCount, viewModelScope, ::listed, toasts::show)
     val reactions = PostReactions(forum.reactions, forum.collections, postId, feed, actions, toasts::show)
     val composer = ReplyComposer(forum.replies, forum.drafts, postId, feed, actions, viewModelScope)
 
@@ -69,6 +70,10 @@ internal class PostViewModel(
             content.title?.let { title -> forum.history.record(postId, title, content.categoryName, content.readLimit, content.op) }
         }
     }
+
+    /** 这一层在不在列表里：屏蔽的人的楼层，设置里选了不显示时不在 */
+    private fun listed(comment: Comment): Boolean =
+        FloorVisibility(forum.blocks.list.value, forum.settings.blockedReplies.value == BlockedReplies.Folded, unfolded = emptySet()).listed(comment)
 
     /** 屏幕上出现了这些楼层：我是楼主时，这些楼层里回复我的通知算看过了（见 [com.coderzoe.seekx.data.Notices.floorsSeen]） */
     fun floorsSeen(floors: List<Comment>) = forum.notices.floorsSeen(feed.content.op?.uid, floors)

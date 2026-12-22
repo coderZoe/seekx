@@ -35,7 +35,9 @@ final class PostModel: ObservableObject {
         self.postId = postId
         let toasts = ToastState()
         self.toasts = toasts
-        let feed = PostFeed(posts: forum.posts, postId: postId, title: title, listedCount: commentCount) { toasts.show($0) }
+        let feed = PostFeed(posts: forum.posts, postId: postId, title: title, listedCount: commentCount) { [blocks = forum.blocks, settings = forum.settings] comment in
+            FloorVisibility(blocks: blocks.list, folding: settings.blockedReplies == .folded, unfolded: []).listed(comment)
+        } notify: { toasts.show($0) }
         self.feed = feed
         onlyOp = OnlyOp(feed: feed)
         let actions = Work { toasts.show(.failed($0.userMessage)) }

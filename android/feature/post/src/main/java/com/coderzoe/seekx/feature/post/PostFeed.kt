@@ -57,13 +57,14 @@ internal data class PostContent(
     val hasMoreAfter: Boolean get() = lastPage < pageCount
 }
 
-/** 帖子的楼层数据：列表始终是连续的若干页，向上向下按需取，跳得太远时换成目标所在的页 */
+/** 帖子的楼层数据：列表始终是连续的若干页，向上向下按需取，跳得太远时换成目标所在的页；listed 说一层楼在不在列表里（屏蔽的人的可能不在），不在的跳不过去 */
 internal class PostFeed(
     private val posts: Posts,
     private val postId: Long,
     title: String?,
     private val listedCount: Int?,
     private val scope: CoroutineScope,
+    private val listed: (Comment) -> Boolean,
     private val notify: (Toast) -> Unit,
 ) {
     private enum class Placement { Replace, Append, Prepend }
@@ -207,10 +208,11 @@ internal class PostFeed(
 
     private fun requestJump(floor: Int) {
         pendingFloor = null
-        if (content.comments.any { it.floor == floor }) {
-            jump = Jump(floor, ++jumpSequence)
-        } else {
-            notify(Toast.failed("#$floor 不存在"))
+        val target = content.comments.firstOrNull { it.floor == floor }
+        when {
+            target == null -> notify(Toast.failed("#$floor 不存在"))
+            !listed(target) -> notify(Toast.hint("这一层已被屏蔽"))
+            else -> jump = Jump(floor, ++jumpSequence)
         }
     }
 
