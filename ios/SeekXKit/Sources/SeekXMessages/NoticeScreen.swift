@@ -14,6 +14,9 @@ final class NoticeModel: ObservableObject {
     @Published private(set) var upvoted: Set<Int> = []
     @Published private(set) var upvoting: Set<Int> = []
 
+    /// 第一次没取到的原因，已经有内容时只提示一句
+    @Published private(set) var error: String?
+
     /// 正在回复的那条评论，和回复用的编辑面板；没在回复时为 nil
     @Published private(set) var replyTo: CommentNotice?
     @Published private(set) var editor: EditorSession?
@@ -73,7 +76,7 @@ final class NoticeModel: ObservableObject {
             showingAll = false
             upvoted = []
         }
-        if all == nil { actions.launch { [notices] in try await notices.refresh() } }
+        if all == nil { Task { await load() } }
     }
 
     /// 列表里第一次见到的没看过的通知：记成新的，再标为已读
@@ -94,12 +97,18 @@ final class NoticeModel: ObservableObject {
     /// 下拉刷新：显示全部，重新取，取完才返回
     func pull() async {
         showingAll = true
+        await load()
+    }
+
+    /// 重新取通知
+    func load() async {
+        error = nil
         do {
             try await notices.refresh()
         } catch is CancellationError {
             return
         } catch {
-            toasts.show(.failed(error.userMessage))
+            if all == nil { self.error = error.userMessage } else { toasts.show(.failed(error.userMessage)) }
         }
     }
 
@@ -262,6 +271,9 @@ public struct NoticeScreen: View {
                     }
                     .padding(.bottom, covered)
                 }
+            } else if let error = model.error {
+                StatusView(icon: Image(icon: .warning), title: "加载失败", detail: error, action: StatusAction("重试") { Task { await model.load() } })
+                    .fillsScrollViewport()
             } else {
                 NoticeListBone()
             }

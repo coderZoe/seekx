@@ -24,10 +24,14 @@ import kotlinx.coroutines.launch
 /** 一个通知列表：打开时把未读的标为已读，有新通知时先只显示新的；评论可以直接回复和点赞 */
 internal class NoticeViewModel(private val forum: Forum, private val tab: NoticeTab) : ViewModel() {
     private val notices = forum.notices
-    private val loading = Work(viewModelScope, Throwable::userMessage, ::showFailure)
-    private val replying = Work(viewModelScope, Throwable::userMessage, ::showFailure)
-    private val actions = Work(viewModelScope, Throwable::userMessage, ::showFailure)
+    private val loading = Work(viewModelScope, Throwable::userMessage) { if (rows == null) error = it else showFailure(it) }
+    private val replying = Work(forum.actionScope, Throwable::userMessage, ::showFailure)
+    private val actions = Work(forum.actionScope, Throwable::userMessage, ::showFailure)
     private var pulled by mutableStateOf(false)
+
+    /** 第一次没取到的原因，已经有内容时只提示一句 */
+    var error by mutableStateOf<String?>(null)
+        private set
 
     /** 列表的全部通知，还没取到时为 null */
     private var rows by mutableStateOf(notices.lists.value.notices(tab))
@@ -89,8 +93,7 @@ internal class NoticeViewModel(private val forum: Forum, private val tab: Notice
 
     fun pull() {
         showAll()
-        pulled = true
-        loading.start { notices.refresh() }
+        refresh(pulled = true)
     }
 
     fun showAll() {
@@ -153,8 +156,12 @@ internal class NoticeViewModel(private val forum: Forum, private val tab: Notice
         toasts.show(Toast.failed(reason))
     }
 
-    private fun load() {
-        pulled = false
+    /** 第一次取，没取到时重试也是它 */
+    fun load() = refresh(pulled = false)
+
+    private fun refresh(pulled: Boolean) {
+        this.pulled = pulled
+        error = null
         loading.start { notices.refresh() }
     }
 

@@ -37,10 +37,10 @@ final class MessagesModel: ObservableObject {
         }
     }
 
-    /// 下拉刷新：正在取时等它取完，不然重新取一遍，取完才返回
-    func pull() async {
+    /// 下拉刷新：正在取时等它取完，不然重新取一遍，取完才返回。已经都有内容时没取到，内容不动，在 toasts 里提示一句
+    func pull(toasts: ToastState) async {
         if loading == nil {
-            start { [chats, notices] in
+            start(toasts: toasts) { [chats, notices] in
                 try await chats.refresh()
                 try await notices.refresh()
             }
@@ -48,17 +48,21 @@ final class MessagesModel: ObservableObject {
         await loading?.value
     }
 
-    private func start(_ work: @escaping () async throws -> Void) {
+    private func start(toasts: ToastState? = nil, _ work: @escaping () async throws -> Void) {
         error = nil
         round += 1
         let current = round
-        loading = Task { [weak self] in
+        loading = Task { [weak self, chats, notices] in
             do {
                 try await work()
             } catch is CancellationError {
                 return
             } catch {
-                self?.error = error.userMessage
+                if let toasts, chats.conversations != nil, notices.lists.loaded {
+                    toasts.show(.failed(error.userMessage))
+                } else {
+                    self?.error = error.userMessage
+                }
             }
             if self?.round == current { self?.loading = nil }
         }
@@ -98,6 +102,7 @@ public struct MessagesScreen: View {
     @ObservedObject private var settings: Settings
     @ObservedObject private var notices: Notices
     @ObservedObject private var chats: Chats
+    private let toasts: ToastState
     private let active: Bool
     private let onLogin: () -> Void
     private let onOpenNotices: (NoticeTab) -> Void
@@ -111,6 +116,7 @@ public struct MessagesScreen: View {
 
     public init(
         forum: Forum,
+        toasts: ToastState,
         active: Bool,
         onLogin: @escaping () -> Void,
         onOpenNotices: @escaping (NoticeTab) -> Void,
@@ -121,6 +127,7 @@ public struct MessagesScreen: View {
         settings = forum.settings
         notices = forum.notices
         chats = forum.chats
+        self.toasts = toasts
         self.active = active
         self.onLogin = onLogin
         self.onOpenNotices = onOpenNotices
@@ -141,7 +148,7 @@ public struct MessagesScreen: View {
                 }
             }
             if loggedIn {
-                RefreshScroll(scrolled: $scrolled, refresh: model.pull) { _ in
+                RefreshScroll(scrolled: $scrolled, refresh: { await model.pull(toasts: toasts) }) { _ in
                     if !notificationsAllowed, !settings.notificationTipClosed {
                         NotificationTip(text: "打开消息通知", detail: "有人回复你、给你发私信时提醒你") {
                             Task { await NotificationAccess.enable(openURL: openURL) }

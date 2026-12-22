@@ -125,7 +125,7 @@ struct MainTabs: View {
                 nav.open(.post(id: post.id, title: post.title, floor: nil, commentCount: post.comments), from: column)
             }
         case .messages:
-            MessagesScreen(forum: forum, active: nav.tab == .messages) {
+            MessagesScreen(forum: forum, toasts: toasts, active: nav.tab == .messages) {
                 nav.open(.login(uid: sessionStore.session.account?.uid, note: nil), from: column)
             } onOpenNotices: { tab in
                 nav.open(.notices(tab), from: column)

@@ -132,7 +132,7 @@ fun MessagesScreen(
             !loggedIn -> LoggedOut(expired = session is SessionState.Expired, onLogin, Modifier.padding(padding))
             else -> RefreshBox(
                 refreshing = vm.pulling,
-                onRefresh = vm::pull,
+                onRefresh = { vm.pull(toasts) },
                 modifier = Modifier.padding(padding).fillMaxSize(),
             ) {
                 InboxList(conversations, notices, vm.error, listState, onOpenNotices, onOpenChat) {

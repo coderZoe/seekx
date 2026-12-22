@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,8 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.coderzoe.seekx.core.LotteryDraw
 import com.coderzoe.seekx.core.CommentNotice
+import com.coderzoe.seekx.core.LotteryDraw
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.NoticeTab
 import com.coderzoe.seekx.editor.EditorScaffold
@@ -36,6 +37,7 @@ import com.coderzoe.seekx.ui.CardAnchor
 import com.coderzoe.seekx.ui.ImageViewer
 import com.coderzoe.seekx.ui.PostTarget
 import com.coderzoe.seekx.ui.RefreshBox
+import com.coderzoe.seekx.ui.StatusAction
 import com.coderzoe.seekx.ui.StatusView
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.rememberLinkContext
@@ -69,7 +71,10 @@ fun NoticeScreen(
                 modifier = Modifier.padding(padding).fillMaxSize(),
             ) {
                 val shown = vm.shown
+                val error = vm.error
                 when {
+                    shown == null && error != null ->
+                        StatusView(Icons.Outlined.Warning, "加载失败", detail = error, action = StatusAction("重试", vm::load))
                     shown == null -> NoticeListBone(Modifier.fillMaxSize())
                     shown.isEmpty() -> StatusView(Icons.Outlined.Notifications, "还没有通知")
                     else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = covered)) {
