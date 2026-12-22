@@ -105,7 +105,8 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
     private val scanState = MutableStateFlow<NodeScan?>(null)
     private val scanDispatcher = Dispatchers.IO.limitedParallelism(SCAN_PARALLEL)
 
-    @Volatile private var measuredAt = Long.MIN_VALUE
+    /** 上次测速是什么时候，还没测过时为 null */
+    @Volatile private var measuredAt: Long? = null
 
     /** 这台手机能直连：加载得了 ECH 用的加密库 */
     private val supported: Boolean = direct.tls.available
@@ -302,7 +303,7 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
     /** 直连的请求连不上：自动优选时在后台重新测速，离上次测速不到 [NODE_REMEASURE_GAP_MS] 时不测 */
     private fun onNodeTrouble() {
         if (choiceState.value != CloudflareChoice.Auto) return
-        if (SystemClock.elapsedRealtime() - measuredAt < NODE_REMEASURE_GAP_MS) return
+        if (measuredAt?.let { SystemClock.elapsedRealtime() - it < NODE_REMEASURE_GAP_MS } == true) return
         measureCloudflare()
     }
 
