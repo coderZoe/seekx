@@ -74,7 +74,7 @@ public struct LotteryScreen: View {
                 BackButton(action: onBack)
             }
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     GroupTitle("抽奖信息")
                     DrawInfo(draw: draw) { onOpenPost(draw.postId, nil) }
                     switch model.state {
@@ -132,29 +132,44 @@ private struct DrawInfo: View {
     }
 }
 
-/// 中奖名单：顶上一条写我中没中，下面一行一层，名次格都一样宽，放得下 digits 位数
+/// 中奖名单：顶上一条写我中没中，下面一行一层，名次格都一样宽，放得下 digits 位数。奖品数目写在链接里，可以有几千名，
+/// 所以一行一项，放在懒加载的列表里，滑到哪画到哪
 private struct Winners: View {
     let result: LotteryResult
     let digits: Int
     let onOpenFloor: (Int) -> Void
 
     var body: some View {
-        let won = result.outcome == .won
-        GroupCard {
-            Text(result.outcome.text)
-                .textStyle(.titleSmall)
-                .fontWeight(result.outcome == .loggedOut ? .regular : .semibold)
-                .foregroundStyle(won ? Theme.onAwardTile : Theme.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(won ? Theme.awardTile : Theme.fill)
-            ForEach(Array(result.entries.enumerated()), id: \.offset) { index, entry in
-                if index > 0 { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 16) }
-                WinnerRow(entry: entry, mine: entry.floor.memberId == result.me, digits: digits) { onOpenFloor(entry.floor.floor) }
-            }
+        let entries = result.entries
+        GroupRow(first: true, last: entries.count <= 1) {
+            Outcome(outcome: result.outcome)
+            if let first = entries.first { row(first) }
         }
+        ForEach(Array(entries.enumerated().dropFirst()), id: \.offset) { index, entry in
+            GroupRow(first: false, last: index == entries.count - 1) { row(entry) }
+        }
+    }
+
+    private func row(_ entry: LotteryEntry) -> some View {
+        WinnerRow(entry: entry, mine: entry.floor.memberId == result.me, digits: digits) { onOpenFloor(entry.floor.floor) }
+    }
+}
+
+/// 名单顶上的一条：我中没中，中了是金色
+private struct Outcome: View {
+    let outcome: LotteryOutcome
+
+    var body: some View {
+        let won = outcome == .won
+        Text(outcome.text)
+            .textStyle(.titleSmall)
+            .fontWeight(outcome == .loggedOut ? .regular : .semibold)
+            .foregroundStyle(won ? Theme.onAwardTile : Theme.onSurfaceVariant)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(won ? Theme.awardTile : Theme.fill)
     }
 }
 

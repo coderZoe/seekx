@@ -3,8 +3,8 @@ package com.coderzoe.seekx.feature.lottery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DateRange
@@ -54,6 +55,7 @@ import com.coderzoe.seekx.ui.Bone
 import com.coderzoe.seekx.ui.ButtonSize
 import com.coderzoe.seekx.ui.CapsuleButton
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupRow
 import com.coderzoe.seekx.ui.GroupTitle
 import com.coderzoe.seekx.ui.PlainTextButton
 import com.coderzoe.seekx.ui.PostTarget
@@ -102,35 +104,38 @@ fun LotteryScreen(forum: Forum, draw: LotteryDraw, onBack: () -> Unit, onOpenPos
     val copy = rememberCopyText(vm.toasts::show)
     val scheme = MaterialTheme.colorScheme
     val rankWidth = rememberNumberWidth(draw.count, rankStyle).coerceAtLeast(RANK_MIN_WIDTH)
+    val listState = rememberLazyListState()
     Scaffold(
-        topBar = { TopBar(title = { Text("抽奖") }, navigation = { BackButton(onBack) }, color = scheme.groupedBackground) },
+        topBar = {
+            TopBar(title = { Text("抽奖") }, navigation = { BackButton(onBack) }, lined = listState.canScrollBackward, color = scheme.groupedBackground)
+        },
         snackbarHost = { ToastHost(vm.toasts) },
         containerColor = scheme.groupedBackground,
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.pageWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                GroupTitle("抽奖信息")
-                DrawInfo(draw, onOpenPost = { onOpenPost(PostTarget(draw.postId)) })
-                when (val state = vm.state) {
-                    LotteryState.Waiting -> Waiting(draw)
-                    LotteryState.Drawing -> {
-                        GroupTitle("中奖名单")
-                        DrawingBones(rankWidth)
-                    }
-                    is LotteryState.Failed -> {
-                        GroupTitle("中奖名单")
-                        Failed(state.message, vm::load)
-                    }
-                    is LotteryState.Drawn -> {
-                        GroupTitle("中奖名单")
-                        Winners(state.result, rankWidth) { floor -> onOpenPost(PostTarget(draw.postId, floor = floor)) }
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { GroupTitle("抽奖信息") }
+            item { DrawInfo(draw, onOpenPost = { onOpenPost(PostTarget(draw.postId)) }) }
+            val state = vm.state
+            if (state != LotteryState.Waiting) item { GroupTitle("中奖名单") }
+            when (state) {
+                LotteryState.Waiting -> item { Waiting(draw) }
+                LotteryState.Drawing -> item { DrawingBones(rankWidth) }
+                is LotteryState.Failed -> item { Failed(state.message, vm::load) }
+                is LotteryState.Drawn -> {
+                    winners(state.result, rankWidth) { floor -> onOpenPost(PostTarget(draw.postId, floor = floor)) }
+                    item {
                         CapsuleButton(
                             "生成@消息",
                             {
                                 val message = NodeSeek.lotteryAtMessage(draw.postId, state.result.entries)
                                 if (message == null) vm.toasts.show(Toast.hint("有中奖的人不知道名字，生成不了@消息")) else copy("@消息", message)
                             },
-                            Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth(),
+                            Modifier.pageWidth().padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth(),
                             size = ButtonSize.Large,
                         )
                     }
@@ -156,25 +161,36 @@ private fun DrawInfo(draw: LotteryDraw, onOpenPost: () -> Unit) {
     }
 }
 
-/** 中奖名单：顶上一条写我中没中，下面一行一层，名次格都是 rankWidth 宽 */
-@Composable
-private fun Winners(result: LotteryResult, rankWidth: Dp, onOpenFloor: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val won = result.outcome == LotteryOutcome.Won
-    GroupCard {
-        Text(
-            result.outcome.text,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = if (result.outcome == LotteryOutcome.LoggedOut) FontWeight.Normal else FontWeight.SemiBold,
-            color = if (won) scheme.onAwardTile else scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().background(if (won) scheme.awardTile else scheme.fill).padding(horizontal = 16.dp, vertical = 14.dp),
-        )
-        result.entries.forEachIndexed { index, entry ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = scheme.hairline)
-            WinnerRow(entry, mine = entry.floor.memberId == result.me, rankWidth) { onOpenFloor(entry.floor.floor) }
+/** 中奖名单：顶上一条写我中没中，下面一行一层，名次格都是 rankWidth 宽。奖品数目写在链接里，可以有几千名，所以一行一项，滑到哪画到哪 */
+private fun LazyListScope.winners(result: LotteryResult, rankWidth: Dp, onOpenFloor: (Int) -> Unit) {
+    val entries = result.entries
+    val row: @Composable (LotteryEntry) -> Unit = { entry ->
+        WinnerRow(entry, mine = entry.floor.memberId == result.me, rankWidth) { onOpenFloor(entry.floor.floor) }
+    }
+    item {
+        GroupRow(first = true, last = entries.size <= 1) {
+            Outcome(result.outcome)
+            entries.firstOrNull()?.let { row(it) }
         }
     }
+    items((entries.size - 1).coerceAtLeast(0)) { index ->
+        GroupRow(first = false, last = index == entries.size - 2) { row(entries[index + 1]) }
+    }
+}
+
+/** 名单顶上的一条：我中没中，中了是金色 */
+@Composable
+private fun Outcome(outcome: LotteryOutcome) {
+    val scheme = MaterialTheme.colorScheme
+    val won = outcome == LotteryOutcome.Won
+    Text(
+        outcome.text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = if (outcome == LotteryOutcome.LoggedOut) FontWeight.Normal else FontWeight.SemiBold,
+        color = if (won) scheme.onAwardTile else scheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().background(if (won) scheme.awardTile else scheme.fill).padding(horizontal = 16.dp, vertical = 14.dp),
+    )
 }
 
 /** 名单里的一行：名次（重复的没有）、头像、名字、楼号；重复的名字划掉，后面写"(重复)" */
