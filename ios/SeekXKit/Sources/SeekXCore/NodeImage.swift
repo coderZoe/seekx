@@ -109,7 +109,7 @@ enum NodeImage {
             return json.objects("images").compactMap { item in
                 guard let id = item.text("image_id"), let url = item.object("links")?.string("direct") else { return nil }
                 return HostedImage(id: id, filename: item.string("filename") ?? "", size: item.int("size"), url: url)
-            }
+            }.uniqued(by: \.id)
         }
     }
 

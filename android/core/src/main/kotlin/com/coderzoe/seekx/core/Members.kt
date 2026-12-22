@@ -89,7 +89,7 @@ internal object Members {
     fun level(text: String): Int = (Responses.accepted(text)[DETAIL] as? JsonObject)?.int("rank") ?: throw UnreadableReply()
 
     /** 一串用户：按名字找人的结果、我关注的人、关注我的人，都是这个格式 */
-    fun list(text: String): List<MemberSummary> = Responses.accepted(text).items(MEMBERS).mapNotNull(::summary)
+    fun list(text: String): List<MemberSummary> = Responses.accepted(text).items(MEMBERS).mapNotNull(::summary).distinctBy { it.uid }
 
     fun posts(text: String, page: Int): Page<MemberPost, Int> = openEndedPage(Responses.accepted(text).items(DISCUSSIONS).mapNotNull(::post), page)
 

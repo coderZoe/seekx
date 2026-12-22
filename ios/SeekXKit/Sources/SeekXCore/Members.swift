@@ -117,7 +117,7 @@ enum Members {
     }
 
     /// 一串用户：按名字找人的结果、我关注的人、关注我的人，都是这个格式
-    static func list(_ text: String) throws -> [MemberSummary] { try Responses.accepted(text).objects(memberList).compactMap(summary) }
+    static func list(_ text: String) throws -> [MemberSummary] { try Responses.accepted(text).objects(memberList).compactMap(summary).uniqued(by: \.uid) }
 
     static func posts(_ text: String, page: Int) throws -> ItemsPage<MemberPost, Int> {
         openEndedPage(try Responses.accepted(text).objects(discussions).compactMap(post), page: page)

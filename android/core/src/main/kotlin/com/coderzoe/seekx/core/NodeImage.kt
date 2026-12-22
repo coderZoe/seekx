@@ -100,7 +100,7 @@ internal object NodeImage {
                 size = item.long("size"),
                 url = (item["links"] as? JsonObject)?.str("direct") ?: return@mapNotNull null,
             )
-        }
+        }?.distinctBy { it.id }
     }
 
     fun parseDelete(status: Int, text: String): ImageHostReply<Unit> = reply(status, text, refused = "删除失败") { }
