@@ -71,7 +71,11 @@ internal class SheetPosition {
 
     /** 面板停住时盖住页面底部多高，拖动和动画途中不变 */
     val covered: Int
-        get() = if (anchors.size == 0) 0 else (anchors.positionOf(SheetStop.Closed) - anchors.positionOf(drag.settledValue)).roundToInt()
+        get() {
+            if (anchors.size == 0) return 0
+            val settled = drag.settledValue.takeIf(anchors::hasPositionFor) ?: SheetStop.Full
+            return (anchors.positionOf(SheetStop.Closed) - anchors.positionOf(settled)).roundToInt()
+        }
 
     /** 面板在整页以下，画圆角和阴影 */
     val belowFull: Boolean
@@ -79,7 +83,7 @@ internal class SheetPosition {
 
     /** 按页面高度 height、状态栏高度 top、键盘区的最终高度 coveredTarget 和键盘本身的高度 keyboardHeight 定三档的位置；minBody 为 null 或半屏的正文比它矮时没有半屏，原来停在半屏、现在没有半屏时换到整页 */
     fun place(height: Int, top: Int, coveredTarget: Int, keyboardHeight: Int, minBody: Int?) {
-        val body = (height - top - keyboardHeight) / 2
+        val body = (height - top - maxOf(keyboardHeight, coveredTarget)) / 2
         val half = if (minBody != null && body >= minBody) height - coveredTarget - body else null
         val next = DraggableAnchors {
             SheetStop.Full at top.toFloat()
