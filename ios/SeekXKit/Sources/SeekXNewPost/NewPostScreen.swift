@@ -53,7 +53,7 @@ final class NewPostModel: ObservableObject {
     /// 选中的板块
     var category: SeekXCore.Category? { postable.first { $0.key == categoryKey } }
 
-    /// 页面出现时调：还不知道有哪些板块时取一页
+    /// 还不知道有哪些板块时取一页，页面出现和打开选板块的面板时调
     func prepare() {
         work.launch { [newPosts] in try await newPosts.prepare() }
     }
@@ -124,7 +124,10 @@ public struct NewPostScreen: View {
                 category: model.category,
                 readLimit: model.readLimit,
                 readLimits: NodeSeek.readLimitChoices(myLevel: sessionStore.session.level),
-                onPickCategory: { picking = true },
+                onPickCategory: {
+                    model.prepare()
+                    picking = true
+                },
                 onReadLimit: { model.readLimit = $0 }
             )
         }

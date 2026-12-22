@@ -42,7 +42,10 @@ fun NewPostScreen(forum: Forum, category: String?, onClose: () -> Unit, onPublis
                 category = vm.category(categories),
                 readLimit = vm.readLimit,
                 readLimits = readLimits,
-                onPickCategory = { picking = true },
+                onPickCategory = {
+                    vm.prepare()
+                    picking = true
+                },
                 onReadLimit = { vm.readLimit = it },
             )
         },

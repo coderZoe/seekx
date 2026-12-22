@@ -61,8 +61,11 @@ internal class NewPostViewModel(forum: Forum, categoryKey: String?) : ViewModel(
     private val keeper = DraftKeeper(forum.drafts, DraftTarget.NewPost, title, content, original = null, viewModelScope)
 
     init {
-        preparing.start(newPosts::prepare)
+        prepare()
     }
+
+    /** 还不知道有哪些板块时取，打开页面和打开选板块的面板时调用 */
+    fun prepare() = preparing.start(newPosts::prepare)
 
     fun category(categories: List<Category>): Category? = categories.firstOrNull { it.key == categoryKey }
 
