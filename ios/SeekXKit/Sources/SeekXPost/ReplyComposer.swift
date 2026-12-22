@@ -76,13 +76,13 @@ final class ReplyComposer: ObservableObject {
         guard let current = target, !submitting else { return }
         let content = current.session.text.text
         submitting = true
-        actions.launch { [weak self, replies, postId, feed] in
+        actions.launch { [weak self, replies, replyDraft, postId, feed] in
             defer { self?.submitting = false }
             let floor: Int?
             switch current {
             case .reply:
                 floor = try await replies.send(postId: postId, content: content).floor
-                self?.replyDraft?.sent(content)
+                replyDraft?.sent(content)
             case .edit(_, let comment, let keeper):
                 _ = try await replies.editComment(comment.id, content: content)
                 keeper.sent()
