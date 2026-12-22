@@ -8,7 +8,9 @@ internal const val TERMINAL_LANGUAGE = "ansi"
 sealed interface Block {
     data class Paragraph(val inlines: List<Inline>) : Block
     data class Heading(val level: Int, val inlines: List<Inline>) : Block
-    data class Bullets(val ordered: Boolean, val items: List<List<Block>>) : Block
+
+    /** 列表，start 是有序列表第一项的序号（站点照正文写的给，隔开以后接着写的列表不从 1 开始），无序列表为 null */
+    data class Bullets(val start: Int?, val items: List<List<Block>>) : Block
     data class Quote(val blocks: List<Block>) : Block
 
     /** "引用"按钮生成的引用块，time 是站点写入的文字，格式取决于引用者的浏览器语言 */

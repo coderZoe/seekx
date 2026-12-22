@@ -5,7 +5,8 @@ let terminalLanguage = "ansi"
 public indirect enum Block: Hashable, Sendable {
     case paragraph([Inline])
     case heading(level: Int, inlines: [Inline])
-    case bullets(ordered: Bool, items: [[Block]])
+    /// 列表，start 是有序列表第一项的序号（站点照正文写的给，隔开以后接着写的列表不从 1 开始），无序列表为 nil
+    case bullets(start: Int?, items: [[Block]])
     case quote([Block])
     /// "引用"按钮生成的引用块
     case floorQuote(FloorQuote)

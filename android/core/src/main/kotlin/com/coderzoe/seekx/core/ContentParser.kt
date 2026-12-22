@@ -115,7 +115,7 @@ internal class ContentParser(private val postId: Long?) {
     }
 
     private fun parseList(list: Element) = Block.Bullets(
-        ordered = list.tagName() == "ol",
+        start = if (list.tagName() == "ol") list.attr("start").toIntOrNull() ?: 1 else null,
         items = list.children().filter { it.tagName() == "li" }.map(::blocksIn),
     )
 

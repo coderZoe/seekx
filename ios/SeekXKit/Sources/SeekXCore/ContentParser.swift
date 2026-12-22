@@ -150,7 +150,7 @@ struct ContentParser {
     }
 
     private func parseList(_ list: HtmlElement) -> Block {
-        .bullets(ordered: list.tagName() == "ol", items: list.childElements.filter { $0.tagName() == "li" }.map(blocksIn))
+        .bullets(start: list.tagName() == "ol" ? Int(list.attribute("start")) ?? 1 : nil, items: list.childElements.filter { $0.tagName() == "li" }.map(blocksIn))
     }
 
     private func parseCode(_ pre: HtmlElement) -> Block {

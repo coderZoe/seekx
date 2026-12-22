@@ -63,7 +63,7 @@ public struct ContentBlock: View {
         switch block {
         case .paragraph(let inlines): RichText(inlines, style: .bodyMedium, context: context, targets: targets)
         case .heading(let level, let inlines): RichText(inlines, style: .heading(level), context: context)
-        case .bullets(let ordered, let items): BulletList(ordered: ordered, items: items, key: key, context: context)
+        case .bullets(let start, let items): BulletList(start: start, items: items, key: key, context: context)
         case .quote(let blocks): PlainQuote(blocks: blocks, key: key, context: context)
         case .floorQuote(let quote): FloorQuoteCard(quote: quote, context: context, onOpen: { context.openFloor(quote.floor) })
         case .code(let code): CodeBlockView(code: code, toasts: context.toasts)
@@ -129,7 +129,8 @@ struct Blocks: View {
 }
 
 private struct BulletList: View {
-    let ordered: Bool
+    /// 第一项的序号，无序列表为 nil
+    let start: Int?
     let items: [[Block]]
     let key: String
     let context: ContentContext
@@ -140,9 +141,12 @@ private struct BulletList: View {
         ContentStack(hugsWidth: hugsWidth) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 ListItemLayout(indent: listIndent) {
-                    Text(ordered ? "\(index + 1)." : "•")
+                    // 序号太长放不下时往左伸，不折行，和网页一样
+                    Text(verbatim: start.map { "\($0 + index)." } ?? "•")
                         .textStyle(.bodyMedium)
                         .foregroundStyle(textColor)
+                        .lineLimit(1)
+                        .fixedSize()
                         .frame(width: listIndent - listMarkerGap, alignment: .trailing)
                     ContentStack(spacing: 4, hugsWidth: hugsWidth) {
                         ForEach(Array(item.enumerated()), id: \.offset) { blockIndex, block in

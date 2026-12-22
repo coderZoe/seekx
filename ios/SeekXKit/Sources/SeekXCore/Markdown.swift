@@ -49,7 +49,7 @@ enum Markdown {
         switch block {
         case .paragraph(let inlines): .paragraph(inlines.flatMap(withStickers))
         case .heading(let level, let inlines): .heading(level: level, inlines: inlines.flatMap(withStickers))
-        case .bullets(let ordered, let items): .bullets(ordered: ordered, items: items.map { $0.map(withStickers) })
+        case .bullets(let start, let items): .bullets(start: start, items: items.map { $0.map(withStickers) })
         case .quote(let blocks): .quote(blocks.map(withStickers))
         case .floorQuote(let quote): .floorQuote(FloorQuote(floor: quote.floor, name: quote.name, time: quote.time, blocks: quote.blocks.map(withStickers)))
         case .table(let rows): .table(rows: rows.map { $0.map { TableCell(blocks: $0.blocks.map(withStickers), header: $0.header) } })

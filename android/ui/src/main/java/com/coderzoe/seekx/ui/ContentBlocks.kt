@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -214,7 +215,8 @@ private fun BulletList(list: Block.Bullets, context: ContentContext, modifier: M
         list.items.forEachIndexed { index, item ->
             Row(Modifier.padding(vertical = 4.dp)) {
                 Box(Modifier.width(LIST_INDENT).padding(end = 8.dp), contentAlignment = Alignment.TopEnd) {
-                    Text(if (list.ordered) "${index + 1}." else "•", style = bodyStyle())
+                    // 序号太长放不下时往左伸，不折行，和网页一样
+                    Text(list.start?.let { "${it + index}." } ?: "•", style = bodyStyle(), softWrap = false, modifier = Modifier.wrapContentWidth(Alignment.End, unbounded = true))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     item.forEach { ContentBlock(it, context, trimTop = true, trimBottom = true) }
