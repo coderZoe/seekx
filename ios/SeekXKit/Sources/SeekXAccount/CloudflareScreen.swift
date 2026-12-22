@@ -15,8 +15,7 @@ private let pickGap: CGFloat = 16
 /// 删除照浏览历史：左滑删一个，"节点"右边的"选择"进多选一次删几个，删完能撤销；只剩一个、或者全选上时不能删。
 /// 多选时左上角的返回是退出多选，这时不能从左边缘滑回上一页
 public struct CloudflareScreen: View {
-    @ObservedObject private var scanProgress: NodeScanProgress
-    @ObservedObject private var network: NetworkConfig
+    @ObservedObject private var nodes: CloudflareNodes
     private let onBack: () -> Void
     @State private var toasts = ToastState()
     @State private var swipes = SwipeGroup()
@@ -26,17 +25,15 @@ public struct CloudflareScreen: View {
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        scanProgress = forum.network.scanProgress
-        network = forum.network
+        nodes = forum.network.nodes
         self.onBack = onBack
     }
 
     public var body: some View {
-        let nodes = network.nodes
-        let addresses = nodes.map(\.address)
+        let list = nodes.list
+        let addresses = list.map(\.address)
         let pickedCount = picked.filter(addresses.contains).count
-        let fixed = if case .fixed(let address) = network.cloudflare { address } else { String?.none }
-        let busy = network.measuringNodes || scanProgress.scan != nil
+        let busy = nodes.measuring || nodes.scan != nil
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("Cloudflare 地址").textStyle(.titleLarge)
@@ -46,21 +43,21 @@ public struct CloudflareScreen: View {
             RefreshScroll(scrolled: $scrolled, refresh: nil) { _ in
                 VStack(spacing: 0) {
                     GroupCard {
-                        ChoiceRow(title: "自动优选", subtitle: "当前：\(network.autoNode)", chosen: network.cloudflare == .auto) {
-                            network.chooseCloudflare(.auto)
+                        ChoiceRow(title: "自动优选", subtitle: "当前：\(nodes.auto)", chosen: nodes.choice == .auto) {
+                            nodes.choose(.auto)
                         }
                     }
                     .padding(.top, topGap)
                     GroupTitle("节点", action: picking ? "完成" : "选择") {
                         if picking { stopPicking() } else { startPicking() }
                     }
-                    ForEach(Array(nodes.enumerated()), id: \.element.address) { index, node in
+                    ForEach(Array(list.enumerated()), id: \.element.address) { index, node in
                         NodeRow(
                             node: node,
                             first: index == 0,
-                            last: picking && index == nodes.count - 1,
-                            chosen: node.address == fixed,
-                            removable: nodes.count > 1,
+                            last: picking && index == list.count - 1,
+                            chosen: node.address == nodes.choice.address,
+                            removable: list.count > 1,
                             picking: picking,
                             picked: picked.contains(node.address),
                             swipes: swipes
@@ -68,7 +65,7 @@ public struct CloudflareScreen: View {
                             if picking {
                                 picked.toggle(node.address)
                             } else if node.ms != nil {
-                                network.chooseCloudflare(.fixed(node.address))
+                                nodes.choose(.fixed(node.address))
                             }
                         } onRemove: {
                             remove([node.address])
@@ -77,13 +74,13 @@ public struct CloudflareScreen: View {
                     if !picking {
                         VStack(spacing: 0) {
                             SettingDivider()
-                            ActionRow(network.measuringNodes && scanProgress.scan == nil ? "正在测速…" : "重新测速", color: Theme.primary, enabled: !busy, action: network.measureCloudflare)
+                            ActionRow(nodes.measuring && nodes.scan == nil ? "正在测速…" : "重新测速", color: Theme.primary, enabled: !busy, action: nodes.measureAll)
                         }
                         .background(Theme.groupedCard, in: groupRowShape(first: false, last: true))
                         .padding(.horizontal, groupCardMargin)
                         .pageWidth()
                         GroupCard {
-                            ScanRow(scan: scanProgress.scan, enabled: !busy, action: findFaster)
+                            ScanRow(scan: nodes.scan, enabled: !busy, action: findFaster)
                             SettingDivider()
                             ValueRow("添加地址", value: nil, action: { adding = true })
                         }
@@ -113,9 +110,9 @@ public struct CloudflareScreen: View {
         .background(Theme.groupedBackground)
         .overlay { ToastHost(toasts) }
         .navigationBarBackButtonHidden(picking)
-        .modal(isPresented: $adding) { AddAddress(onSubmit: network.addNode) }
+        .modal(isPresented: $adding) { AddAddress(onSubmit: nodes.add) }
         .task {
-            if !nodes.contains(where: { $0.measuring || $0.result != nil }) { network.measureCloudflare() }
+            if !list.contains(where: { $0.measuring || $0.result != nil }) { nodes.measureAll() }
         }
     }
 
@@ -133,15 +130,15 @@ public struct CloudflareScreen: View {
 
     /// 删掉这几个，提示里能撤销
     private func remove(_ targets: Set<String>) {
-        let removed = withAnimation { network.removeNodes(targets) }
+        let removed = withAnimation { nodes.remove(targets) }
         guard let removal = removed else { return }
         let message = removal.count == 1 ? "已删除这个地址" : "已删除 \(removal.count) 个地址"
-        toasts.show(.done(message) { withAnimation { network.restoreNodes(removal) } })
+        toasts.show(.done(message) { withAnimation { nodes.restore(removal) } })
     }
 
     private func findFaster() {
         Task {
-            guard let added = await network.findFasterNodes() else { return }
+            guard let added = await nodes.findFaster() else { return }
             toasts.show(added > 0 ? .done("加了 \(added) 个更快的地址") : .hint("没找到比现在更快的地址"))
         }
     }

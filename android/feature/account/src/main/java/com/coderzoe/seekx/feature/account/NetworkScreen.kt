@@ -70,8 +70,8 @@ fun NetworkScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenCloudf
     val inEffect by network.inEffect.collectAsStateWithLifecycle()
     val proxied by network.proxied.collectAsStateWithLifecycle()
     val server by network.proxyServer.collectAsStateWithLifecycle()
-    val choice by network.cloudflare.collectAsStateWithLifecycle()
-    val auto by network.autoNode.collectAsStateWithLifecycle()
+    val choice by network.nodes.choice.collectAsStateWithLifecycle()
+    val auto by network.nodes.auto.collectAsStateWithLifecycle()
     val sites by network.sites.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val toasts = remember { ToastState() }

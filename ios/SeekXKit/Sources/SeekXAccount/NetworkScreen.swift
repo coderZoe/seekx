@@ -57,7 +57,7 @@ public struct NetworkScreen: View {
                     }
                     if network.mode == .direct {
                         GroupCard {
-                            ValueRow("Cloudflare 地址", value: cloudflareLabel(network.cloudflare, auto: network.autoNode), action: { onOpen(.cloudflare) })
+                            NodesRow(nodes: network.nodes) { onOpen(.cloudflare) }
                         }
                         .padding(.top, groupCardGap)
                     } else if network.mode == .proxy, let server = network.proxyServer {
@@ -81,6 +81,16 @@ public struct NetworkScreen: View {
         }
         .background(Theme.groupedBackground)
         .overlay { ToastHost(toasts) }
+    }
+}
+
+/// 直连用哪个节点。单独盯着节点：测速时只有这一行跟着重画
+private struct NodesRow: View {
+    @ObservedObject var nodes: CloudflareNodes
+    let action: () -> Void
+
+    var body: some View {
+        ValueRow("Cloudflare 地址", value: cloudflareLabel(nodes.choice, auto: nodes.auto), action: action)
     }
 }
 

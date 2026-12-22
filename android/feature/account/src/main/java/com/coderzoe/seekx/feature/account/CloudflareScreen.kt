@@ -84,12 +84,12 @@ private val PICK_GAP = 16.dp
  */
 @Composable
 fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
-    val network = forum.network
-    val choice by network.cloudflare.collectAsStateWithLifecycle()
-    val auto by network.autoNode.collectAsStateWithLifecycle()
-    val nodes by network.nodes.collectAsStateWithLifecycle()
-    val measuring by network.measuringNodes.collectAsStateWithLifecycle()
-    val scan by network.nodeScan.collectAsStateWithLifecycle()
+    val nodes = forum.network.nodes
+    val choice by nodes.choice.collectAsStateWithLifecycle()
+    val auto by nodes.auto.collectAsStateWithLifecycle()
+    val list by nodes.list.collectAsStateWithLifecycle()
+    val measuring by nodes.measuring.collectAsStateWithLifecycle()
+    val scan by nodes.scan.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val swipes = rememberSwipeGroup(scroll)
     val toasts = remember { ToastState() }
@@ -97,9 +97,9 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var picked by rememberSaveable(stateSaver = pickedSaver()) { mutableStateOf(emptySet<String>()) }
-    val addresses = nodes.map { it.address }
+    val addresses = list.map { it.address }
     val pickedCount = picked.count { it in addresses }
-    val fixed = (choice as? CloudflareChoice.Fixed)?.address
+    val fixed = choice.address
     val busy = measuring || scan != null
 
     fun stopPicking() {
@@ -108,20 +108,20 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
     }
 
     fun remove(targets: Set<String>) {
-        val removal = network.removeNodes(targets) ?: return
+        val removal = nodes.remove(targets) ?: return
         val text = if (removal.count == 1) "已删除这个地址" else "已删除 ${removal.count} 个地址"
-        toasts.show(Toast.done(text) { network.restoreNodes(removal) })
+        toasts.show(Toast.done(text) { nodes.restore(removal) })
     }
 
     fun findFaster() {
         scope.launch {
-            val added = network.findFasterNodes() ?: return@launch
+            val added = nodes.findFaster() ?: return@launch
             toasts.show(if (added > 0) Toast.done("加了 $added 个更快的地址") else Toast.hint("没找到比现在更快的地址"))
         }
     }
 
     BackHandler(enabled = picking, onBack = ::stopPicking)
-    LaunchedEffect(Unit) { if (nodes.none { it.measuring || it.result != null }) network.measureCloudflare() }
+    LaunchedEffect(Unit) { if (list.none { it.measuring || it.result != null }) nodes.measureAll() }
 
     Scaffold(
         topBar = {
@@ -160,26 +160,26 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
         ) {
             Spacer(Modifier.height(TOP_GAP))
             GroupCard {
-                SettingRow("自动优选", Modifier.clickable { network.chooseCloudflare(CloudflareChoice.Auto) }, subtitle = "当前：$auto") {
+                SettingRow("自动优选", Modifier.clickable { nodes.choose(CloudflareChoice.Auto) }, subtitle = "当前：$auto") {
                     if (choice == CloudflareChoice.Auto) Chosen()
                 }
             }
             GroupTitle("节点", action = if (picking) "完成" else "选择", onAction = { if (picking) stopPicking() else picking = true })
             GroupCard(Modifier.padding(bottom = if (picking) 16.dp else 0.dp)) {
-                nodes.forEachIndexed { index, node ->
+                list.forEachIndexed { index, node ->
                     if (index > 0) SettingDivider()
                     key(node.address) {
                         NodeRow(
                             node,
                             chosen = node.address == fixed,
-                            removable = nodes.size > 1,
+                            removable = list.size > 1,
                             picking = picking,
                             picked = node.address in picked,
                             group = swipes,
                             onClick = {
                                 when {
                                     picking -> picked = picked.toggled(node.address)
-                                    node.ms != null -> network.chooseCloudflare(CloudflareChoice.Fixed(node.address))
+                                    node.ms != null -> nodes.choose(CloudflareChoice.Fixed(node.address))
                                 }
                             },
                             onRemove = { remove(setOf(node.address)) },
@@ -192,7 +192,7 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
                         text = if (measuring && scan == null) "正在测速…" else "重新测速",
                         color = MaterialTheme.colorScheme.primary,
                         enabled = !busy,
-                        onClick = network::measureCloudflare,
+                        onClick = nodes::measureAll,
                     )
                 }
             }
@@ -208,7 +208,7 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
     }
 
     if (adding) {
-        AddAddress(onDismiss = { adding = false }, onSubmit = network::addNode)
+        AddAddress(onDismiss = { adding = false }, onSubmit = nodes::add)
     }
 }
 

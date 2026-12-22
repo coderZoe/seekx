@@ -43,51 +43,8 @@ public enum SiteStatus: Sendable {
     }
 }
 
-/// 直连时用哪个 Cloudflare 节点：自动挑测速最快的，或者固定用列表里的一个
-public enum CloudflareChoice: Equatable, Sendable {
-    case auto
-    case fixed(String)
-}
-
-/// 节点列表里的一个：measuring 时正在测；result 是上次测的，握完了手（能用）或者卡住的那一步，还没测过时为 nil
-public struct CloudflareNode: Identifiable, Sendable {
-    public let address: String
-    public let measuring: Bool
-    public let result: StepResult?
-
-    public var id: String { address }
-
-    /// 能用时连接加握手用了多久
-    public var ms: Int? {
-        if case .handshaken(let ms, _) = result { return ms }
-        return nil
-    }
-}
-
-/// 正在找更快的节点：测到第几个、一共要测几个
-public struct NodeScan: Equatable, Sendable {
-    public let done: Int
-    public let total: Int
-}
-
-/// 找更快的节点时的进度：每测完一个地址就变，单独放在这里，只有节点页盯着，别的页面不跟着重画
-public final class NodeScanProgress: ObservableObject {
-    /// 现在测到哪了，没在找时为 nil
-    @Published public fileprivate(set) var scan: NodeScan?
-}
-
-/// 删掉的几个节点，交给 `restoreNodes` 能撤销；removed 是删前的位置和地址，fixed 是删前固定用的、也被删了的那个
-public struct NodeRemoval: Sendable {
-    let removed: [(offset: Int, element: String)]
-    let fixed: String?
-    let best: String?
-
-    public var count: Int { removed.count }
-}
-
-/// 网络配置：选的连法（免代理直连、App 代理、系统网络）、手机设没设系统代理、存着的 App 代理、直连用的 Cloudflare 节点（列表、测速、自动优选或固定一个），
-/// 以及测几个站点连不连得上。由这些算出 app 现在走的路，交给 `Connections`；自动优选又正在直连时，打开 app、换了网络、选了直连、手机关掉系统代理、
-/// 直连的请求连不上时在后台测速换节点
+/// 网络配置：选的连法（免代理直连、App 代理、系统网络）、手机设没设系统代理、存着的 App 代理、直连用的节点（`nodes`），
+/// 由这些算出 app 现在走的路，交给 `Connections`；另外测几个站点连不连得上
 public final class NetworkConfig: ObservableObject {
     /// 选的连法，默认免代理直连
     @Published public private(set) var mode: ConnectionMode {
@@ -104,54 +61,30 @@ public final class NetworkConfig: ObservableObject {
         didSet { apply() }
     }
 
-    /// 直连用哪个节点
-    @Published public private(set) var cloudflare: CloudflareChoice {
-        didSet { apply() }
-    }
-
-    /// 节点列表，按加进来的先后
-    @Published private var addresses: [String] {
-        didSet { apply() }
-    }
-
-    /// 测得最快的能用的节点
-    @Published private var best: String? {
-        didSet { apply() }
-    }
-
-    @Published private var results: [String: StepResult] = [:]
-    @Published private var measuring: Set<String> = []
-
     /// 每个站点测出来的样子
     @Published public private(set) var sites: [CheckedSite: SiteStatus] = Dictionary(uniqueKeysWithValues: CheckedSite.allCases.map { ($0, .untested) })
 
-    /// 找更快的节点时的进度
-    public let scanProgress = NodeScanProgress()
+    /// 直连用的 Cloudflare 节点
+    public let nodes: CloudflareNodes
 
     private let connections: Connections
     private let watch: NetworkWatch
     private let probe: SiteProbe
     private let proxySettings: ProxySettings
     private let saved: NetworkSettings
-    /// 正在给节点测速或者找更快的节点，这时不再开始另一次
-    private var busy = false
-    private var measuredAt: ContinuousClock.Instant?
-
     init(connections: Connections, watch: NetworkWatch, probe: SiteProbe, proxySettings: ProxySettings) {
         self.connections = connections
         self.watch = watch
         self.probe = probe
         self.proxySettings = proxySettings
         let saved = NetworkSettings()
-        let addresses = saved.nodes
         self.saved = saved
+        nodes = CloudflareNodes(saved: saved, probe: probe)
         mode = saved.mode
         proxied = watch.proxied
         proxyServer = proxySettings.server
-        cloudflare = saved.fixed.flatMap { addresses.contains($0) ? .fixed($0) : nil } ?? .auto
-        self.addresses = addresses
-        best = saved.best.flatMap { addresses.contains($0) ? $0 : nil }
-        connections.direct.onTrouble = { [weak self] in self?.onNodeTrouble() }
+        nodes.onInUseChange = { [weak self] in self?.apply() }
+        connections.direct.onTrouble = { [nodes] in nodes.onTrouble() }
         watch.onProxiedChange = { [weak self] in
             guard let self else { return }
             proxied = self.watch.proxied
@@ -161,21 +94,6 @@ public final class NetworkConfig: ObservableObject {
         // 建好时就定好路，开头几个请求不会走被污染的 DNS
         apply()
         measureIfDirect()
-    }
-
-    /// 自动优选用的节点：测得最快的，还没测出来时用列表里的第一个
-    public var autoNode: String {
-        best ?? addresses[0]
-    }
-
-    /// 节点列表，按加进来的先后
-    public var nodes: [CloudflareNode] {
-        addresses.map { CloudflareNode(address: $0, measuring: measuring.contains($0), result: results[$0]) }
-    }
-
-    /// 正在给节点测速
-    public var measuringNodes: Bool {
-        !measuring.isEmpty
     }
 
     /// app 现在实际怎么连
@@ -208,97 +126,6 @@ public final class NetworkConfig: ObservableObject {
         }
     }
 
-    public func chooseCloudflare(_ choice: CloudflareChoice) {
-        if case .fixed(let address) = choice { saved.fixed = address } else { saved.fixed = nil }
-        cloudflare = choice
-    }
-
-    /// 把 text 加进节点列表、马上测一次；不是 IPv4 地址、已经在列表里时不加，返回给用户看的原因
-    public func addNode(_ text: String) -> String? {
-        guard let address = ipv4(text) else { return "不是 IPv4 地址" }
-        if addresses.contains(address) { return "已经在列表里了" }
-        saveNodes(addresses + [address])
-        Task {
-            await measure([address])
-            pickBest()
-        }
-        return nil
-    }
-
-    /// 从节点列表里删掉这几个，至少留一个，一个都留不下时不删、返回 nil；固定用的被删时改回自动优选，自动优选挑的被删时重新挑。
-    /// 返回的交给 `restoreNodes` 能撤销
-    public func removeNodes(_ targets: Set<String>) -> NodeRemoval? {
-        let removed = addresses.enumerated().filter { targets.contains($0.element) }.map { (offset: $0.offset, element: $0.element) }
-        if removed.isEmpty || removed.count == addresses.count { return nil }
-        let fixed: String? = if case .fixed(let address) = cloudflare, targets.contains(address) { address } else { nil }
-        let removedBest = best.flatMap { targets.contains($0) ? $0 : nil }
-        saveNodes(addresses.filter { !targets.contains($0) })
-        if fixed != nil { chooseCloudflare(.auto) }
-        if removedBest != nil {
-            saved.best = nil
-            best = nil
-            pickBest()
-        }
-        return NodeRemoval(removed: removed, fixed: fixed, best: removedBest)
-    }
-
-    /// 撤销删除：删掉的放回原来的位置；删前固定用的、自动优选挑中的是其中一个时，改回用它
-    public func restoreNodes(_ removal: NodeRemoval) {
-        var restored = addresses
-        for (offset, address) in removal.removed where !restored.contains(address) {
-            restored.insert(address, at: min(offset, restored.count))
-        }
-        saveNodes(restored)
-        if let fixed = removal.fixed { chooseCloudflare(.fixed(fixed)) }
-        if let best = removal.best { keepBest(best) }
-    }
-
-    /// 在这台手机的网络上找更快的节点：Cloudflare 公布的地址段每一块挑一个地址（`CloudflareRanges.spread`），先只测连接，
-    /// 连得最快的 `scanHandshakes` 个再真握手，同时把列表里的也重测一遍；握得了手、比列表里最快的还快的，最多 `scanAddsMax` 个按快慢加到列表最后。
-    /// 只往列表里加，不删不换已有的，找完再挑一次自动优选的；返回加了几个，正在测速或正在找时不找，返回 nil
-    public func findFasterNodes() async -> Int? {
-        guard !busy else { return nil }
-        busy = true
-        defer {
-            busy = false
-            scanProgress.scan = nil
-        }
-        let candidates = CloudflareRanges.spread()
-        let total = candidates.count + scanHandshakes
-        var done = 0
-        scanProgress.scan = NodeScan(done: 0, total: total)
-        let reached = await connectAll(candidates) {
-            done += 1
-            self.scanProgress.scan = NodeScan(done: done, total: total)
-        }
-        let shortlist = reached.sorted { $0.ms < $1.ms }.prefix(scanHandshakes).map(\.address)
-        done = candidates.count + scanHandshakes - shortlist.count
-        scanProgress.scan = NodeScan(done: done, total: total)
-        async let listed: Void = measure(addresses)
-        var shaken: [(address: String, result: StepResult)] = []
-        await withTaskGroup(of: (String, StepResult).self) { group in
-            for address in shortlist {
-                group.addTask { (address, await self.probe.reach(address, host: NodeSeek.host, timeout: cloudflareTimeout)) }
-            }
-            for await (address, result) in group {
-                done += 1
-                scanProgress.scan = NodeScan(done: done, total: total)
-                if result.handshakeMs != nil { shaken.append((address, result)) }
-            }
-        }
-        await listed
-        let fastest = addresses.compactMap { results[$0].flatMap(\.handshakeMs) }.min()
-        let faster = shaken
-            .compactMap { found in found.result.handshakeMs.map { (address: found.address, result: found.result, ms: $0) } }
-            .filter { found in !addresses.contains(found.address) && (fastest.map { found.ms < $0 } ?? true) }
-            .sorted { $0.ms < $1.ms }
-            .prefix(scanAddsMax)
-        for found in faster { results[found.address] = found.result }
-        if !faster.isEmpty { saveNodes(addresses + faster.map(\.address)) }
-        pickBest()
-        return faster.count
-    }
-
     /// 同时测每个站点的每个域名，测完一个站点更新一个；正在测时不再开始
     public func checkSites() {
         if sites.values.contains(where: { if case .checking = $0 { true } else { false } }) { return }
@@ -318,26 +145,12 @@ public final class NetworkConfig: ObservableObject {
         }
     }
 
-    /// 给列表里的节点测速；正在测速或正在找更快的节点时不再开始
-    public func measureCloudflare() {
-        guard !busy else { return }
-        busy = true
-        Task {
-            await measure(addresses)
-            pickBest()
-            busy = false
-        }
-    }
-
     /// 现在走的路：选了直连但手机设了系统代理时照系统网络；选了 App 代理但还没存过时照系统网络
     private var route: Route {
         switch mode {
-        case .direct:
-            if proxied { return .system }
-            if case .fixed(let address) = cloudflare { return .direct(node: address) }
-            return .direct(node: autoNode)
-        case .proxy: return proxyServer.map(Route.proxy) ?? .system
-        case .system: return .system
+        case .direct: proxied ? .system : .direct(node: nodes.inUse)
+        case .proxy: proxyServer.map(Route.proxy) ?? .system
+        case .system: .system
         }
     }
 
@@ -355,77 +168,8 @@ public final class NetworkConfig: ObservableObject {
         connections.switchTo(route)
     }
 
-    /// 自动优选又正在直连时测一次速：打开 app、换了网络、选了直连、手机关掉系统代理时调
+    /// 正在直连时让节点测一次速：打开 app、换了网络、选了直连、手机关掉系统代理时调
     private func measureIfDirect() {
-        guard case .direct = route, cloudflare == .auto else { return }
-        measureCloudflare()
-    }
-
-    /// 直连的请求连不上：自动优选时在后台重新测速，离上次测速不到 `nodeRemeasureGap` 时不测
-    private func onNodeTrouble() {
-        guard cloudflare == .auto else { return }
-        if let measuredAt, ContinuousClock.now - measuredAt < nodeRemeasureGap { return }
-        measureCloudflare()
-    }
-
-    /// 同时测这几个节点（正在测的不再测），测完一个出一个。不换自动优选的，由调用的地方测完再挑
-    private func measure(_ targets: [String]) async {
-        measuredAt = .now
-        let started = targets.filter { !measuring.contains($0) }
-        measuring.formUnion(started)
-        await withTaskGroup(of: (String, StepResult).self) { group in
-            for address in started {
-                group.addTask { (address, await self.probe.reach(address, host: NodeSeek.host, timeout: cloudflareTimeout)) }
-            }
-            for await (address, result) in group {
-                results[address] = result
-                measuring.remove(address)
-            }
-        }
-    }
-
-    /// 同时连这几个地址（最多 `scanParallel` 个一起），只连不握手，测完一个调一次 progress；返回连上了的和用时
-    private func connectAll(_ targets: [String], progress: @escaping () -> Void) async -> [(address: String, ms: Int)] {
-        var reached: [(address: String, ms: Int)] = []
-        await withTaskGroup(of: (String, Int?).self) { group in
-            var pending = targets.makeIterator()
-            for _ in 0..<scanParallel {
-                guard let address = pending.next() else { break }
-                group.addTask { (address, await self.probe.connectMs(address, timeout: scanConnectTimeout)) }
-            }
-            for await (address, ms) in group {
-                progress()
-                if let ms { reached.append((address, ms)) }
-                if let next = pending.next() {
-                    group.addTask { (next, await self.probe.connectMs(next, timeout: scanConnectTimeout)) }
-                }
-            }
-        }
-        return reached
-    }
-
-    /// 列表里测得最快的能用的记成自动优选的；一个都不能用时留着原来的
-    private func pickBest() {
-        guard let fastest = addresses.compactMap({ address in results[address].flatMap(\.handshakeMs).map { (address, $0) } }).min(by: { $0.1 < $1.1 }) else { return }
-        keepBest(fastest.0)
-    }
-
-    /// 自动优选用 address，记在本机
-    private func keepBest(_ address: String) {
-        saved.best = address
-        best = address
-    }
-
-    private func saveNodes(_ list: [String]) {
-        saved.nodes = list
-        addresses = list
-    }
-}
-
-private extension StepResult {
-    /// 握完了手时连接加握手用了多久
-    var handshakeMs: Int? {
-        if case .handshaken(let ms, _) = self { return ms }
-        return nil
+        if case .direct = route { nodes.measureIfAuto() }
     }
 }
