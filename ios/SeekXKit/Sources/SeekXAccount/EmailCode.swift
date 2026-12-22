@@ -45,15 +45,23 @@ final class EmailCode: ObservableObject {
         }
     }
 
+    /// 换到别的步骤时清掉填的验证码和没发出去的原因，倒数照常
+    func clear() {
+        code = ""
+        error = nil
+    }
+
+    /// 倒数到能再发的那一刻，每秒照时钟算还剩几秒：用户去邮箱看验证码时系统会停住 app，回来马上是对的
     private func countDown() {
         countdown?.cancel()
+        let end = ContinuousClock.now + .seconds(NodeSeek.emailCodeIntervalSeconds)
         countdown = Task { [weak self] in
-            for left in stride(from: NodeSeek.emailCodeIntervalSeconds, through: 1, by: -1) {
-                self?.resendIn = left
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { return }
+            while !Task.isCancelled {
+                let left = Int((ContinuousClock.now.duration(to: end) / .seconds(1)).rounded(.up))
+                self?.resendIn = max(left, 0)
+                if left <= 0 { return }
+                try? await Task.sleep(until: end - .seconds(left - 1), clock: .continuous)
             }
-            self?.resendIn = 0
         }
     }
 

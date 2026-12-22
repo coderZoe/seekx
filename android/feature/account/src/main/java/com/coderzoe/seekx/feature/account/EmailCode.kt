@@ -1,9 +1,11 @@
 package com.coderzoe.seekx.feature.account
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -60,13 +62,21 @@ internal class EmailCode(
         }
     }
 
+    /** 换到别的步骤时清掉填的验证码和没发出去的原因，倒数照常 */
+    fun clear() {
+        field.clearText()
+        error = null
+    }
+
+    /** 倒数到能再发的那一刻，每秒照时钟算还剩几秒：用户去邮箱看验证码时系统会停住 app，回来马上是对的 */
     private fun countDown() {
+        val end = SystemClock.elapsedRealtime() + NodeSeek.EMAIL_CODE_INTERVAL_SECONDS * SECOND_MS
         scope.launch {
-            for (left in NodeSeek.EMAIL_CODE_INTERVAL_SECONDS downTo 1) {
-                resendIn = left
-                delay(SECOND_MS)
-            }
-            resendIn = 0
+            do {
+                val left = (end - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+                resendIn = ((left + SECOND_MS - 1) / SECOND_MS).toInt()
+                delay(left % SECOND_MS + 1)
+            } while (left > 0)
         }
     }
 }
