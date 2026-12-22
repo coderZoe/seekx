@@ -52,7 +52,10 @@ public final class AccountSecurity: ObservableObject {
 
     private let site: SiteClient
     private let sessionStore: SessionStore
-    private let telegramAuth: TelegramAuthorization
+    private let webViews: WebViews
+    private let pacer: RequestPacer
+    /// 正在取的那一次 Telegram 授权
+    private var telegramAuth: TelegramAuthorization?
     private let credentials = CredentialStore()
     private let twoFactorLoading = AsyncLock()
     private let contactLoading = AsyncLock()
@@ -60,8 +63,8 @@ public final class AccountSecurity: ObservableObject {
     init(site: SiteClient, sessionStore: SessionStore, webViews: WebViews, pacer: RequestPacer) {
         self.site = site
         self.sessionStore = sessionStore
-        telegramAuth = TelegramAuthorization(webViews: webViews, pacer: pacer)
-        telegramAuth.onPage = { [weak self] page in self?.telegramAuthPage = page }
+        self.webViews = webViews
+        self.pacer = pacer
         sessionStore.followIdentity { [weak self] _ in
             self?.twoFactor = .unknown
             self?.email = .unknown
@@ -108,8 +111,15 @@ public final class AccountSecurity: ObservableObject {
         _ = try sessionStore.requireUser(loginMessage)
         let owner = sessionStore.identity
         let session = site.session
+        let auth = TelegramAuthorization(webViews: webViews, pacer: pacer)
+        auth.onPage = { [weak self, weak auth] page in
+            if let self, telegramAuth === auth { telegramAuthPage = page }
+        }
+        closeTelegramAuth()
+        telegramAuth = auth
+        defer { if telegramAuth === auth { telegramAuth = nil } }
         let botId = try await site.read(NodeSeek.telegramBotUrl, on: session) { try NodeSeek.parseTelegramBot($0) }
-        guard case .granted(let data) = try await telegramAuth.run(botId, as: session.cookies) else { return false }
+        guard case .granted(let data) = try await auth.run(botId, as: session.cookies) else { return false }
         try NodeSeek.checkTelegramBound(try await site.post(NodeSeek.telegramBindRequest(data), on: session))
         guard owner == sessionStore.identity else { return true }
         telegram = .bound(nil)
@@ -117,9 +127,10 @@ public final class AccountSecurity: ObservableObject {
         return true
     }
 
-    /// 用户关掉了 Telegram 的授权页
+    /// 不绑了：用户关掉了 Telegram 的授权页，或者离开了绑定的页面。已经同意授权、正在交给站点的照样做完
     public func closeTelegramAuth() {
-        telegramAuth.close()
+        telegramAuth?.close()
+        telegramAuthPage = nil
     }
 
     /// 解除绑定的 Telegram

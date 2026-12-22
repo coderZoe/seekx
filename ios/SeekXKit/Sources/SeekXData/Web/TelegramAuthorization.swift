@@ -15,7 +15,7 @@ enum TelegramAuth {
 }
 
 /// 照网页取 Telegram 授权：在隐藏的站点网页里加载 Telegram 登录组件，组件弹出的 Telegram 授权页交给界面显示（onPage），
-/// 用户在里面登录、到 Telegram 里确认、同意以后拿到授权数据；授权页里打开 Telegram app 的链接交给系统。一次只取一份。
+/// 用户在里面登录、到 Telegram 里确认、同意以后拿到授权数据；授权页里打开 Telegram app 的链接交给系统。取一次建一个，用完就扔。
 /// 网页在临时网页数据里，开始前放进账号的 Cookie，拿到授权时把网页里 Cookie 的变化合回账号
 final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     /// 要给用户看的授权页换了：交出来时是它，收起时为 nil
@@ -26,6 +26,8 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
     private var host: WKWebView?
     private var hostNavigation: SiteNavigation?
     private var page: WKWebView?
+    /// 这一次的结果，还没有时为 nil
+    private var outcome: Result<TelegramAuth, Error>?
     private var waiting: CheckedContinuation<TelegramAuth, Error>?
     private var timeout: Task<Void, Never>?
 
@@ -62,6 +64,10 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
         host = view
         hostNavigation = navigation
         let result = try await withCheckedThrowingContinuation { continuation in
+            if let outcome {
+                continuation.resume(with: outcome)
+                return
+            }
             waiting = continuation
             timeout = Task { [weak self] in
                 try? await Task.sleep(for: telegramPageTimeout)
@@ -77,7 +83,7 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
         return result
     }
 
-    /// 用户关掉了授权页
+    /// 不要了：用户关掉了授权页，或者离开了绑定的页面
     func close() {
         finish(.success(.closed))
     }
@@ -91,9 +97,10 @@ final class TelegramAuthorization: NSObject, WKUIDelegate, WKNavigationDelegate,
         """
 
     private func finish(_ result: Result<TelegramAuth, Error>) {
-        guard let waiting else { return }
-        self.waiting = nil
-        waiting.resume(with: result)
+        guard outcome == nil else { return }
+        outcome = result
+        waiting?.resume(with: result)
+        waiting = nil
     }
 
     /// 收拾掉站点网页和授权页

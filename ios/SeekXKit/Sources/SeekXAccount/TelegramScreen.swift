@@ -14,7 +14,7 @@ private let authPageHeight: CGFloat = 0.75
 private let unboundNote = "暂未绑定 Telegram，绑定 Telegram 后可以及时提醒未读消息"
 
 /// Telegram 页的数据：进来时还不知道绑没绑就读一次；绑定和解绑同时只做一件，结果用网页的原话提示。
-/// 是用户自己要做的，页面关掉时已经发出的照样做完
+/// 离开页面就是不绑了，已经发出的照样做完
 final class TelegramModel: ObservableObject {
     let toasts = ToastState()
     @Published private(set) var working = false
@@ -23,6 +23,10 @@ final class TelegramModel: ObservableObject {
 
     init(security: AccountSecurity) {
         self.security = security
+    }
+
+    isolated deinit {
+        security.closeTelegramAuth()
     }
 
     func load() {
