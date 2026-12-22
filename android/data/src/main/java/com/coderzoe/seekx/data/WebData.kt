@@ -10,6 +10,7 @@ import androidx.webkit.WebViewFeature
 import com.coderzoe.seekx.core.NodeSeek
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
@@ -109,9 +110,9 @@ internal class PageData(
         into.update { it.applying(before, after, System.currentTimeMillis()) }
     }
 
-    /** 清空，让给下一件；没 open 成时什么都不做 */
-    suspend fun close() {
-        if (!opened) return
+    /** 清空，让给下一件；没 open 成时什么都不做。用的那件事被取消了也要做完，不然后面的都等不到 */
+    suspend fun close() = withContext(NonCancellable) {
+        if (!opened) return@withContext
         opened = false
         clear()
         lock.unlock()
