@@ -86,9 +86,8 @@ final class IdentityRecords<Key: Hashable & Sendable, Item: Codable & Sendable> 
     /// 删掉所有身份存的这组记录，当前身份的跟着变空：排在还没写完的后面删
     func clearAll() {
         records = Records()
-        let files = AccountFiles.all(fileName)
-        recordWrites.async {
-            for file in files {
+        recordWrites.async { [fileName] in
+            for file in AccountFiles.all(fileName) {
                 do {
                     try FileManager.default.removeItem(at: file)
                 } catch {
