@@ -7,8 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -57,6 +55,7 @@ import com.coderzoe.seekx.ui.FormField
 import com.coderzoe.seekx.ui.PasswordField
 import com.coderzoe.seekx.ui.PlainIconButton
 import com.coderzoe.seekx.ui.PlainTextButton
+import com.coderzoe.seekx.ui.R as UiR
 import com.coderzoe.seekx.ui.SeekXLogo
 import com.coderzoe.seekx.ui.TickRow
 import com.coderzoe.seekx.ui.Toast
@@ -65,7 +64,7 @@ import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.fill
 import com.coderzoe.seekx.ui.rememberCopyText
 import com.coderzoe.seekx.ui.tryStart
-import com.coderzoe.seekx.ui.R as UiR
+import kotlinx.coroutines.flow.drop
 
 private val LOGO_WIDTH = 118.dp
 private val LOGO_HEIGHT = 139.dp
@@ -238,18 +237,21 @@ private fun SmsValue(label: String, value: String, onCopy: () -> Unit) {
     }
 }
 
-/** 填验证码的一排格子：只收数字，最多 length 位，填满时调 onFilled；failed 时格子描红 */
+/** 填验证码的一排格子：打进来、粘贴进来的只留数字，最多 length 位，填满的那一刻调 onFilled（打开时已经是满的不算）；failed 时格子描红 */
 @Composable
 private fun CodeBoxes(state: TextFieldState, failed: Boolean, onFilled: () -> Unit, modifier: Modifier = Modifier, length: Int = OTP_LENGTH) {
     val scheme = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state) {
-        snapshotFlow { state.text.length }.collect { if (it == length) onFilled() }
+        snapshotFlow { state.text.length }.drop(1).collect { if (it == length) onFilled() }
     }
     BasicTextField(
         state = state,
-        inputTransformation = InputTransformation.maxLength(length).then { if (!asCharSequence().all(Char::isDigit)) revertAllChanges() },
+        inputTransformation = {
+            val digits = asCharSequence().filter(Char::isDigit).take(length)
+            if (!digits.contentEquals(asCharSequence())) replace(0, this.length, digits)
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
         cursorBrush = SolidColor(scheme.primary),
         modifier = modifier.fillMaxWidth().focusRequester(focus),
