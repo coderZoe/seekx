@@ -15,8 +15,8 @@ nonisolated func isDirectHost(_ host: String?) -> Bool {
 final class DirectConnection {
     let keys: EchKeys
     private let headers: LibraryHeaders
-    /// 现在的客户端，和建它时用的节点、公钥
-    private var client: (node: String, keys: Data, client: LibraryClient)?
+    /// 现在的客户端，建它时用的节点、公钥，和上次用它的时间
+    private var current: (node: String, keys: Data, client: LibraryClient, usedAt: ContinuousClock.Instant)?
 
     /// 直连用的 Cloudflare 节点，不直连时为 nil
     var node: String?
@@ -54,14 +54,23 @@ final class DirectConnection {
         }
     }
 
-    /// 现在的节点和公钥用的客户端：公钥过期了先重查，节点或公钥换了建新的
+    /// 手机换了网络：留着的连接还在原来的网络上，之后的请求建新的
+    func networkChanged() {
+        current = nil
+    }
+
+    /// 现在的节点和公钥用的客户端：公钥过期了先重查；节点或公钥换了、连接闲得太久（`directIdleLimit`）时建新的
     private func client(_ node: String) async throws -> LibraryClient {
         let keys = try await keys.current()
-        if let client, client.node == node, client.keys == keys { return client.client }
+        let now = ContinuousClock.now
+        if let current, current.node == node, current.keys == keys, now - current.usedAt < directIdleLimit {
+            self.current?.usedAt = now
+            return current.client
+        }
         guard let made = LibraryClient.direct(node: node, keys: keys, timeout: siteRequestTimeout) else {
             throw URLError(.secureConnectionFailed, detail: "节点或公钥用不了")
         }
-        client = (node, keys, made)
+        current = (node, keys, made, now)
         return made
     }
 }

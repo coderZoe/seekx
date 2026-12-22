@@ -34,8 +34,13 @@ final class Connections {
         guard next != route else { return }
         route = next
         if case .direct(let node) = next { direct.node = node } else { direct.node = nil }
-        proxy?.close()
-        proxy = next.server.map(proxyTransport)
+        openProxy()
+    }
+
+    /// 手机换了网络：留着的连接还在原来的网络上，之后的请求建新的；照系统网络连的由系统自己换
+    func networkChanged() {
+        direct.networkChanged()
+        openProxy()
     }
 
     /// 发一个请求，收回回复：直连时要直连的站点直连，走 App 代理时经代理，别的照系统网络
@@ -57,6 +62,12 @@ final class Connections {
     @available(iOS 17, *)
     var webProxies: [ProxyConfiguration] {
         route.server.map { [$0.configuration] } ?? []
+    }
+
+    /// 照现在的路准备好经 App 代理的那一条，原来的不再用
+    private func openProxy() {
+        proxy?.close()
+        proxy = route.server.map(proxyTransport)
     }
 
     /// 经 App 代理 server 发请求的路：iOS 17 起系统网络库带得了用户名密码走 HTTP、SOCKS5 代理，更早的交给连接库

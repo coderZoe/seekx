@@ -10,7 +10,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Method, Url};
 
 use crate::client::{Client, Request, Response};
-use crate::failure::{self, Failure};
+use crate::failure::{Failure, Trouble};
 use crate::probe::{self, Outcome, Route, Spec, Step};
 use crate::proxy::AppProxy;
 use crate::tasks;
@@ -138,12 +138,12 @@ pub unsafe extern "C" fn seekx_client_free(client: *mut SeekxClient) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn seekx_send(client: *const SeekxClient, request: *const SeekxRequest, context: *mut c_void, done: SeekxResponded) -> u64 {
     let context = Context(context);
-    let deliver = move |outcome: Result<Result<Response, reqwest::Error>, Failure>| {
+    let deliver = move |outcome: Result<Result<Response, Trouble>, Failure>| {
         let context = context;
         match outcome {
             Ok(Ok(response)) => respond(context, done, &response),
-            Ok(Err(error)) => fail(context, done, Failure::of(&error), Some(failure::detail(&error))),
-            Err(reason) => fail(context, done, reason, None),
+            Ok(Err(trouble)) => fail(context, done, trouble),
+            Err(reason) => fail(context, done, reason.into()),
         }
     };
     let Some(client) = (unsafe { client.as_ref() }) else {
@@ -253,9 +253,9 @@ fn respond(context: Context, done: SeekxResponded, response: &Response) {
     done(context.0, &reply, Failure::None, ptr::null());
 }
 
-fn fail(context: Context, done: SeekxResponded, reason: Failure, detail: Option<String>) {
-    let detail = detail.and_then(|detail| CString::new(detail).ok());
-    done(context.0, ptr::null(), reason, detail.as_ref().map_or(ptr::null(), |detail| detail.as_ptr()));
+fn fail(context: Context, done: SeekxResponded, trouble: Trouble) {
+    let detail = trouble.detail.and_then(|detail| CString::new(detail).ok());
+    done(context.0, ptr::null(), trouble.failure, detail.as_ref().map_or(ptr::null(), |detail| detail.as_ptr()));
 }
 
 /// 把测出来的每一步交给回调：地址的指针在回调期间有效

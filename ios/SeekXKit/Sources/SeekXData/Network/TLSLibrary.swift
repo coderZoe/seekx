@@ -17,7 +17,7 @@ nonisolated final class LibraryClient: @unchecked Sendable {
     }
 
     /// 直连：所有请求都连 node 这个 Cloudflare 节点，握手用 keys 这份 ECH 公钥把域名加密；节点不是 IP 地址、公钥读不出来时为 nil。
-    /// timeout 是连接和每段回复之间最多等多久
+    /// timeout 是连接、发正文、收回复时没有动静最多等多久
     static func direct(node: String, keys: Data, timeout: TimeInterval) -> LibraryClient? {
         var failure = SeekxFailure.none
         let made = keys.withUnsafeBytes { bytes in
@@ -26,7 +26,7 @@ nonisolated final class LibraryClient: @unchecked Sendable {
         return made.map(LibraryClient.init) ?? failed("建直连客户端", failure)
     }
 
-    /// 经 App 代理 server，域名交给代理；代理地址用不了时为 nil。timeout 是连接和每段回复之间最多等多久
+    /// 经 App 代理 server，域名交给代理；代理地址用不了时为 nil。timeout 是连接、发正文、收回复时没有动静最多等多久
     static func through(_ server: ProxyServer, timeout: TimeInterval) -> LibraryClient? {
         var failure = SeekxFailure.none
         let route: SeekxRoute = server.kind == .http ? .httpProxy : .socksProxy
@@ -288,7 +288,7 @@ nonisolated extension SeekxFailure {
         switch self {
         case .cancelled: .cancelled
         case .timeout: .timedOut
-        case .refused, .unreachable: .cannotConnectToHost
+        case .refused, .unreachable, .notConnected: .cannotConnectToHost
         case .reset, .closed: .networkConnectionLost
         case .notResolved: .cannotFindHost
         case .certificate: .serverCertificateUntrusted

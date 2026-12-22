@@ -38,6 +38,8 @@ typedef enum __attribute__((enum_extensibility(closed))) SeekxFailure : uint32_t
     SeekxFailureProxyRefused,
     /** 代理说用户名或密码不对，或者它要用户名密码而没给 */
     SeekxFailureProxyAuth,
+    /** 发请求时没连上：连接或握手途中超时、断开，或者代理没接通，请求没有发出去 */
+    SeekxFailureNotConnected,
     SeekxFailureOther,
 } SeekxFailure;
 
@@ -68,14 +70,14 @@ typedef struct SeekxClient SeekxClient;
 
 /**
  * 新建直连客户端：所有请求都连 node（IP 地址）的 443 端口，握手用 ech（DNS 里 HTTPS 记录的 ech 参数）把域名加密，
- * 证书照系统的信任校验；不跟着跳转、不存 Cookie，连接和每段回复之间最多等 timeout_ms 毫秒。
+ * 证书照系统的信任校验；只发 https 的请求，不跟着跳转、不存 Cookie，连接、发正文、收回复时没有动静最多等 timeout_ms 毫秒。
  * node 不是 IP 地址、ech 用不了时返回 NULL，原因写进 failure
  */
 SeekxClient *seekx_client_new(const char *node, const uint8_t *ech, size_t ech_length, uint32_t timeout_ms, SeekxFailure *failure);
 
 /**
  * 新建经 App 代理的客户端：route 是 SeekxRouteHttpProxy 或 SeekxRouteSocksProxy，address、port 是代理，username、password 没有时为 NULL；
- * 域名交给代理（SOCKS5 也由代理去查），握手照常，证书照系统的信任校验；不跟着跳转、不存 Cookie，连接和每段回复之间最多等 timeout_ms 毫秒。
+ * 域名交给代理（SOCKS5 也由代理去查），握手照常，证书照系统的信任校验；只发 https 的请求，不跟着跳转、不存 Cookie，连接、发正文、收回复时没有动静最多等 timeout_ms 毫秒。
  * route 不对、代理地址用不了时返回 NULL，原因写进 failure
  */
 SeekxClient *seekx_client_new_proxy(uint32_t route, const char *address, uint16_t port, const char *username, const char *password, uint32_t timeout_ms, SeekxFailure *failure);

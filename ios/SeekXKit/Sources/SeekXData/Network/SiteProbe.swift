@@ -229,7 +229,7 @@ nonisolated private extension SeekxFailure {
         case .echRejected: .keysRejected
         case .proxyRefused: .proxyRefused
         case .proxyAuth: .proxyAuth
-        case .none, .cancelled, .echUnusable, .other: .other
+        case .none, .cancelled, .echUnusable, .notConnected, .other: .other
         }
     }
 }

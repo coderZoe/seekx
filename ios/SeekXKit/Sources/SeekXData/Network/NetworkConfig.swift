@@ -90,7 +90,10 @@ public final class NetworkConfig: ObservableObject {
             proxied = self.watch.proxied
             measureIfDirect()
         }
-        watch.onNetworkChange = { [weak self] in self?.measureIfDirect() }
+        watch.onNetworkChange = { [weak self] in
+            self?.connections.networkChanged()
+            self?.measureIfDirect()
+        }
         // 建好时就定好路，开头几个请求不会走被污染的 DNS
         apply()
         measureIfDirect()

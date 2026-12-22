@@ -20,6 +20,7 @@ pub enum Failure {
     EchUnusable,
     ProxyRefused,
     ProxyAuth,
+    NotConnected,
     Other,
 }
 
@@ -40,6 +41,30 @@ impl Failure {
 impl From<io::Error> for Failure {
     fn from(error: io::Error) -> Failure {
         Failure::of(&error)
+    }
+}
+
+/// 一个请求没成：原因，和给日志看的出错经过
+pub struct Trouble {
+    pub failure: Failure,
+    pub detail: Option<String>,
+}
+
+impl From<Failure> for Trouble {
+    fn from(failure: Failure) -> Trouble {
+        Trouble { failure, detail: None }
+    }
+}
+
+impl From<reqwest::Error> for Trouble {
+    fn from(error: reqwest::Error) -> Trouble {
+        let error = error.without_url();
+        let failure = match Failure::of(&error) {
+            // 这几种只说得出怎么断的，还没连上时请求肯定没发出去，要分开
+            Failure::Timeout | Failure::Reset | Failure::Closed | Failure::Other if error.is_connect() => Failure::NotConnected,
+            failure => failure,
+        };
+        Trouble { failure, detail: Some(detail(&error)) }
     }
 }
 
@@ -91,8 +116,8 @@ fn of_io(kind: io::ErrorKind) -> Option<Failure> {
     })
 }
 
-/// 出错的经过，从外到里用冒号连起来，给日志看
-pub fn detail(error: &(dyn Error + 'static)) -> String {
+/// 出错的经过，从外到里用冒号连起来
+fn detail(error: &(dyn Error + 'static)) -> String {
     let mut parts = vec![error.to_string()];
     let mut current = error.source();
     while let Some(error) = current {
