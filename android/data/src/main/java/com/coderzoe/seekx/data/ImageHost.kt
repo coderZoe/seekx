@@ -70,7 +70,7 @@ class ImageHost internal constructor(
 
     /** 用 client 把授权交给 NodeImage 核对，登录的 Cookie 收在 client 里；不让登录时抛出带它原话的 ImageError */
     private suspend fun signIn(client: OkHttpClient, grant: ImageGrant) {
-        val request = Request.Builder().url(NodeSeek.IMAGE_VERIFY_URL).post(NodeSeek.imageVerifyBody(grant).toRequestBody(JSON_TYPE.toMediaType())).header("Accept", JSON_TYPE).build()
+        val request = Request.Builder().url(NodeSeek.IMAGE_VERIFY_URL).post(NodeSeek.imageVerifyBody(grant).toRequestBody(JSON_TYPE.toMediaType()).sentOnce()).header("Accept", JSON_TYPE).build()
         val (code, text) = client.call(request) { it.code to it.body.string() }
         NodeSeek.imageVerifyProblem(code, text)?.let { throw ImageError(it) }
     }
@@ -88,7 +88,7 @@ class ImageHost internal constructor(
             .setType(MultipartBody.FORM)
             .addFormDataPart(NodeSeek.IMAGE_FILE_FIELD, "image.${type.extension}", bytes.toRequestBody(type.mime.toMediaType()))
             .build()
-        call(Request.Builder().url(NodeSeek.IMAGE_UPLOAD_URL).post(body), NodeSeek::parseImageUpload)
+        call(Request.Builder().url(NodeSeek.IMAGE_UPLOAD_URL).post(body.sentOnce()), NodeSeek::parseImageUpload)
     }
 
     /** 当前账号在图床上传过的全部图片，按图床给的顺序 */

@@ -161,7 +161,7 @@ internal class SiteClient(
         val url = NodeSeek.BASE_URL + request.path
         val stored = on.tokens.current
         val headers = NodeSeek.PAGE_HEADERS + request.headers + signature(request, url) + NodeSeek.tokenHeaders(request.tokens, stored)
-        val post = Request.Builder().url(url).post(payload(request)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+        val post = Request.Builder().url(url).post(payload(request).sentOnce()).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
         val reply = exchange(on, on.http, post, retries = 0, page = false)
         NodeSeek.renewedTokens(request.tokens, stored) { reply.headers[it] }?.let(on.tokens::update)
         return reply
