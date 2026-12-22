@@ -95,7 +95,7 @@ enum ProbeRoute {
     /// 经 App 代理连，域名交给代理去查
     case proxy(ProxyServer)
     /// 照系统网络连；judgeDns 时检查系统 DNS 有没有被污染（手机设了代理时它给的可能是代理那边的地址，不检查）；proxy 是系统给站点设的 HTTP 代理
-    case system(judgeDns: Bool, proxy: (host: String, port: Int)?)
+    case system(judgeDns: Bool, proxy: SystemHTTPProxy?)
 }
 
 /// 一步步测连一个站点的域名，每步记结果和用时，哪步没通就停（DNS 被污染时照样往下连，看连到的是什么）：
@@ -135,7 +135,7 @@ final class SiteProbe {
             plan = ProbePlan(host: host, route: server.kind == .http ? .httpProxy : .socksProxy, address: server.host, port: UInt16(server.port), username: server.username, password: server.password, last: .http, timeout: checkStepTimeout)
         case .system(_, let proxy):
             via = nil
-            plan = ProbePlan(host: host, route: .system, address: proxy?.host, port: UInt16(proxy?.port ?? 0), last: .http, timeout: checkStepTimeout)
+            plan = ProbePlan(host: host, route: .system, address: proxy?.host, port: proxy?.port ?? 0, last: .http, timeout: checkStepTimeout)
         }
         if let home = URL(string: "https://\(host)/") {
             plan.headers = [("User-Agent", (try? await userAgent()) ?? ""), ("Accept", "*/*")]
@@ -160,26 +160,23 @@ final class SiteProbe {
     /// 测一个 Cloudflare 节点直连时用不用得了：取公钥，连 address，用 host 加密握手；能用时是握完手的结果（ms 是连接加握手），
     /// 不能用时是卡住的那一步。公钥过期被拒时重新查一次再测；每步最多等 timeout
     func reach(_ address: String, host: String, timeout: TimeInterval) async -> StepResult {
-        let result = await reachOnce(address, host: host, timeout: timeout, keys: nil)
+        guard let known = try? await keys.current() else { return .failed(.keys, .noKeys) }
+        let result = await handshake(address, host: host, timeout: timeout, keys: known)
         guard result == .failed(.tls, .keysRejected) else { return result }
-        guard let set = try? await keys.refresh() else { return .failed(.keys, .noKeys) }
-        return await reachOnce(address, host: host, timeout: timeout, keys: set.keys)
+        guard let fresh = try? await keys.refresh() else { return .failed(.keys, .noKeys) }
+        return await handshake(address, host: host, timeout: timeout, keys: fresh.keys)
     }
 
-    private func reachOnce(_ address: String, host: String, timeout: TimeInterval, keys known: Data?) async -> StepResult {
-        let current: Data
-        if let known {
-            current = known
-        } else {
-            guard let keys = try? await keys.current() else { return .failed(.keys, .noKeys) }
-            current = keys
-        }
-        let plan = ProbePlan(host: host, route: .direct, address: address, keys: current, last: .tls, timeout: timeout)
+    /// 连 address，用 host 和 keys 这份公钥加密握手
+    private func handshake(_ address: String, host: String, timeout: TimeInterval, keys: Data) async -> StepResult {
+        let plan = ProbePlan(host: host, route: .direct, address: address, keys: keys, last: .tls, timeout: timeout)
         guard let steps = try? await probeConnection(plan), let last = steps.last else { return .failed(.tcp, .other) }
-        let results = steps.map { result(of: $0, proxyKind: nil, judgeDns: false, timeout: timeout) }
-        if case .failed = results.last { return results.last! }
-        guard last.step == .tls else { return .failed(last.step.checkStep, .other) }
-        return .handshaken(ms: steps.reduce(0) { $0 + $1.ms }, encrypted: last.encrypted)
+        let reached = result(of: last, proxyKind: nil, judgeDns: false, timeout: timeout)
+        guard case .handshaken(_, let encrypted) = reached else {
+            if case .failed = reached { return reached }
+            return .failed(last.step.checkStep, .other)
+        }
+        return .handshaken(ms: steps.reduce(0) { $0 + $1.ms }, encrypted: encrypted)
     }
 
     /// 库测出来的一步写成给界面看的结果

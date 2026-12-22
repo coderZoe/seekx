@@ -7,7 +7,7 @@ import UIKit
 /// 系统给站点设的 HTTP 代理（测连接时照系统网络经它连）
 struct SystemHTTPProxy {
     let host: String
-    let port: Int
+    let port: UInt16
 }
 
 /// 系统给 app 的网络：手机给站点设没设代理（HTTP、HTTPS、SOCKS 代理或自动代理配置都算），网络换没换。
@@ -25,7 +25,7 @@ final class NetworkWatch {
     private var activation: NSObjectProtocol?
 
     init() {
-        proxied = Self.proxies(for: Self.site).contains { $0.type != kCFProxyTypeNone }
+        proxied = Self.siteProxied
         monitor.pathUpdateHandler = { [weak self] path in
             let summary = "\(path.status)|" + path.availableInterfaces.map(\.name).joined(separator: ",")
             Task { @MainActor in self?.pathChanged(summary) }
@@ -36,12 +36,12 @@ final class NetworkWatch {
         }
     }
 
-    /// 系统给 host 设的 HTTP 代理，没有或者不是 HTTP 代理时为 nil
+    /// 系统给 host 设的 HTTP 代理，没有、不是 HTTP 代理或者端口不对时为 nil
     func httpProxy(for host: String) -> SystemHTTPProxy? {
         guard let url = URL(string: "https://\(host)/"),
               let first = Self.proxies(for: url).first,
               first.type == kCFProxyTypeHTTP || first.type == kCFProxyTypeHTTPS,
-              let proxyHost = first.host, let port = first.port else { return nil }
+              let proxyHost = first.host, let port = first.port.flatMap(UInt16.init(exactly:)) else { return nil }
         return SystemHTTPProxy(host: proxyHost, port: port)
     }
 
@@ -53,13 +53,16 @@ final class NetworkWatch {
     }
 
     private func readProxy() {
-        let now = Self.proxies(for: Self.site).contains { $0.type != kCFProxyTypeNone }
+        let now = Self.siteProxied
         guard now != proxied else { return }
         proxied = now
         onProxiedChange()
     }
 
     private static let site = URL(string: NodeSeek.baseUrl + "/")!
+
+    /// 手机现在给站点设没设代理
+    private static var siteProxied: Bool { proxies(for: site).contains { $0.type != kCFProxyTypeNone } }
 
     /// 系统给 url 设的代理，按系统的先后
     private static func proxies(for url: URL) -> [SystemProxyEntry] {

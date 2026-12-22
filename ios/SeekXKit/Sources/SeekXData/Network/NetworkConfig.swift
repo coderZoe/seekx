@@ -159,7 +159,7 @@ public final class NetworkConfig: ObservableObject {
         switch connections.route {
         case .direct(let node): .direct(node: node)
         case .proxy(let server): .proxy(server)
-        case .system: .system(judgeDns: !proxied, proxy: watch.httpProxy(for: NodeSeek.host).map { ($0.host, $0.port) })
+        case .system: .system(judgeDns: !proxied, proxy: watch.httpProxy(for: NodeSeek.host))
         }
     }
 
