@@ -55,9 +55,8 @@ final class MessagesModel: ObservableObject {
         loading = Task { [weak self, chats, notices] in
             do {
                 try await work()
-            } catch is CancellationError {
-                return
             } catch {
+                guard !Task.isCancelled else { return }
                 if let toasts, chats.conversations != nil, notices.lists.loaded {
                     toasts.show(.failed(error.userMessage))
                 } else {

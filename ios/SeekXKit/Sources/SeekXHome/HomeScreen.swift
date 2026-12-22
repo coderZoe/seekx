@@ -21,6 +21,7 @@ final class HomeModel: ObservableObject {
         posts = PagedList(id: \.id, errorText: { $0.userMessage }) { [weak self] page in
             guard let current = self?.view else { throw CancellationError() }
             let result = try await forum.posts.list(category: current.category?.key, sort: current.sort, page: page)
+            try Task.checkCancellation()
             if page == nil { self?.rotating = result.rotating }
             return (result.items, result.next)
         }

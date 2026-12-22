@@ -101,10 +101,10 @@ final class SearchModel: ObservableObject {
         finding = Task { [weak self, forum] in
             do {
                 let found = try await forum.members.find(entry.query)
+                guard !Task.isCancelled else { return }
                 self?.members = found
-            } catch is CancellationError {
-                return
             } catch {
+                guard !Task.isCancelled else { return }
                 self?.membersError = error.userMessage
             }
             self?.membersLoading = false
