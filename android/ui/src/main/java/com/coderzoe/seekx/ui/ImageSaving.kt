@@ -1,7 +1,6 @@
 package com.coderzoe.seekx.ui
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -45,12 +44,8 @@ internal fun needsStoragePermission(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
 
 /** 打开本 app 在系统设置里的页面，用户在那里打开存储权限；打不开时返回 false */
-internal fun openAppSettings(context: Context): Boolean = try {
-    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-    true
-} catch (_: ActivityNotFoundException) {
-    false
-}
+internal fun openAppSettings(context: Context): Boolean =
+    context.tryStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
 
 /** 存图的结果：存好了、图没下载下来、存进相册没成 */
 internal enum class SaveResult { Saved, NotDownloaded, NotWritten }

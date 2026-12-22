@@ -128,7 +128,7 @@ internal class TelegramAuthorization(private val context: Context, private val w
             if (uri.scheme == "http" || uri.scheme == "https") return false
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri.toString())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) {
+            } catch (_: RuntimeException) {
                 Diagnostics.failed("打开 Telegram 的链接", ActivityNotFoundException(uri.scheme))
             }
             return true

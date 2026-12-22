@@ -1,6 +1,5 @@
 package com.coderzoe.seekx.feature.account
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -47,6 +46,7 @@ import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.rememberToastState
+import com.coderzoe.seekx.ui.tryStart
 import com.coderzoe.seekx.ui.SettingFocus
 import com.coderzoe.seekx.ui.SettingFocusRequest
 import kotlin.math.roundToInt
@@ -221,9 +221,5 @@ private fun IntroFooter() {
 /** 打开 app 在 Google Play 上的页面：手机装了 Play 商店就在商店里打开，没装时用浏览器打开网页版 */
 private fun Context.openStorePage(onToast: (Toast) -> Unit) {
     val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).setPackage(PLAY_STORE_PACKAGE)
-    try {
-        startActivity(store)
-    } catch (_: ActivityNotFoundException) {
-        openOrToast(PLAY_STORE_PAGE + packageName, onToast)
-    }
+    if (!tryStart(store)) openOrToast(PLAY_STORE_PAGE + packageName, onToast)
 }

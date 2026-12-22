@@ -68,6 +68,7 @@ import com.coderzoe.seekx.ui.destructiveButton
 import com.coderzoe.seekx.ui.greenAccent
 import com.coderzoe.seekx.ui.greyAccent
 import com.coderzoe.seekx.ui.groupedBackground
+import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.rememberCopyText
 import com.coderzoe.seekx.ui.softButton
@@ -192,7 +193,7 @@ private fun Lead(enabled: Boolean, modifier: Modifier) {
 private fun Setup(secret: OtpSecret, modifier: Modifier, onToast: (Toast) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val authenticator = remember(secret.uri) { authenticatorIntent(context, secret.uri) }
+    val hasAuthenticator = remember(secret.uri) { hasAuthenticator(context, secret.uri) }
     val copy = rememberCopyText(onToast)
     var shown by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
@@ -200,8 +201,8 @@ private fun Setup(secret: OtpSecret, modifier: Modifier, onToast: (Toast) -> Uni
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Step(1, "扫描二维码", "使用 Google Authenticator, 1Password, Authy 等应用扫描.") {
                     QrCode(secret.uri, QR_SIZE)
-                    authenticator?.let { intent ->
-                        CapsuleButton("在本机验证器里打开", { context.startActivity(intent) }, Modifier.padding(top = 12.dp), look = scheme.softButton)
+                    if (hasAuthenticator) {
+                        CapsuleButton("在本机验证器里打开", { context.openOrToast(secret.uri, onToast) }, Modifier.padding(top = 12.dp), look = scheme.softButton)
                     }
                 }
                 Step(2, "备份密钥（可选）", "你可以备份这个密钥，它的作用和上图的二维码相同") {
@@ -243,9 +244,9 @@ private fun Step(number: Int, title: String, description: String, content: @Comp
     }
 }
 
-/** 打开 otpauth 链接的意图，手机上没有能打开它的验证器时为 null */
-private fun authenticatorIntent(context: Context, uri: String): Intent? =
-    Intent(Intent.ACTION_VIEW, Uri.parse(uri)).takeIf { it.resolveActivity(context.packageManager) != null }
+/** 手机上有没有能打开 otpauth 链接的验证器 */
+private fun hasAuthenticator(context: Context, uri: String): Boolean =
+    Intent(Intent.ACTION_VIEW, Uri.parse(uri)).resolveActivity(context.packageManager) != null
 
 /** 两步验证页的数据：开没开、刚启用时站点给的密钥、输的账户密码、交不了的原因 */
 internal class TwoFactorViewModel(private val security: AccountSecurity) : ViewModel() {

@@ -1,6 +1,5 @@
 package com.coderzoe.seekx.feature.account
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -65,6 +64,7 @@ import com.coderzoe.seekx.ui.brandName
 import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.fill
 import com.coderzoe.seekx.ui.rememberCopyText
+import com.coderzoe.seekx.ui.tryStart
 import com.coderzoe.seekx.ui.R as UiR
 
 private val LOGO_WIDTH = 118.dp
@@ -191,11 +191,7 @@ internal fun ColumnScope.SmsStep(vm: LoginViewModel, challenge: SmsChallenge, on
             {
                 val number = "+${challenge.receiverCountryCode}${challenge.receiverNumber}"
                 val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).putExtra("sms_body", challenge.content)
-                try {
-                    context.startActivity(intent)
-                } catch (e: ActivityNotFoundException) {
-                    onToast(Toast.failed(NO_SMS_APP))
-                }
+                if (!context.tryStart(intent)) onToast(Toast.failed(NO_SMS_APP))
             },
             Modifier.fillMaxWidth(),
         )

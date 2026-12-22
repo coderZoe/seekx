@@ -1,6 +1,5 @@
 package com.coderzoe.seekx.feature.account
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,6 +27,7 @@ import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.rememberToastState
 import com.coderzoe.seekx.ui.siteIconTile
+import com.coderzoe.seekx.ui.tryStart
 
 /** 站点图标垫的大小、圆角和图标本身的大小 */
 private val ICON_TILE = 84.dp
@@ -79,9 +79,5 @@ fun AboutNodeSeekScreen(onBack: () -> Unit, onOpenPost: (PostTarget) -> Unit) {
  */
 private fun Context.openTelegram(name: String, onToast: (Toast) -> Unit) {
     val intro = NodeSeek.INTRO
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(intro.telegramAppUrl(name))))
-    } catch (_: ActivityNotFoundException) {
-        openOrToast(intro.telegramUrl(name), onToast)
-    }
+    if (!tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(intro.telegramAppUrl(name))))) openOrToast(intro.telegramUrl(name), onToast)
 }
