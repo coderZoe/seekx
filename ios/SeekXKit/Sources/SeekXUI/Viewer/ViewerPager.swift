@@ -56,6 +56,8 @@ final class ViewerPagerView: UIView, UICollectionViewDataSource, UICollectionVie
     private var siteImage: @MainActor @Sendable (String, Int?) async -> LoadedImage? = { _, _ in nil }
     /// 正显示的那一张；还没有尺寸时是一开始要看的那张，排好版后翻到它
     private var page: Int
+    /// 正在按新的尺寸重排：这时是系统在挪滚动位置，不当成翻页
+    private var resizing = false
 
     init(start: Int) {
         page = start
@@ -98,8 +100,8 @@ final class ViewerPagerView: UIView, UICollectionViewDataSource, UICollectionVie
         guard urls != self.urls else { return }
         let shown = self.urls
         self.urls = urls
-        if !shown.isEmpty, urls.count > shown.count, urls.starts(with: shown) {
-            // 后面接上了更多的图：只加在后面，正看着的那张不动
+        if !collection.frame.isEmpty, !shown.isEmpty, urls.count > shown.count, urls.starts(with: shown) {
+            // 排过版以后后面接上了更多的图：只加在后面，正看着的那张不动
             collection.insertItems(at: (shown.count..<urls.count).map { IndexPath(item: $0, section: 0) })
         } else {
             page = min(page, max(urls.count - 1, 0))
@@ -110,12 +112,14 @@ final class ViewerPagerView: UIView, UICollectionViewDataSource, UICollectionVie
     override func layoutSubviews() {
         super.layoutSubviews()
         guard collection.frame.size != bounds.size else { return }
+        resizing = true
         collection.frame = bounds
         layout.itemSize = bounds.size
         layout.invalidateLayout()
-        collection.layoutIfNeeded()
-        // 第一次有尺寸、转屏后都停在正看着的那一张
+        // 第一次有尺寸、转屏后都停在正看着的那一张。排之前就定好：排完再定，系统会先发现旧位置超出了新的内容，接着往回滑
         collection.contentOffset.x = CGFloat(page) * bounds.width
+        collection.layoutIfNeeded()
+        resizing = false
     }
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -137,7 +141,7 @@ final class ViewerPagerView: UIView, UICollectionViewDataSource, UICollectionVie
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard bounds.width > 0, !urls.isEmpty else { return }
+        guard !resizing, bounds.width > 0, !urls.isEmpty else { return }
         let shown = min(max(Int((scrollView.contentOffset.x / bounds.width).rounded()), 0), urls.count - 1)
         if shown != page {
             page = shown
