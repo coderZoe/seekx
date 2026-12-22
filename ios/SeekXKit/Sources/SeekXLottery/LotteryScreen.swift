@@ -18,7 +18,7 @@ enum LotteryState {
     case drawn(LotteryResult)
 }
 
-/// 打开时看一次时间：没到开奖时间就停在等待，和网页一样不自己刷新；到了就算名单
+/// 第一次显示时看一次时间：没到开奖时间就停在等待，和网页一样不自己刷新；到了就算名单。从名单里打开的帖子回来时还是原来的名单
 final class LotteryModel: ObservableObject {
     @Published private(set) var state = LotteryState.waiting
     let toasts = ToastState()
@@ -26,10 +26,17 @@ final class LotteryModel: ObservableObject {
     private let lotteries: Lotteries
     let draw: LotteryDraw
     private var task: Task<Void, Never>?
+    private var opened = false
 
     init(lotteries: Lotteries, draw: LotteryDraw) {
         self.lotteries = lotteries
         self.draw = draw
+    }
+
+    func open() {
+        guard !opened else { return }
+        opened = true
+        load()
     }
 
     func load() {
@@ -100,7 +107,7 @@ public struct LotteryScreen: View {
         }
         .background(Theme.groupedBackground)
         .overlay { ToastHost(model.toasts) }
-        .task { model.load() }
+        .task { model.open() }
     }
 
     private func copyAtMessage(_ result: LotteryResult) {
