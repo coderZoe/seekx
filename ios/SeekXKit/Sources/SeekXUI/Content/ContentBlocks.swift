@@ -53,8 +53,7 @@ public struct ContentBlock: View {
 
     public var body: some View {
         let margin = block.margin
-        content
-            .frame(maxWidth: hugsWidth ? nil : .infinity, alignment: .leading)
+        ContentStack(hugsWidth: hugsWidth) { content }
             .padding(.top, trimTop ? 0 : margin)
             .padding(.bottom, trimBottom ? 0 : margin)
     }
@@ -121,7 +120,7 @@ struct Blocks: View {
     let context: ContentContext
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ContentStack {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 ContentBlock(block, key: "\(key)/\(index)", context: context, trimTop: index == 0, trimBottom: index == blocks.count - 1)
             }
@@ -135,17 +134,17 @@ private struct BulletList: View {
     let key: String
     let context: ContentContext
     @Environment(\.contentTextColor) private var textColor
+    @Environment(\.contentHugsWidth) private var hugsWidth
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ContentStack(hugsWidth: hugsWidth) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                HStack(alignment: .top, spacing: 0) {
+                ListItemLayout(indent: listIndent) {
                     Text(ordered ? "\(index + 1)." : "•")
                         .textStyle(.bodyMedium)
                         .foregroundStyle(textColor)
                         .frame(width: listIndent - listMarkerGap, alignment: .trailing)
-                        .padding(.trailing, listMarkerGap)
-                    VStack(alignment: .leading, spacing: 4) {
+                    ContentStack(spacing: 4, hugsWidth: hugsWidth) {
                         ForEach(Array(item.enumerated()), id: \.offset) { blockIndex, block in
                             ContentBlock(block, key: "\(key)/\(index).\(blockIndex)", context: context, trimTop: true, trimBottom: true)
                         }
@@ -176,7 +175,6 @@ private struct PlainQuote: View {
             .foregroundStyle(Theme.onSurfaceVariant)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .quoteBox()
     }
 }
@@ -340,7 +338,7 @@ private struct ContentAlert: View {
     var body: some View {
         let accent = Theme.alertAccent(alert.kind)
         let open = open
-        VStack(alignment: .leading, spacing: 0) {
+        ContentStack {
             if alert.fold == .fixed {
                 header(accent, open: open)
             } else {
@@ -355,7 +353,6 @@ private struct ContentAlert: View {
         .padding(.leading, alertBarWidth + 12)
         .padding(.trailing, 12)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.alertFill(alert.kind), in: UnevenRoundedRectangle(bottomTrailingRadius: alertRadius, topTrailingRadius: alertRadius))
         .overlay(alignment: .leading) { Rectangle().fill(accent).frame(width: alertBarWidth) }
     }
@@ -412,7 +409,7 @@ private struct ContentDetails: View {
 
     var body: some View {
         let open = states.isOpen(key) ?? open
-        VStack(alignment: .leading, spacing: 0) {
+        ContentStack {
             Button { states.setOpen(key, !open) } label: {
                 HStack(spacing: 7) {
                     Image(icon: .disclosure)
@@ -436,7 +433,6 @@ private struct ContentDetails: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.fill, in: RoundedRectangle(cornerRadius: foldRadius))
     }
 }
@@ -457,7 +453,7 @@ private struct ContentTabs: View {
 
     var body: some View {
         let selected = states.selectedTab(key)
-        VStack(alignment: .leading, spacing: 0) {
+        ContentStack {
             HorizontalScroll {
                 HStack(spacing: 0) {
                     ForEach(Array(tabs.enumerated()), id: \.offset) { index, tab in
@@ -474,7 +470,6 @@ private struct ContentTabs: View {
                     .padding(.bottom, 12)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.fill, in: RoundedRectangle(cornerRadius: foldRadius))
     }
 }
