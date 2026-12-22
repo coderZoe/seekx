@@ -89,7 +89,7 @@ final class ChallengePass {
             if case .failed(let reason) = page.status { throw DataError.site(reason) }
             if page.timedOut {
                 Diagnostics.networkFailed(Diagnostics.place(of: url), "过人机验证的网页等不到加载完")
-                throw URLError(.timedOut)
+                throw URLError(.cannotConnectToHost, url: url, detail: "过人机验证的网页等不到加载完")
             }
             await nextChange(page.objectWillChange.merge(with: page.state.objectWillChange))
             try Task.checkCancellation()

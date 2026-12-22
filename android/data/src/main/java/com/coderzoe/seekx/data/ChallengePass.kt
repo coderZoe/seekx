@@ -101,7 +101,7 @@ internal class ChallengePass(
         page.view.loadUrl(url)
         withTimeoutOrNull(CHALLENGE_PAGE_LOAD_TIMEOUT_MS) { loaded.await() } ?: run {
             Diagnostics.networkFailed(Diagnostics.place(url), "过人机验证的网页等不到加载完")
-            throw SocketTimeoutException("challenge page did not load")
+            throw NeverReached(SocketTimeoutException("challenge page did not load"))
         }
     }
 

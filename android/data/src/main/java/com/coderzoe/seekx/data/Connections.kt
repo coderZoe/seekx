@@ -53,5 +53,6 @@ internal class Connections(val direct: DirectConnection, val proxy: AppProxy, pr
         .sslSocketFactory(direct.socketFactory, direct.tls.trustManager)
         .proxySelector(proxy.selector)
         .proxyAuthenticator(proxy.authenticator)
+        .tellNeverReached()
         .addInterceptor(direct.watch)
 }

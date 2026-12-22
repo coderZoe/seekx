@@ -3,11 +3,6 @@ package com.coderzoe.seekx.data
 import com.coderzoe.seekx.core.SiteRefusal
 import com.coderzoe.seekx.core.UnreadableReply
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
-import javax.net.ssl.SSLHandshakeException
-import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.CancellationException
 
 /** 这个操作要先登录 */
@@ -34,6 +29,9 @@ internal class PageGone(message: String) : SiteError(message)
 /** 请求太快，站点一再拒绝 */
 internal class SiteBusy : SiteError("站点繁忙，稍后再试")
 
+/** 请求肯定没到站点：没连上、没握完手，或者被 Cloudflare 拦下后没过成验证 */
+internal class NeverReached(cause: IOException) : IOException("${cause.javaClass.simpleName}：${cause.message}", cause)
+
 /** 转出星辰的请求没等到站点的回话，站点可能已经转了 */
 internal class TransferUnanswered : SiteError("没收到站点的回复，请先到星辰记录里核对")
 
@@ -59,10 +57,10 @@ internal suspend fun transferring(send: suspend () -> Unit) = try {
     throw if (e.leavesUnknown) TransferUnanswered() else e
 }
 
-/** 站点收没收到说不准：请求发出去以后断了，或者回复读不懂。站点回了话的是准的，没连上、没握完手的肯定没发出去 */
+/** 站点收没收到说不准：请求发出去以后断了，或者回复读不懂。站点回了话的是准的，没到站点的也是准的 */
 private val Throwable.leavesUnknown: Boolean
     get() = when (this) {
-        is SiteError, is UnknownHostException, is ConnectException, is NoRouteToHostException, is SSLHandshakeException, is SSLPeerUnverifiedException -> false
+        is SiteError, is NeverReached -> false
         else -> this is IOException || this is UnreadableReply
     }
 

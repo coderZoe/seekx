@@ -59,7 +59,7 @@ func transferring(_ send: () async throws -> Void) async throws {
     }
 }
 
-/// 没连上、没握完手的网络错误，请求肯定没发出去
+/// 没连上、没握完手的网络错误，请求肯定没到站点（连接途中超时、断开的，`Transport` 都报 cannotConnectToHost）
 nonisolated private let neverSent: Set<URLError.Code> = [
     .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
     .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
