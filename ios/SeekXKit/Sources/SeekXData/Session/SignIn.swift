@@ -74,10 +74,15 @@ public final class SignIn {
         try await signedIn(emailRequired ? submitted : nil)
     }
 
-    /// 换到短信这一步：换一条要发的短信，这次登录不再顺着账号密码走
-    public func newSmsChallenge() -> SmsChallenge {
+    /// 用户回到账号密码、或者换一种方式登录：站点前面接受了的账号密码和给的两步验证都不再用，之后登录成了的可能是另一个账号
+    public func startOver() {
         submitted = nil
+        twoFactor = nil
         emailRequired = false
+    }
+
+    /// 换一条短信动态验证要发的短信
+    public func newSmsChallenge() -> SmsChallenge {
         smsChallenge = NodeSeek.smsChallenge()
         return smsChallenge
     }

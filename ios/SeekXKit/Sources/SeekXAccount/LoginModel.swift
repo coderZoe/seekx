@@ -57,6 +57,8 @@ final class LoginModel: ObservableObject {
     let uid: Int?
     /// 这次登录，页面出现以前为 nil
     private var signIn: SignIn?
+
+    /// 交给站点、还在等它回话的那一步
     private var talking: Task<Void, Never>?
 
     init(forum: Forum, uid: Int?) {
@@ -102,7 +104,7 @@ final class LoginModel: ObservableObject {
                 let reply = try await signIn.otp(code)
                 self?.reach(reply)
             } catch let refusal as OtpRefusal {
-                self?.refused(refusal)
+                if !Task.isCancelled { self?.refused(refusal) }
                 throw refusal
             }
         }
@@ -120,26 +122,24 @@ final class LoginModel: ObservableObject {
     /// 两步验证填不出来，照站点给的入口改用邮箱登录
     func useEmailInstead() {
         guard let fallback = emailFallback else { return }
-        arrive(.email(fixedEmail: fallback.email, required: false))
+        turn(.email(fixedEmail: fallback.email, required: false))
     }
 
     func openEmail() {
-        arrive(.email(fixedEmail: nil, required: false))
+        turn(.email(fixedEmail: nil, required: false))
     }
 
     /// 换到短信动态验证：换一条要发的短信
     func openSms() {
         guard let signIn else { return }
-        arrive(.sms(signIn.newSmsChallenge()))
+        turn(.sms(signIn.newSmsChallenge()))
     }
 
     /// 从别的步骤回到账号密码；已经在账号密码时返回 false，由页面自己关掉
     func back() -> Bool {
         guard step != .password else { return false }
-        talking?.cancel()
-        arrive(.password)
+        turn(.password)
         otp = ""
-        emailCode.code = ""
         return true
     }
 
@@ -180,11 +180,22 @@ final class LoginModel: ObservableObject {
 
     /// 站点让走到的下一步；登录成了时页面随即关掉
     private func reach(_ reply: SignInReply) {
+        guard !Task.isCancelled else { return }
         switch reply {
         case .done: break
-        case .twoFactor: arrive(.twoFactor)
+        case .twoFactor:
+            emailFallback = nil
+            arrive(.twoFactor)
         case .email(let sign): arrive(.email(fixedEmail: sign.email, required: true))
         }
+    }
+
+    /// 用户自己换到 next 这一步：还在等站点回话的那一步不要了，前面填的验证码也清掉
+    private func turn(_ next: LoginStep) {
+        talking?.cancel()
+        signIn?.startOver()
+        emailCode.clear()
+        arrive(next)
     }
 
     private func arrive(_ next: LoginStep) {
@@ -193,7 +204,7 @@ final class LoginModel: ObservableObject {
         busy = false
     }
 
-    /// 把这一步交给站点，等它回话；人机验证被取消时停下，出错时显示原因。
+    /// 把这一步交给站点，等它回话，出错时显示原因；用户自己换到别的步骤后（`turn`）它的回话和错误都不算数。
     /// 等的时候不抓着这份状态（action 里也不抓），页面关掉时它随即释放，没做完的这一步跟着停下
     private func talk(_ action: @escaping () async throws -> Void) {
         error = nil
@@ -201,9 +212,8 @@ final class LoginModel: ObservableObject {
         talking = Task { [weak self] in
             do {
                 try await action()
-            } catch is CancellationError {
-                self?.busy = false
             } catch {
+                guard !Task.isCancelled else { return }
                 self?.busy = false
                 self?.error = error.userMessage
             }

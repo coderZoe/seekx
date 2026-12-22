@@ -71,12 +71,15 @@ class SignIn internal constructor(
         signedIn(submitted.takeIf { emailRequired })
     }
 
-    /** 换到短信这一步：换一条要发的短信，这次登录不再顺着账号密码走 */
-    fun newSmsChallenge(): SmsChallenge {
+    /** 用户回到账号密码、或者换一种方式登录：站点前面接受了的账号密码和给的两步验证都不再用，之后登录成了的可能是另一个账号 */
+    fun startOver() {
         submitted = null
+        twoFactor = null
         emailRequired = false
-        return NodeSeek.smsChallenge().also { smsChallenge = it }
     }
+
+    /** 换一条短信动态验证要发的短信 */
+    fun newSmsChallenge(): SmsChallenge = NodeSeek.smsChallenge().also { smsChallenge = it }
 
     /**
      * 用户发完短信了：每隔 [SMS_CHECK_INTERVAL_MS] 问一次站点收到没有，最多问 [SMS_CHECK_TIMES] 次，收到了就用这个手机号登录。

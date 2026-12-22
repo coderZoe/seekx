@@ -80,7 +80,9 @@ internal class LoginViewModel(private val forum: Forum, private val uid: Long?) 
     /** 邮箱登录的验证码：发到邮箱，过 60 秒才能再发，结果写在验证码框下面 */
     val emailCode = EmailCode(viewModelScope) { signIn.sendEmailCode(it) }
 
-    private var smsChecking: Job? = null
+
+    /** 交给站点、还在等它回话的那一步 */
+    private var talking: Job? = null
 
     init {
         if (uid != null) viewModelScope.launch {
@@ -119,21 +121,19 @@ internal class LoginViewModel(private val forum: Forum, private val uid: Long?) 
     /** 两步验证填不出来，照站点给的入口改用邮箱登录 */
     fun useEmailInstead() {
         val fallback = emailFallback ?: return
-        arrive(LoginStep.Email(fallback.email, required = false))
+        turn(LoginStep.Email(fallback.email, required = false))
     }
 
-    fun openEmail() = arrive(LoginStep.Email(fixedEmail = null, required = false))
+    fun openEmail() = turn(LoginStep.Email(fixedEmail = null, required = false))
 
     /** 换到短信动态验证：换一条要发的短信 */
-    fun openSms() = arrive(LoginStep.Sms(signIn.newSmsChallenge()))
+    fun openSms() = turn(LoginStep.Sms(signIn.newSmsChallenge()))
 
     /** 从别的步骤回到账号密码；已经在账号密码时返回 false，由页面自己关掉 */
     fun back(): Boolean {
         if (step == LoginStep.Password) return false
-        smsChecking?.cancel()
-        arrive(LoginStep.Password)
+        turn(LoginStep.Password)
         otp.clearText()
-        emailCode.field.clearText()
         return true
     }
 
@@ -153,7 +153,7 @@ internal class LoginViewModel(private val forum: Forum, private val uid: Long?) 
         val countryCode = countryCode.text.filter(Char::isDigit).toString()
         val number = phone.text.filter(Char::isDigit).toString()
         error = NodeSeek.smsPhoneProblem(countryCode, number)
-        if (error == null) smsChecking = talk { signIn.checkSms(countryCode, number) }
+        if (error == null) talk { signIn.checkSms(countryCode, number) }
     }
 
     fun forgetSaved() {
@@ -180,9 +180,20 @@ internal class LoginViewModel(private val forum: Forum, private val uid: Long?) 
     private fun reach(reply: SignInReply) {
         when (reply) {
             SignInReply.Done -> Unit
-            is SignInReply.TwoFactor -> arrive(LoginStep.TwoFactor)
+            is SignInReply.TwoFactor -> {
+                emailFallback = null
+                arrive(LoginStep.TwoFactor)
+            }
             is SignInReply.Email -> arrive(LoginStep.Email(reply.email, required = true))
         }
+    }
+
+    /** 用户自己换到 next 这一步：还在等站点回话的那一步不要了，前面填的验证码也清掉 */
+    private fun turn(next: LoginStep) {
+        talking?.cancel()
+        signIn.startOver()
+        emailCode.clear()
+        arrive(next)
     }
 
     private fun arrive(next: LoginStep) {
@@ -191,11 +202,11 @@ internal class LoginViewModel(private val forum: Forum, private val uid: Long?) 
         busy = false
     }
 
-    /** 把这一步交给站点，等它回话；人机验证被取消时停下，出错时显示原因 */
-    private fun talk(action: suspend () -> Unit): Job {
+    /** 把这一步交给站点，等它回话，出错时显示原因；用户自己换到别的步骤后（[turn]）它的回话和错误都不算数 */
+    private fun talk(action: suspend () -> Unit) {
         error = null
         busy = true
-        return viewModelScope.launch {
+        talking = viewModelScope.launch {
             try {
                 action()
             } catch (e: CancellationException) {
