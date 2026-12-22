@@ -20,12 +20,13 @@ internal data class VoteState(
 /** 帖子里的投票：第一次显示时取内容，选择后确认提交，提交后显示结果 */
 internal class PostVotes(private val votes: Votes, private val scope: CoroutineScope, private val actions: Work) {
     private val states = mutableStateMapOf<Long, VoteState>()
+    private val loading = mutableSetOf<Long>()
 
     fun state(id: Long): VoteState = states[id] ?: VoteState()
 
-    /** 显示时调用，取过就不再取 */
+    /** 显示时调用，取到过或者正在取时不再取 */
     fun load(id: Long) {
-        if (states[id]?.info != null) return
+        if (states[id]?.info != null || !loading.add(id)) return
         states[id] = state(id).copy(error = null)
         scope.launch {
             try {
@@ -34,6 +35,8 @@ internal class PostVotes(private val votes: Votes, private val scope: CoroutineS
                 throw e
             } catch (e: Exception) {
                 states[id] = state(id).copy(error = e.userMessage())
+            } finally {
+                loading.remove(id)
             }
         }
     }
