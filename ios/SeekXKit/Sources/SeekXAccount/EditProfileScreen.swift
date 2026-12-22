@@ -36,14 +36,12 @@ final class EditProfileModel: ObservableObject {
 
 /// 编辑资料页：上面是大头像，下面 Bio、签名、Readme 各一行，点一行升起这一项的编辑层；Readme 用整页编辑器
 public struct EditProfileScreen: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     private let onBack: () -> Void
     @StateObject private var model: EditProfileModel
     @State private var picking = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         self.onBack = onBack
         _model = StateObject(wrappedValue: EditProfileModel(forum: forum))

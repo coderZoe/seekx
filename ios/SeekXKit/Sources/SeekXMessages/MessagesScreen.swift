@@ -94,7 +94,6 @@ private enum InboxRow: Identifiable {
 /// 消息页：三个通知入口，下面是私信和系统通知，按时间排列；没登录时只有去登录。手机不让发通知、也没点叉时最上面提示打开消息通知。
 /// active 是底部栏正停在这一格；页面重新出现（切到这一格、从后面的页面回来）和换了账号时，还没取过的对话和通知取一次
 public struct MessagesScreen: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var settings: Settings
     @ObservedObject private var notices: Notices
@@ -118,7 +117,6 @@ public struct MessagesScreen: View {
         onOpenChat: @escaping (_ uid: Int, _ name: String?) -> Void,
         onFindMembers: @escaping () -> Void
     ) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         settings = forum.settings
         notices = forum.notices

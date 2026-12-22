@@ -64,11 +64,6 @@ public struct CloudflareNode: Identifiable, Sendable {
     }
 }
 
-/// 往节点列表里加一个的结果
-public enum NodeAdding: Sendable {
-    case added, notIPv4, listed
-}
-
 /// 正在找更快的节点：测到第几个、一共要测几个
 public struct NodeScan: Equatable, Sendable {
     public let done: Int
@@ -218,16 +213,16 @@ public final class NetworkConfig: ObservableObject {
         cloudflare = choice
     }
 
-    /// 把 text 加进节点列表、马上测一次；不是 IPv4 地址、已经在列表里时不加
-    public func addNode(_ text: String) -> NodeAdding {
-        guard let address = ipv4(text) else { return .notIPv4 }
-        if addresses.contains(address) { return .listed }
+    /// 把 text 加进节点列表、马上测一次；不是 IPv4 地址、已经在列表里时不加，返回给用户看的原因
+    public func addNode(_ text: String) -> String? {
+        guard let address = ipv4(text) else { return "不是 IPv4 地址" }
+        if addresses.contains(address) { return "已经在列表里了" }
         saveNodes(addresses + [address])
         Task {
             await measure([address])
             pickBest()
         }
-        return .added
+        return nil
     }
 
     /// 从节点列表里删掉这几个，至少留一个，一个都留不下时不删、返回 nil；固定用的被删时改回自动优选，自动优选挑的被删时重新挑。

@@ -12,7 +12,6 @@ private let spinnerSize: CGFloat = 18
 /// 还没存过 App 代理时点它先去代理服务器页；选了直连时下面是 Cloudflare 地址，选了 App 代理时是代理服务器；
 /// 每个站点一行写它的域名，测完右边写用时或卡在哪，点进去看每一步；最下面测试连接（几个站点同时测）。focus 是设置搜索点进来时要闪的那一行
 public struct NetworkScreen: View {
-    private let forum: Forum
     @ObservedObject private var network: NetworkConfig
     private let focus: String?
     private let onBack: () -> Void
@@ -22,7 +21,6 @@ public struct NetworkScreen: View {
     @State private var toasts = ToastState()
 
     public init(forum: Forum, focus: String?, onBack: @escaping () -> Void, onOpen: @escaping (AccountEntry) -> Void) {
-        self.forum = forum
         network = forum.network
         self.focus = focus
         self.onBack = onBack

@@ -333,6 +333,11 @@ enum SignIn {
         SmsChallenge(code: (0..<smsCodeDigits).map { _ in String(Int.random(in: 0...9)) }.joined())
     }
 
+    /// 交给站点前检查用户名和密码填没填，提示照网页；没问题时为 nil
+    static func credentialsProblem(username: String, password: String) -> String? {
+        username.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty ? "用户名及密码不能为空" : nil
+    }
+
     /// 核对前检查手机号，网页只查号码有没有填，国家码是 app 另外查的；没问题时为 nil
     static func smsPhoneProblem(countryCode: String, number: String) -> String? {
         if number.isEmpty { return "请输入手机号" }

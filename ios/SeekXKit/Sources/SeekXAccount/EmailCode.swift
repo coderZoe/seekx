@@ -18,10 +18,10 @@ final class EmailCode: ObservableObject {
     /// 正在发
     @Published private(set) var sending = false
 
-    private let sendTo: (String) async throws -> Void
+    private let sendTo: @MainActor (String) async throws -> Void
     private var countdown: Task<Void, Never>?
 
-    init(sendTo: @escaping (String) async throws -> Void) {
+    init(sendTo: @escaping @MainActor (String) async throws -> Void) {
         self.sendTo = sendTo
     }
 

@@ -12,7 +12,6 @@ private let coverFade = Animation.easeInOut(duration: 0.22)
 /// 浏览历史：看过的帖子按日子分组，一天一张卡；点一条打开帖子，左滑删除，右上角进入多选，删完能撤销；右上角还能搜索看过的帖子。
 /// 多选和搜索时左上角的返回是退出多选、收起搜索，这时不能从左边缘滑回上一页（藏起返回按钮，和系统一样）
 public struct HistoryScreen: View {
-    private let forum: Forum
     @ObservedObject private var history: History
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String) -> Void
@@ -26,7 +25,6 @@ public struct HistoryScreen: View {
     @FocusState private var searchFocused: Bool
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String) -> Void) {
-        self.forum = forum
         history = forum.history
         self.onBack = onBack
         self.onOpenPost = onOpenPost

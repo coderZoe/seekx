@@ -7,7 +7,6 @@ import com.coderzoe.seekx.data.CloudflareChoice
 import com.coderzoe.seekx.data.ConnectionMode
 import com.coderzoe.seekx.data.DohServer
 import com.coderzoe.seekx.data.HostCheck
-import com.coderzoe.seekx.data.NodeAdding
 import com.coderzoe.seekx.data.ProxyKind
 import com.coderzoe.seekx.data.ProxyServer
 import com.coderzoe.seekx.data.StepResult
@@ -119,14 +118,6 @@ internal fun cloudflareLabel(choice: CloudflareChoice, auto: String): String = w
     CloudflareChoice.Auto -> "自动 · $auto"
     is CloudflareChoice.Fixed -> choice.address
 }
-
-/** 往节点列表里加地址没加进去的原因 */
-internal val NodeAdding.problem: String?
-    get() = when (this) {
-        NodeAdding.Added -> null
-        NodeAdding.NotIpv4 -> "不是 IPv4 地址"
-        NodeAdding.Listed -> "已经在列表里了"
-    }
 
 /** 列表里说哪一步时用的短叫法 */
 private val CheckStep.short: String

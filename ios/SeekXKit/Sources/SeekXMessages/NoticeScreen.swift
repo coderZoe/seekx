@@ -164,7 +164,6 @@ final class NoticeModel: ObservableObject {
 
 /// 一个通知列表：点一条打开帖子并跳到那一层，只显示新通知时下面是"查看历史消息"
 public struct NoticeScreen: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var floors: FloorSnippets
     @ObservedObject private var notices: Notices
@@ -187,7 +186,6 @@ public struct NoticeScreen: View {
         onOpenChat: @escaping (_ uid: Int) -> Void,
         onOpenLottery: @escaping (LotteryDraw) -> Void
     ) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         floors = forum.notices.floors
         notices = forum.notices

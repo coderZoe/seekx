@@ -41,9 +41,6 @@ internal const val OTP_LENGTH = 6
 /** 短信动态验证默认的国家码 */
 private const val DEFAULT_COUNTRY_CODE = "86"
 
-/** 用户名或密码没填时的提示，照站点 */
-private const val CREDENTIALS_MISSING = "用户名及密码不能为空"
-
 /**
  * 登录页的状态，随页面关闭一起销毁：一次登录（[SignIn]），按站点的回复在账号密码、两步验证、邮箱验证码、短信动态验证之间换，
  * 人机验证由 app 统一的验证浮层露出来。账号密码只放在内存里，登录成功且勾选记住时才加密保存；uid 是要重新登录的账号，填好它记住的账号密码
@@ -97,10 +94,8 @@ internal class LoginViewModel(private val forum: Forum, private val uid: Long?) 
 
     fun signIn() {
         if (busy) return
-        if (username.text.isBlank() || password.text.isBlank()) {
-            error = CREDENTIALS_MISSING
-            return
-        }
+        error = NodeSeek.credentialsProblem(username.text.toString(), password.text.toString())
+        if (error != null) return
         talk { reach(signIn.password(username.text.toString(), password.text.toString(), rememberPassword)) }
     }
 

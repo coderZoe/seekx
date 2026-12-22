@@ -18,7 +18,6 @@ private let logoHeight: CGFloat = 113
 /// 关于页（照小红书的"关于小红书"）：会转的标志、名字、版本和 SeekX 自己的几项在一张卡上，下面一张隐私政策和开源许可，页脚写开源的第三方客户端和版权。
 /// 问题反馈是和开发者的私信，私信要登录，没登录时不显示。检查更新、鼓励一下要 app 在 App Store 上有自己的页面，上架以后再加
 public struct AboutScreen: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     private let focus: String?
     private let onBack: () -> Void
@@ -34,7 +33,6 @@ public struct AboutScreen: View {
         onOpenChat: @escaping (_ uid: Int, _ name: String) -> Void,
         onOpen: @escaping (AccountEntry) -> Void
     ) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         self.focus = focus
         self.onBack = onBack

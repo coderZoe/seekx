@@ -21,12 +21,9 @@ let otpLength = 6
 /// 短信动态验证默认的国家码
 private let defaultCountryCode = "86"
 
-/// 用户名或密码没填时的提示，照站点
-private let credentialsMissing = "用户名及密码不能为空"
-
 /// 登录页的状态，随页面关闭一起结束：一次登录（`SignIn`），按站点的回复在账号密码、两步验证、邮箱验证码、短信动态验证之间换，
 /// 人机验证由 app 统一的验证卡片露出来。账号密码只放在内存里，登录成功且勾选记住时才加密保存；uid 是要重新登录的账号，填好它记住的账号密码。
-/// 建它不做事：SwiftUI 重新生成页面时会再建一个、马上扔掉，登录由页面出现时的 `open` 开始
+/// 登录由页面出现时的 `open` 开始，不在建它时开始：开登录会改正在跑的验证页，界面还在画的时候不能改
 final class LoginModel: ObservableObject {
     @Published var username = ""
     @Published var password = ""
@@ -51,7 +48,10 @@ final class LoginModel: ObservableObject {
     @Published private(set) var finished = false
 
     /// 邮箱登录的验证码：发到邮箱，过 60 秒才能再发，结果写在验证码框下面
-    private(set) var emailCode: EmailCode!
+    private(set) lazy var emailCode = EmailCode { [weak self] address in
+        guard let signIn = self?.signIn else { throw CancellationError() }
+        try await signIn.sendEmailCode(address)
+    }
 
     private let forum: Forum
     let uid: Int?
@@ -62,10 +62,6 @@ final class LoginModel: ObservableObject {
     init(forum: Forum, uid: Int?) {
         self.forum = forum
         self.uid = uid
-        emailCode = EmailCode { [weak self] address in
-            guard let signIn = self?.signIn else { throw CancellationError() }
-            try await signIn.sendEmailCode(address)
-        }
     }
 
     isolated deinit {
@@ -87,10 +83,8 @@ final class LoginModel: ObservableObject {
 
     func submitPassword() {
         guard !busy else { return }
-        guard !username.trimmingCharacters(in: .whitespaces).isEmpty, !password.isEmpty else {
-            error = credentialsMissing
-            return
-        }
+        error = NodeSeek.credentialsProblem(username: username, password: password)
+        guard error == nil else { return }
         guard let signIn else { return }
         let (name, secret, remember) = (username, password, rememberPassword)
         talk { [weak self] in

@@ -5,7 +5,6 @@ import SwiftUI
 
 /// 我收藏的帖子，是站点上的收藏，和网页同步。站点只给标题和阅读等级，每条就显示这两样。下拉刷新从第 1 页重新取
 public struct CollectionsScreen: View {
-    private let forum: Forum
     @ObservedObject private var history: History
     private let onBack: () -> Void
     private let onOpenPost: (_ postId: Int, _ title: String?) -> Void
@@ -13,7 +12,6 @@ public struct CollectionsScreen: View {
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void) {
-        self.forum = forum
         history = forum.history
         self.onBack = onBack
         self.onOpenPost = onOpenPost

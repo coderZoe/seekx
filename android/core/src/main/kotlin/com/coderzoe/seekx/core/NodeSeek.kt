@@ -69,6 +69,9 @@ object NodeSeek {
     /** 短信动态验证：照网页生成这次要发的短信 */
     fun smsChallenge(): SmsChallenge = SignIn.smsChallenge()
 
+    /** 登录前检查用户名和密码填没填；没问题时为 null，有问题时是给用户看的原因 */
+    fun credentialsProblem(username: String, password: String): String? = SignIn.credentialsProblem(username, password)
+
     /** 核对短信前检查手机号，countryCode 不带加号；没问题时为 null，有问题时是给用户看的原因 */
     fun smsPhoneProblem(countryCode: String, number: String): String? = SignIn.smsPhoneProblem(countryCode, number)
 

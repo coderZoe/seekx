@@ -14,7 +14,6 @@ public struct SettingsSearch: View {
     /// 搜索层出现和收起时淡入淡出，和首页搜索一样
     public static let fade = Animation.easeInOut(duration: 0.2)
 
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @Binding private var query: String
     private let onOpen: (AccountEntry) -> Void
@@ -29,7 +28,6 @@ public struct SettingsSearch: View {
         onFocus: @escaping (String) -> Void,
         onClose: @escaping () -> Void
     ) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         _query = query
         self.onOpen = onOpen

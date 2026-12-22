@@ -102,7 +102,6 @@ final class InviteModel: ObservableObject {
 
 /// 邀请好友，照网页的邀请页：上面用鸡腿或星辰买邀请码，下面是我的邀请码，没用过的点了复制
 public struct InviteScreen: View {
-    private let forum: Forum
     @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     @StateObject private var model: InviteModel
@@ -110,7 +109,6 @@ public struct InviteScreen: View {
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         wallet = forum.wallet
         self.onBack = onBack
         _model = StateObject(wrappedValue: InviteModel(invites: forum.invites))

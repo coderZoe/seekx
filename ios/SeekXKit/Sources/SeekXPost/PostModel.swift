@@ -45,7 +45,7 @@ final class PostModel: ObservableObject {
         payments = PostPayments(payments: forum.payments)
         riskAlert = PostRiskAlert(levels: forum.levels)
         composer = ReplyComposer(replies: forum.replies, drafts: forum.drafts, postId: postId, feed: feed, actions: actions)
-        postEditor = PostEditor(replies: forum.replies, drafts: forum.drafts, newPosts: forum.newPosts, postId: postId, feed: feed)
+        postEditor = PostEditor(replies: forum.replies, drafts: forum.drafts, postId: postId, feed: feed)
         privacy = PostPrivacy(replies: forum.replies, postId: postId, feed: feed, actions: actions) { toasts.show($0) }
         editorTools = EditorTools(forum: forum)
         parts = Publishers.MergeMany(

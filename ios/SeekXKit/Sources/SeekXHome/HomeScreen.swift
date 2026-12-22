@@ -14,12 +14,10 @@ final class HomeModel: ObservableObject {
     @Published private(set) var view = HomeView()
     @Published private(set) var rotating: [PostSummary] = []
     private(set) var posts: PagedList<PostSummary, Int>!
-    private let forum: Forum
     private var watching: Task<Void, Never>?
     private var watchingSections: Task<Void, Never>?
 
     init(forum: Forum) {
-        self.forum = forum
         posts = PagedList(id: \.id, errorText: { $0.userMessage }) { [weak self] page in
             guard let current = self?.view else { throw CancellationError() }
             let result = try await forum.posts.list(category: current.category?.key, sort: current.sort, page: page)

@@ -33,15 +33,13 @@ final class PostEditor: ObservableObject {
 
     private let replies: Replies
     private let drafts: Drafts
-    private let newPosts: NewPosts
     private let postId: Int
     private let feed: PostFeed
     private let sending: Work
 
-    init(replies: Replies, drafts: Drafts, newPosts: NewPosts, postId: Int, feed: PostFeed) {
+    init(replies: Replies, drafts: Drafts, postId: Int, feed: PostFeed) {
         self.replies = replies
         self.drafts = drafts
-        self.newPosts = newPosts
         self.postId = postId
         self.feed = feed
         let toasts = ToastState()

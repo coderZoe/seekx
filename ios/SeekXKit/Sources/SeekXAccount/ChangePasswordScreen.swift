@@ -37,7 +37,10 @@ final class PasswordForm: ObservableObject {
     @Published private(set) var submitting = false
 
     /// 发到绑定邮箱的验证码
-    private(set) var code: EmailCode!
+    private(set) lazy var code = EmailCode { [weak self] address in
+        guard let self, let tokens else { throw CancellationError() }
+        try await security.sendEmailCode(tokens, to: address, use: .password)
+    }
 
     private let security: AccountSecurity
     private let verification: HumanVerification
@@ -46,10 +49,6 @@ final class PasswordForm: ObservableObject {
     init(forum: Forum) {
         security = forum.accountSecurity
         verification = forum.verification
-        code = EmailCode { [weak self] address in
-            guard let self, let tokens else { throw CancellationError() }
-            try await security.sendEmailCode(tokens, to: address, use: .password)
-        }
     }
 
     isolated deinit {
@@ -125,14 +124,12 @@ final class PasswordForm: ObservableObject {
 
 /// 修改密码页，照网页设置页的"修改密码"：选密码验证或邮箱验证，新密码填两遍，交不了的原因写在确定上面
 public struct ChangePasswordScreen: View {
-    private let forum: Forum
     @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
     @StateObject private var form: PasswordForm
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         accountSecurity = forum.accountSecurity
         self.onBack = onBack
         _form = StateObject(wrappedValue: PasswordForm(forum: forum))

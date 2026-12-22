@@ -91,7 +91,6 @@ final class NewPostModel: ObservableObject {
 /// 发帖页，放在 `risingPage` 里：标题、正文，工具栏上方是板块和阅读限制两枚胶囊，光标先在标题上；
 /// 发出去以后落下去，认得出新帖的 ID 时调 onPublished 打开它
 public struct NewPostScreen: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var categories: Categories
     private let onPublished: (_ postId: Int, _ title: String) -> Void
@@ -100,7 +99,6 @@ public struct NewPostScreen: View {
 
     /// category 是先选好的板块（首页正在看的分区），没有时为 nil
     public init(forum: Forum, category: String?, onPublished: @escaping (_ postId: Int, _ title: String) -> Void) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         categories = forum.categories
         self.onPublished = onPublished

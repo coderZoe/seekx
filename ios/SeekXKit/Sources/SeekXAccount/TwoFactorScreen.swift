@@ -74,7 +74,6 @@ final class TwoFactorModel: ObservableObject {
 
 /// 两步验证页，照网页设置页的"双因素验证"：输账户密码启用或关闭，刚启用时显示加进验证器的两步
 public struct TwoFactorScreen: View {
-    private let forum: Forum
     @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
     @StateObject private var model: TwoFactorModel
@@ -82,7 +81,6 @@ public struct TwoFactorScreen: View {
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         accountSecurity = forum.accountSecurity
         self.onBack = onBack
         _model = StateObject(wrappedValue: TwoFactorModel(security: forum.accountSecurity))

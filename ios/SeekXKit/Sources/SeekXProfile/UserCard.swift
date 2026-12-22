@@ -50,7 +50,6 @@ final class UserCardModel: ObservableObject {
 /// 用户概览卡片，放在 `.modal` 里：头像、名字、等级和几项数字，下面是关注和私信；点头像和名字那一行进主页、长按弹出复制，点外面关闭。
 /// uid 为 nil 时先按名字找人；没登录、看自己的卡片时没有按钮。挨着 anchor 放（遮罩在它那里留空，被点的东西照样亮着），没有 anchor 时停在顶部；放不下时里面上下滚动
 public struct UserCard: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     private let anchor: CardAnchor?
     private let onOpenProfile: (_ uid: Int, _ name: String?) -> Void
@@ -66,7 +65,6 @@ public struct UserCard: View {
         onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void,
         onMessage: @escaping (_ uid: Int, _ name: String?) -> Void
     ) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         self.anchor = anchor
         self.onOpenProfile = onOpenProfile

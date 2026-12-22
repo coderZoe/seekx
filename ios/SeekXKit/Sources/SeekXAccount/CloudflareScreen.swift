@@ -15,7 +15,6 @@ private let pickGap: CGFloat = 16
 /// 删除照浏览历史：左滑删一个，"节点"右边的"选择"进多选一次删几个，删完能撤销；只剩一个、或者全选上时不能删。
 /// 多选时左上角的返回是退出多选，这时不能从左边缘滑回上一页
 public struct CloudflareScreen: View {
-    private let forum: Forum
     @ObservedObject private var scanProgress: NodeScanProgress
     @ObservedObject private var network: NetworkConfig
     private let onBack: () -> Void
@@ -27,7 +26,6 @@ public struct CloudflareScreen: View {
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         scanProgress = forum.network.scanProgress
         network = forum.network
         self.onBack = onBack
@@ -234,9 +232,9 @@ private struct ScanRow: View {
     }
 }
 
-/// 添加一个节点地址：打开就能输入；没加进去时留着框、写明原因
+/// 添加一个节点地址：打开就能输入；没加进去时留着框、写明原因（onSubmit 给的）
 private struct AddAddress: View {
-    let onSubmit: (String) -> NodeAdding
+    let onSubmit: (String) -> String?
     @State private var text = ""
     @State private var problem: String?
     @FocusState private var focused: Bool
@@ -263,7 +261,7 @@ private struct AddAddress: View {
     }
 
     private func submit() {
-        problem = onSubmit(text).problem
+        problem = onSubmit(text)
         if problem == nil { modal.dismiss() }
     }
 }

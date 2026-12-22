@@ -18,7 +18,10 @@ final class EmailForm: ObservableObject {
     @Published private(set) var submitting = false
 
     /// 发到新邮箱的验证码
-    private(set) var code: EmailCode!
+    private(set) lazy var code = EmailCode { [weak self] address in
+        guard let self, let tokens else { throw CancellationError() }
+        try await security.sendEmailCode(tokens, to: address, use: .email)
+    }
 
     private let security: AccountSecurity
     private let verification: HumanVerification
@@ -27,10 +30,6 @@ final class EmailForm: ObservableObject {
     init(forum: Forum) {
         security = forum.accountSecurity
         verification = forum.verification
-        code = EmailCode { [weak self] address in
-            guard let self, let tokens else { throw CancellationError() }
-            try await security.sendEmailCode(tokens, to: address, use: .email)
-        }
     }
 
     isolated deinit {
@@ -80,14 +79,12 @@ final class EmailForm: ObservableObject {
 
 /// 邮箱页，照网页设置页"联系方式"的改邮箱：上面写打了码的现在绑定的邮箱，下面填新邮箱、发到新邮箱的验证码和账户密码，交不了的原因写在确定上面
 public struct EmailScreen: View {
-    private let forum: Forum
     @ObservedObject private var accountSecurity: AccountSecurity
     private let onBack: () -> Void
     @StateObject private var form: EmailForm
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         accountSecurity = forum.accountSecurity
         self.onBack = onBack
         _form = StateObject(wrappedValue: EmailForm(forum: forum))

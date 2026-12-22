@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coderzoe.seekx.data.CloudflareChoice
 import com.coderzoe.seekx.data.CloudflareNode
 import com.coderzoe.seekx.data.Forum
-import com.coderzoe.seekx.data.NodeAdding
 import com.coderzoe.seekx.data.NodeScan
 import com.coderzoe.seekx.data.StepResult
 import com.coderzoe.seekx.ui.Alert
@@ -273,7 +272,7 @@ private fun ScanRow(scan: NodeScan?, enabled: Boolean, onClick: () -> Unit) {
 
 /** 添加一个节点地址：打开就能输入；没加进去时留着框、写明原因 */
 @Composable
-private fun AddAddress(onDismiss: () -> Unit, onSubmit: (String) -> NodeAdding) {
+private fun AddAddress(onDismiss: () -> Unit, onSubmit: (String) -> String?) {
     val field = rememberTextFieldState()
     val focus = remember { FocusRequester() }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -284,7 +283,7 @@ private fun AddAddress(onDismiss: () -> Unit, onSubmit: (String) -> NodeAdding) 
         actions = listOf(
             DialogAction("取消") {},
             DialogAction("添加", closes = false) {
-                problem = onSubmit(field.text.toString()).problem
+                problem = onSubmit(field.text.toString())
                 if (problem == null) onDismiss()
             },
         ),

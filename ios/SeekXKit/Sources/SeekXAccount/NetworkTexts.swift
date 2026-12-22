@@ -152,14 +152,3 @@ func cloudflareLabel(_ choice: CloudflareChoice, auto: String) -> String {
     case .fixed(let address): address
     }
 }
-
-extension NodeAdding {
-    /// 往节点列表里加地址没加进去的原因
-    var problem: String? {
-        switch self {
-        case .added: nil
-        case .notIPv4: "不是 IPv4 地址"
-        case .listed: "已经在列表里了"
-        }
-    }
-}

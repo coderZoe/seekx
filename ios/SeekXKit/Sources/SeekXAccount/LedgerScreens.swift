@@ -16,13 +16,11 @@ private let boneRows = 6
 
 /// 我的鸡腿记录：每条前面是鸡腿图标，标题是站点写的原因，原样显示
 public struct CoinRecordsScreen: View {
-    private let forum: Forum
     @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     @StateObject private var list: PagedList<CoinRecord, Int>
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
         wallet = forum.wallet
         self.onBack = onBack
         _list = StateObject(wrappedValue: PagedList(id: \.self, errorText: { $0.userMessage }) { [wallet = forum.wallet] page in
@@ -42,14 +40,12 @@ public struct CoinRecordsScreen: View {
 
 /// 我的星辰记录：有对方时前面是对方的头像，点了打开这个人，没有对方时是星辰图标
 public struct StardustRecordsScreen: View {
-    private let forum: Forum
     @ObservedObject private var wallet: Wallet
     private let onBack: () -> Void
     private let onOpenUser: OpenUser
     @StateObject private var list: PagedList<StardustRecord, Int>
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenUser: @escaping OpenUser) {
-        self.forum = forum
         wallet = forum.wallet
         self.onBack = onBack
         self.onOpenUser = onOpenUser

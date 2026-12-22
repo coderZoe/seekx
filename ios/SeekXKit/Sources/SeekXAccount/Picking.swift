@@ -1,7 +1,7 @@
 import SeekXUI
 import SwiftUI
 
-/* 列表多选删除共用的几样：浏览历史，以后的 Cloudflare 地址 */
+/* 列表多选删除共用的几样：浏览历史、Cloudflare 地址 */
 
 private let pickMark: CGFloat = 22
 private let pickMarkBorder: CGFloat = 1.5

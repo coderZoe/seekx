@@ -128,7 +128,6 @@ public struct AccountScreen: View {
     @ObservedObject private var attendance: Attendance
     @ObservedObject private var wallet: Wallet
     @ObservedObject private var history: History
-    private let toasts: ToastState
     private let active: Bool
     private let focus: SettingFocusRequest?
     private let onOpen: (AccountEntry) -> Void
@@ -160,7 +159,6 @@ public struct AccountScreen: View {
         attendance = forum.attendance
         wallet = forum.wallet
         history = forum.history
-        self.toasts = toasts
         self.active = active
         self.focus = focus
         self.onOpen = onOpen

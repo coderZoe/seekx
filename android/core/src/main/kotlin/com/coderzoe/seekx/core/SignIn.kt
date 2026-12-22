@@ -61,6 +61,7 @@ internal object SignIn {
     const val SMS_RECEIVER_NUMBER = "6027538623"
     private const val SMS_CHECK_PATH = "/api/sms-challenge/phone/"
     private const val SMS_SIGN_IN_PATH = "/api/account/smsSignIn"
+    private const val CREDENTIALS_MISSING = "用户名及密码不能为空"
     private const val PHONE_MISSING = "请输入手机号"
     private const val COUNTRY_CODE_MISSING = "请输入国家码"
 
@@ -134,6 +135,9 @@ internal object SignIn {
     }
 
     fun smsChallenge(random: Random = Random.Default) = SmsChallenge((1..SMS_CODE_DIGITS).joinToString("") { random.nextInt(10).toString() })
+
+    /** 交给站点前检查用户名和密码填没填，提示照网页；没问题时为 null */
+    fun credentialsProblem(username: String, password: String): String? = CREDENTIALS_MISSING.takeIf { username.isBlank() || password.isEmpty() }
 
     /** 核对前检查手机号，网页只查号码有没有填，国家码是 app 另外查的；没问题时为 null */
     fun smsPhoneProblem(countryCode: String, number: String): String? = when {

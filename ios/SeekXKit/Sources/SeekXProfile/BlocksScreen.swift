@@ -60,7 +60,6 @@ final class BlocksModel: ObservableObject {
 
 /// 屏蔽页：登录后切换用户和帖子，没登录时只有帖子；用户是站点的屏蔽名单，进来时重新取，帖子是在首页、推荐阅读左滑屏蔽、存在本机的
 public struct BlocksScreen: View {
-    private let forum: Forum
     @ObservedObject private var sessionStore: SessionStore
     @ObservedObject private var blocks: Blocks
     @ObservedObject private var blockedPosts: BlockedPosts
@@ -79,7 +78,6 @@ public struct BlocksScreen: View {
         onOpenProfile: @escaping (_ uid: Int, _ name: String?) -> Void,
         onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void
     ) {
-        self.forum = forum
         sessionStore = forum.sessionStore
         blocks = forum.blocks
         blockedPosts = forum.blockedPosts

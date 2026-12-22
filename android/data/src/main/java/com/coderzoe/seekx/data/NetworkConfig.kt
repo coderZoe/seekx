@@ -77,9 +77,6 @@ class CloudflareNode internal constructor(val address: String, val measuring: Bo
     val ms: Long? get() = (result as? StepResult.Handshaken)?.ms
 }
 
-/** 往节点列表里加一个的结果 */
-enum class NodeAdding { Added, NotIpv4, Listed }
-
 /** 正在找更快的节点：测到第几个、一共要测几个 */
 data class NodeScan internal constructor(val done: Int, val total: Int)
 
@@ -183,16 +180,16 @@ class NetworkConfig internal constructor(context: Context, private val probe: Si
         choiceState.value = choice
     }
 
-    /** 把 text 加进节点列表、马上测一次；不是 IPv4 地址、已经在列表里时不加 */
-    fun addNode(text: String): NodeAdding {
-        val address = ipv4(text) ?: return NodeAdding.NotIpv4
-        if (address in addressesState.value) return NodeAdding.Listed
+    /** 把 text 加进节点列表、马上测一次；不是 IPv4 地址、已经在列表里时不加，返回给用户看的原因 */
+    fun addNode(text: String): String? {
+        val address = ipv4(text) ?: return "不是 IPv4 地址"
+        if (address in addressesState.value) return "已经在列表里了"
         saveNodes(addressesState.value + address)
         scope.launch {
             measure(listOf(address))
             pickBest()
         }
-        return NodeAdding.Added
+        return null
     }
 
     /**
