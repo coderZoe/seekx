@@ -40,8 +40,8 @@ class ImageHost internal constructor(
 ) {
     private val storedKeys = ImageHostKeys(context)
 
-    /** 第一次用到时才从本机读取，解密要用系统密钥库，不放在 app 启动时。值为 null 表示这个账号还没授权 */
-    private val keys = mutableMapOf<Long, String?>()
+    /** 读出来过的密钥，第一次用到时才从本机读：解密要用系统密钥库，不放在 app 启动时 */
+    private val keys = mutableMapOf<Long, String>()
 
     /** 换了账号时看本机有没有存这个账号的密钥，只看有没有、不解密 */
     private val authorizedState = AccountState(sessionStore, scope) { who -> who.uid?.let(storedKeys::has) ?: false }
@@ -103,28 +103,34 @@ class ImageHost internal constructor(
 
     /** 带上当前账号的密钥发给图床，读回答：做成了返回结果，没有能用的密钥或被图床拒绝时记成没授权，被拒时把图床的原因交给用户 */
     private suspend fun <T> call(request: Request.Builder, parse: (Int, String) -> ImageHostReply<T>): T {
-        val current = currentKey() ?: unauthorized()
+        val owner = sessionStore.identity
+        val current = currentKey(owner) ?: unauthorized(owner)
         val sent = request.header(NodeSeek.IMAGE_KEY_HEADER, current).header("Accept", JSON_TYPE).build()
         val (code, text) = api.call(sent) { it.code to it.body.string() }
         return when (val reply = parse(code, text)) {
             is ImageHostReply.Done -> reply.value
-            ImageHostReply.LoginExpired -> unauthorized()
+            ImageHostReply.LoginExpired -> {
+                forgetKey(owner)
+                unauthorized(owner)
+            }
             is ImageHostReply.Refused -> throw ImageError(reply.reason)
         }
     }
 
-    private fun currentKey(): String? {
-        val uid = sessionStore.identity.uid ?: return null
-        return keys.getOrPut(uid) { storedKeys.get(uid) }
+    private fun currentKey(owner: Identity): String? {
+        val uid = owner.uid ?: return null
+        return keys[uid] ?: storedKeys.get(uid)?.also { keys[uid] = it }
     }
 
-    /** 当前账号没有能用的密钥（没存、解不开或被图床拒绝）：清掉它、记成没授权，下次上传或管理前重新授权 */
-    private fun unauthorized(): Nothing {
-        val owner = sessionStore.identity
-        owner.uid?.let { uid ->
-            keys[uid] = null
-            storedKeys.remove(uid)
-        }
+    /** 图床不认 owner 的密钥了，不再留着 */
+    private fun forgetKey(owner: Identity) {
+        val uid = owner.uid ?: return
+        keys.remove(uid)
+        storedKeys.remove(uid)
+    }
+
+    /** owner 没有能用的密钥（没存、这次读不出或被图床拒绝）：记成没授权，下次上传或管理前重新授权 */
+    private fun unauthorized(owner: Identity): Nothing {
         authorizedState.update(owner) { false }
         throw ImageLoginRequired()
     }

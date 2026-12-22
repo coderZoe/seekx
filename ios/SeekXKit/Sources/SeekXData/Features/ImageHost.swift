@@ -19,8 +19,8 @@ public final class ImageHost: ObservableObject {
 
     private let site: SiteClient
     private let sessionStore: SessionStore
-    /// 第一次用到时才从钥匙串读出来；值为 nil 表示这个账号还没授权
-    private var keys: [Int: String?] = [:]
+    /// 读出来过的密钥，第一次用到时才从钥匙串读
+    private var keys: [Int: String] = [:]
 
     init(site: SiteClient, sessionStore: SessionStore) {
         self.site = site
@@ -99,33 +99,39 @@ public final class ImageHost: ObservableObject {
 
     /// 带上当前账号的密钥发给图床，读回答：做成了返回结果；没有能用的密钥或被图床说登录失效时记成没授权，被拒时把图床的原因交给用户
     private func call<T>(_ request: URLRequest, parse: (Int, String) throws -> ImageHostReply<T>) async throws -> T {
-        guard let key = currentKey() else { throw unauthorized() }
+        let owner = sessionStore.identity
+        guard let key = currentKey(owner) else { throw unauthorized(owner) }
         var request = request
         request.setValue(key, forHTTPHeaderField: NodeSeek.imageKeyHeader)
         request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
         let reply = try await site.outside(request)
         switch try parse(reply.code, reply.text) {
         case .done(let value): return value
-        case .loginExpired: throw unauthorized()
+        case .loginExpired:
+            forgetKey(owner)
+            throw unauthorized(owner)
         case .refused(let reason): throw DataError.image(reason)
         }
     }
 
-    private func currentKey() -> String? {
-        guard let uid = sessionStore.identity.uid else { return nil }
+    private func currentKey(_ owner: Identity) -> String? {
+        guard let uid = owner.uid else { return nil }
         if let known = keys[uid] { return known }
         let stored = imageKeys.get(uid)
         keys[uid] = stored
         return stored
     }
 
-    /// 当前账号没有能用的密钥（没存、读不出或被图床拒绝）：清掉它、记成没授权，下次上传或管理前重新授权
-    private func unauthorized() -> DataError {
-        if let uid = sessionStore.identity.uid {
-            keys[uid] = .some(nil)
-            imageKeys.remove(uid)
-        }
-        authorized = false
+    /// 图床不认 owner 的密钥了，不再留着
+    private func forgetKey(_ owner: Identity) {
+        guard let uid = owner.uid else { return }
+        keys[uid] = nil
+        imageKeys.remove(uid)
+    }
+
+    /// owner 没有能用的密钥（没存、这次读不出或被图床拒绝）：记成没授权，下次上传或管理前重新授权
+    private func unauthorized(_ owner: Identity) -> DataError {
+        if sessionStore.identity == owner { authorized = false }
         return .imageLoginRequired
     }
 
