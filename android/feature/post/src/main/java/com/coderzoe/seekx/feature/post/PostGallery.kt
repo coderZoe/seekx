@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import com.coderzoe.seekx.data.BlockList
@@ -24,7 +25,9 @@ internal data class ImageAt(val floor: Int?, val url: String) {
 @Composable
 internal fun PostGallery(feed: PostFeed, blocks: BlockList, folding: Boolean, onlyOp: Boolean, at: ImageAt, onDismiss: () -> Unit) {
     val visibility = remember(blocks, folding, feed.content.unfolded) { FloorVisibility(blocks, folding, feed.content.unfolded) }
-    val images = remember(feed.content, visibility, onlyOp) { galleryImages(feed.content, visibility, onlyOp) }
+    /** 看的时候前面又接上了几页，那几页的图不算进来，正看着的还是第几张不变 */
+    val from = rememberSaveable { feed.content.comments.firstOrNull()?.floor ?: 0 }
+    val images = remember(feed.content, visibility, onlyOp) { galleryImages(feed.content, visibility, onlyOp, from) }
     val start = remember { images.indexOfFirst { it.url == at.url && (at.floor == null || it.floor == at.floor) } }
     var emptyPages by remember { mutableIntStateOf(0) }
     LaunchedEffect(images.size) { emptyPages = 0 }

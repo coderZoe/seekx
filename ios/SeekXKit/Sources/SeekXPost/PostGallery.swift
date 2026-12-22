@@ -18,9 +18,19 @@ struct PostGallery: View {
     let at: ImageAt
     /// 往后取了几页还没有新图
     @State private var emptyPages = 0
+    /// 打开时列表最前面是哪一层。看的时候前面又接上了几页，那几页的图不算进来，正看着的还是第几张不变
+    @State private var from: Int
+
+    init(feed: PostFeed, visibility: FloorVisibility, onlyOp: Bool, at: ImageAt) {
+        self.feed = feed
+        self.visibility = visibility
+        self.onlyOp = onlyOp
+        self.at = at
+        _from = State(initialValue: feed.content.comments.first?.floor ?? 0)
+    }
 
     var body: some View {
-        let images = galleryImages(feed.content, visibility: visibility, onlyOp: onlyOp)
+        let images = galleryImages(feed.content, visibility: visibility, onlyOp: onlyOp, from: from)
         if let start = images.firstIndex(where: { $0.url == at.url && (at.floor == nil || $0.floor == at.floor) }) {
             ImageViewer(urls: images.map(\.url), start: start, loadingMore: feed.loading) {
                 guard emptyPages < galleryEmptyPages, feed.canLoadNext else { return }

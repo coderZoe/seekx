@@ -161,10 +161,10 @@ struct FloorImage: Equatable {
     let url: String
 }
 
-/// 列表里显示着的楼层里的图片，不含表情，按楼层从上到下；只看楼主时只有楼主的。热门回复在下面的楼层里也有，按楼层只算一次
-func galleryImages(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool) -> [FloorImage] {
+/// 列表里显示着的楼层里的图片，从第 from 层开始，不含表情，按楼层从上到下；只看楼主时只有楼主的。热门回复在下面的楼层里也有，按楼层只算一次
+func galleryImages(_ content: PostContent, visibility: FloorVisibility, onlyOp: Bool, from: Int) -> [FloorImage] {
     content.comments
-        .filter { visibility.open($0) && (!onlyOp || $0.author.isOp) }
+        .filter { $0.floor >= from && visibility.open($0) && (!onlyOp || $0.author.isOp) }
         .flatMap { comment in comment.body.images.map { FloorImage(floor: comment.floor, url: $0.url) } }
 }
 

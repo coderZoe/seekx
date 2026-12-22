@@ -171,9 +171,9 @@ private fun allRows(content: PostContent, visibility: FloorVisibility, onlyOp: B
 /** 帖子里的一张图：在第 floor 层，url 是图的地址 */
 internal data class FloorImage(val floor: Int, val url: String)
 
-/** 列表里显示着的楼层里的图片，不含表情，按楼层从上到下；只看楼主时只有楼主的。热门回复在下面的楼层里也有，按楼层只算一次 */
-internal fun galleryImages(content: PostContent, visibility: FloorVisibility, onlyOp: Boolean): List<FloorImage> =
-    content.comments.filter { visibility.open(it) && it.shownWhen(onlyOp) }.flatMap { comment -> comment.body.images.map { FloorImage(comment.floor, it.url) } }
+/** 列表里显示着的楼层里的图片，从第 from 层开始，不含表情，按楼层从上到下；只看楼主时只有楼主的。热门回复在下面的楼层里也有，按楼层只算一次 */
+internal fun galleryImages(content: PostContent, visibility: FloorVisibility, onlyOp: Boolean, from: Int): List<FloorImage> =
+    content.comments.filter { it.floor >= from && visibility.open(it) && it.shownWhen(onlyOp) }.flatMap { comment -> comment.body.images.map { FloorImage(comment.floor, it.url) } }
 
 /** 一层楼的行：屏蔽的人的楼层先是折着的那一行，没点开就只有这一行；楼层下面的回复照 visibility 不显示或折着 */
 private fun MutableList<PostRow>.addFloor(
