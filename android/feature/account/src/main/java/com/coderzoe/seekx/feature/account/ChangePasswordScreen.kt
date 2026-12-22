@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,16 +22,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.coderzoe.seekx.core.NodeSeek
 import com.coderzoe.seekx.data.BoundEmail
 import com.coderzoe.seekx.data.Forum
-import com.coderzoe.seekx.ui.BackButton
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListLoading
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.PasswordField
 import com.coderzoe.seekx.ui.Segmented
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.destructive
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.pageWidth
 import kotlinx.coroutines.flow.StateFlow
 
@@ -47,18 +43,7 @@ fun ChangePasswordScreen(forum: Forum, onBack: () -> Unit) {
     val email by vm.email.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("修改密码") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("修改密码", onBack, scroll, vm.toasts) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(scroll).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

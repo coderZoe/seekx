@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,24 +33,21 @@ import com.coderzoe.seekx.data.ConnectionMode
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.SiteStatus
 import com.coderzoe.seekx.ui.ArcSpinner
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GROUP_CARD_MARGIN
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.SettingDivider
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.destructive
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.noticeTile
 import com.coderzoe.seekx.ui.onNoticeTile
 import com.coderzoe.seekx.ui.onNoticeTileVariant
 import com.coderzoe.seekx.ui.pageWidth
-import com.coderzoe.seekx.ui.SettingFocus
-import com.coderzoe.seekx.ui.SettingFocusRequest
 
 /** 第一张卡离标题栏多远，和 Telegram、邮箱这些设置页一样 */
 private val TOP_GAP = 12.dp
@@ -77,18 +73,7 @@ fun NetworkScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenCloudf
     val toasts = remember { ToastState() }
     val checking = sites.values.any { it == SiteStatus.Checking }
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("网络配置") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("网络配置", onBack, scroll, toasts) { padding ->
         SettingFocus(focus?.let(::SettingFocusRequest)) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (mode == ConnectionMode.Direct && proxied) ProxyBanner(Modifier.padding(top = 8.dp, bottom = GROUP_CARD_GAP)) else Spacer(Modifier.height(TOP_GAP))

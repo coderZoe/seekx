@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,10 +37,10 @@ import com.coderzoe.seekx.core.SiteUser
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.Rulings
 import com.coderzoe.seekx.data.userMessage
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.CardAnchor
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.LoadMoreNearEnd
 import com.coderzoe.seekx.ui.LoadMoreWhenShown
@@ -53,9 +52,6 @@ import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.Skeleton
 import com.coderzoe.seekx.ui.TEXT_ANCHOR_SHAPE
 import com.coderzoe.seekx.ui.TextBone
-import com.coderzoe.seekx.ui.ToastHost
-import com.coderzoe.seekx.ui.TopBar
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.nameOrUid
 import com.coderzoe.seekx.ui.openUserOnClick
 import com.coderzoe.seekx.ui.pageWidth
@@ -85,18 +81,7 @@ fun RulingsScreen(
     val labelWidth = labelWidth(MaterialTheme.typography.bodyMedium)
 
     val toasts = rememberToastState()
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("管理记录") },
-                navigation = { BackButton(onBack) },
-                lined = state.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("管理记录", onBack, state, toasts) { padding ->
         RefreshBox(refreshing = list.refreshing, onRefresh = { list.refresh(toasts) }, modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),

@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -23,14 +20,12 @@ import com.coderzoe.seekx.data.BoundEmail
 import com.coderzoe.seekx.data.BoundTelegram
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.TwoFactor
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.LineIcon
 import com.coderzoe.seekx.ui.SettingDivider
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
-import com.coderzoe.seekx.ui.groupedBackground
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -50,17 +45,7 @@ fun AccountSecurityScreen(
     val email by vm.email.collectAsStateWithLifecycle()
     val telegram by vm.telegram.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("账号与安全") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("账号与安全", onBack, scroll) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             GroupCard(Modifier.padding(top = 12.dp)) {
                 ValueRow("修改密码", null, icon = { LineIcon(painterResource(R.drawable.ic_line_vpn_key)) }, onClick = onOpenPassword)

@@ -16,8 +16,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,16 +27,14 @@ import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.HostCheck
 import com.coderzoe.seekx.data.SiteStatus
 import com.coderzoe.seekx.data.StepResult
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupTitle
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.SETTING_ICON_SIZE
 import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.SettingRow
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.gained
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.onAccent
 
 private val MARK_SIZE = 22.dp
@@ -51,17 +47,7 @@ fun SiteCheckScreen(forum: Forum, site: CheckedSite, onBack: () -> Unit) {
     val hosts = (sites.getValue(site) as? SiteStatus.Checked)?.hosts.orEmpty()
     val scroll = rememberScrollState()
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text(site.label) },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage(site.label, onBack, scroll) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             hosts.forEach { HostSteps(it) }
             Spacer(Modifier.height(16.dp))

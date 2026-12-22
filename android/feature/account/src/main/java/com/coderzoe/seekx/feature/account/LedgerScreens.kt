@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,11 +43,11 @@ import com.coderzoe.seekx.data.Wallet
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.Avatar
 import com.coderzoe.seekx.ui.AvatarBone
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.CardAnchor
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupRow
 import com.coderzoe.seekx.ui.GroupTitle
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.LoadMoreNearEnd
 import com.coderzoe.seekx.ui.LoadMoreWhenShown
@@ -58,15 +57,12 @@ import com.coderzoe.seekx.ui.R as UiR
 import com.coderzoe.seekx.ui.RefreshBox
 import com.coderzoe.seekx.ui.Skeleton
 import com.coderzoe.seekx.ui.TextBone
-import com.coderzoe.seekx.ui.ToastHost
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.accentTile
 import com.coderzoe.seekx.ui.amberAccent
 import com.coderzoe.seekx.ui.amount
 import com.coderzoe.seekx.ui.clockTime
 import com.coderzoe.seekx.ui.dayTitle
 import com.coderzoe.seekx.ui.gained
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.openUserOnClick
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.rememberToastState
@@ -157,18 +153,7 @@ private fun <T> LedgerPage(
     val state = rememberLazyListState()
     val toasts = rememberToastState()
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text(title) },
-                navigation = { BackButton(onBack) },
-                lined = state.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage(title, onBack, state, toasts) { padding ->
         RefreshBox(refreshing = list.refreshing, onRefresh = { list.refresh(toasts) }, modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),

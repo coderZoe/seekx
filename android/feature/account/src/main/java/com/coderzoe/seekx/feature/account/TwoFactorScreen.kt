@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,27 +46,24 @@ import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.TwoFactor
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.Alert
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.ButtonSize
 import com.coderzoe.seekx.ui.CapsuleButton
 import com.coderzoe.seekx.ui.DialogAction
 import com.coderzoe.seekx.ui.GROUP_CARD_MARGIN
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListLoading
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.PasswordField
 import com.coderzoe.seekx.ui.PlainTextButton
 import com.coderzoe.seekx.ui.QrCode
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.accentTile
 import com.coderzoe.seekx.ui.destructiveButton
 import com.coderzoe.seekx.ui.greenAccent
 import com.coderzoe.seekx.ui.greyAccent
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.rememberCopyText
@@ -91,18 +87,7 @@ fun TwoFactorScreen(forum: Forum, onBack: () -> Unit) {
     val scroll = rememberScrollState()
     var confirmingOff by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("两步验证") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("两步验证", onBack, scroll, vm.toasts) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,

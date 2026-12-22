@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -40,7 +39,6 @@ import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.Invites
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.Alert
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.Bone
 import com.coderzoe.seekx.ui.ButtonSize
 import com.coderzoe.seekx.ui.CapsuleButton
@@ -48,6 +46,7 @@ import com.coderzoe.seekx.ui.DialogAction
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupRow
 import com.coderzoe.seekx.ui.GroupTitle
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.LoadMoreWhenShown
 import com.coderzoe.seekx.ui.PagedList
@@ -60,16 +59,13 @@ import com.coderzoe.seekx.ui.Tag
 import com.coderzoe.seekx.ui.TagBone
 import com.coderzoe.seekx.ui.TextBone
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.accentTile
 import com.coderzoe.seekx.ui.available
 import com.coderzoe.seekx.ui.clockTime
 import com.coderzoe.seekx.ui.dayTitle
 import com.coderzoe.seekx.ui.fill
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.localDay
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.pagedItems
@@ -94,18 +90,7 @@ fun InviteScreen(forum: Forum, onBack: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf<InvitePayment?>(null) }
     val state = rememberLazyListState()
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("邀请好友") },
-                navigation = { BackButton(onBack) },
-                lined = state.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("邀请好友", onBack, state, vm.toasts) { padding ->
         RefreshBox(refreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),

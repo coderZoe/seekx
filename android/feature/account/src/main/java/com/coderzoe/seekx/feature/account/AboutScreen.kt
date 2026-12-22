@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,24 +30,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.ui.ArcSpinner
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ProgressBar
 import com.coderzoe.seekx.ui.SeekXLogo
 import com.coderzoe.seekx.ui.SettingDivider
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
-import com.coderzoe.seekx.ui.TopBar
+import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.ValueRow
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.rememberToastState
 import com.coderzoe.seekx.ui.tryStart
-import com.coderzoe.seekx.ui.SettingFocus
-import com.coderzoe.seekx.ui.SettingFocusRequest
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -110,7 +107,7 @@ fun AboutScreen(
         }
     }
     SettingFocus(focus?.let(::SettingFocusRequest)) {
-        IntroPage("关于", onBack, snackbar = { ToastHost(toasts) }) {
+        IntroPage("关于", onBack, toasts) {
             IntroCard(
                 hero = {
                     SeekXLogo(Modifier.size(LOGO_WIDTH, LOGO_HEIGHT))
@@ -163,20 +160,9 @@ private fun UpdateRow(state: UpdateState, onClick: () -> Unit) {
 
 /** 关于页和关于 NodeSeek 页的样子：卡片从上往下排，页脚跟在最后一张卡片下面 */
 @Composable
-internal fun IntroPage(title: String, onBack: () -> Unit, snackbar: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun IntroPage(title: String, onBack: () -> Unit, toasts: ToastState, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text(title) },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = snackbar,
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage(title, onBack, scroll, toasts) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(top = GROUP_CARD_GAP),
             horizontalAlignment = Alignment.CenterHorizontally,

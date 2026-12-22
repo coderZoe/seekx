@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -34,14 +33,11 @@ import com.coderzoe.seekx.core.LotteryDraw
 import com.coderzoe.seekx.core.NodeSeek
 import com.coderzoe.seekx.editor.LotteryFields
 import com.coderzoe.seekx.editor.rememberLotteryForm
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.ButtonSize
 import com.coderzoe.seekx.ui.CapsuleButton
 import com.coderzoe.seekx.ui.GroupCard
-import com.coderzoe.seekx.ui.ToastHost
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.rememberCopyText
@@ -58,18 +54,7 @@ fun LotteryMakerScreen(onBack: () -> Unit) {
     val toasts = remember { ToastState() }
     val copy = rememberCopyText(toasts::show)
     val scroll = rememberScrollState()
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("幸运抽奖") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("幸运抽奖", onBack, scroll, toasts) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.pageWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LotteryFields(form)

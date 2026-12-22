@@ -15,12 +15,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -43,29 +41,28 @@ import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.Avatar
 import com.coderzoe.seekx.ui.AvatarBone
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.ButtonSize
 import com.coderzoe.seekx.ui.CapsuleButton
 import com.coderzoe.seekx.ui.GROUP_CARD_MARGIN
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupRow
 import com.coderzoe.seekx.ui.GroupTitle
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.LoadMoreWhenShown
 import com.coderzoe.seekx.ui.PagedList
 import com.coderzoe.seekx.ui.PagingStatus
 import com.coderzoe.seekx.ui.RefreshBox
 import com.coderzoe.seekx.ui.Segmented
+import com.coderzoe.seekx.ui.SettingFocus
+import com.coderzoe.seekx.ui.SettingFocusRequest
 import com.coderzoe.seekx.ui.SettingRow
 import com.coderzoe.seekx.ui.Skeleton
 import com.coderzoe.seekx.ui.TextBone
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.boardPlace
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.nameOrUid
 import com.coderzoe.seekx.ui.noticeTile
 import com.coderzoe.seekx.ui.onNoticeTile
@@ -73,8 +70,6 @@ import com.coderzoe.seekx.ui.pageWidth
 import com.coderzoe.seekx.ui.pagedItems
 import com.coderzoe.seekx.ui.rememberNumberWidth
 import com.coderzoe.seekx.ui.softButton
-import com.coderzoe.seekx.ui.SettingFocus
-import com.coderzoe.seekx.ui.SettingFocusRequest
 import kotlinx.coroutines.CoroutineScope
 
 private val BOARD_AVATAR = 34.dp
@@ -109,18 +104,7 @@ fun CheckInScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenProfil
     // 名次格的宽度：放得下已经列出的最后一名
     val placeWidth = rememberNumberWidth(vm.list.items.size, placeStyle).coerceAtLeast(PLACE_MIN_WIDTH)
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("签到") },
-                navigation = { BackButton(onBack) },
-                lined = state.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("签到", onBack, state, vm.toasts) { padding ->
         SettingFocus(focus?.let(::SettingFocusRequest)) {
             val width = Modifier.pageWidth()
             RefreshBox(refreshing = vm.list.refreshing, onRefresh = { vm.list.refresh(vm.toasts) }, modifier = Modifier.padding(padding).fillMaxSize()) {

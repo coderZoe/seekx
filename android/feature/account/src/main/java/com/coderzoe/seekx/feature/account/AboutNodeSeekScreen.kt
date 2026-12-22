@@ -22,7 +22,6 @@ import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.PostTarget
 import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.openOrToast
 import com.coderzoe.seekx.ui.rememberToastState
@@ -43,7 +42,7 @@ fun AboutNodeSeekScreen(onBack: () -> Unit, onOpenPost: (PostTarget) -> Unit) {
     val context = LocalContext.current
     val toasts = rememberToastState()
     val intro = NodeSeek.INTRO
-    IntroPage("关于 NodeSeek", onBack, snackbar = { ToastHost(toasts) }) {
+    IntroPage("关于 NodeSeek", onBack, toasts) {
         IntroCard(
             hero = {
                 Box(Modifier.size(ICON_TILE).clip(ICON_TILE_SHAPE).background(MaterialTheme.colorScheme.siteIconTile), contentAlignment = Alignment.Center) {

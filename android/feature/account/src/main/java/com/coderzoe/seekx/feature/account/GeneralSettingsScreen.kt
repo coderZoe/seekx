@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,9 +23,9 @@ import com.coderzoe.seekx.data.ChosenSections
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.HomeSections
 import com.coderzoe.seekx.data.userMessage
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupTitle
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.Segmented
 import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.SettingFocus
@@ -37,11 +34,8 @@ import com.coderzoe.seekx.ui.SettingRow
 import com.coderzoe.seekx.ui.SettingStatus
 import com.coderzoe.seekx.ui.SwitchRow
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
-import com.coderzoe.seekx.ui.groupedBackground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -76,18 +70,7 @@ fun GeneralSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit) {
 
     LaunchedEffect(uid) { if (uid != null) vm.ensure() }
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("通用设置") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("通用设置", onBack, scroll, vm.toasts) { padding ->
         SettingFocus(focus?.let(::SettingFocusRequest)) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(TOP_GAP))

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,13 +49,13 @@ import com.coderzoe.seekx.data.Lotteries
 import com.coderzoe.seekx.data.LotteryResult
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.Avatar
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.Bone
 import com.coderzoe.seekx.ui.ButtonSize
 import com.coderzoe.seekx.ui.CapsuleButton
 import com.coderzoe.seekx.ui.GroupCard
 import com.coderzoe.seekx.ui.GroupRow
 import com.coderzoe.seekx.ui.GroupTitle
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.PlainTextButton
 import com.coderzoe.seekx.ui.PostTarget
 import com.coderzoe.seekx.ui.SettingDivider
@@ -65,13 +64,10 @@ import com.coderzoe.seekx.ui.Tag
 import com.coderzoe.seekx.ui.TagSize
 import com.coderzoe.seekx.ui.TextBone
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.awardTile
 import com.coderzoe.seekx.ui.fill
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.lotteryRank
 import com.coderzoe.seekx.ui.nameOrUid
@@ -105,13 +101,7 @@ fun LotteryScreen(forum: Forum, draw: LotteryDraw, onBack: () -> Unit, onOpenPos
     val scheme = MaterialTheme.colorScheme
     val rankWidth = rememberNumberWidth(draw.count, rankStyle).coerceAtLeast(RANK_MIN_WIDTH)
     val listState = rememberLazyListState()
-    Scaffold(
-        topBar = {
-            TopBar(title = { Text("抽奖") }, navigation = { BackButton(onBack) }, lined = listState.canScrollBackward, color = scheme.groupedBackground)
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = scheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("抽奖", onBack, listState, vm.toasts) { padding ->
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             state = listState,

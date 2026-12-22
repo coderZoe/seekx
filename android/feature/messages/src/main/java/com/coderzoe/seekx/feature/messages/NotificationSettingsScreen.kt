@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,16 +18,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coderzoe.seekx.data.BoundTelegram
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.InboxKind
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.SettingDivider
-import com.coderzoe.seekx.ui.SwitchRow
-import com.coderzoe.seekx.ui.TopBar
-import com.coderzoe.seekx.ui.ValueRow
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.SettingFocus
 import com.coderzoe.seekx.ui.SettingFocusRequest
+import com.coderzoe.seekx.ui.SwitchRow
+import com.coderzoe.seekx.ui.ValueRow
 
 /**
  * 消息通知的设置：通知整个被关掉时最上面一条提示；每种消息一个开关，关掉的那种不发；
@@ -47,17 +42,7 @@ fun NotificationSettingsScreen(forum: Forum, focus: String?, onBack: () -> Unit,
 
     LaunchedEffect(Unit) { forum.accountSecurity.ensureTelegram() }
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("消息通知") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("消息通知", onBack, scroll) { padding ->
         SettingFocus(focus?.let(::SettingFocusRequest)) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (allowed) {

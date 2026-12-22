@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,22 +42,19 @@ import com.coderzoe.seekx.data.BoundTelegram
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.userMessage
 import com.coderzoe.seekx.ui.ActionSheet
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.BottomPanel
 import com.coderzoe.seekx.ui.DialogAction
 import com.coderzoe.seekx.ui.GROUP_CARD_GAP
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListLoading
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.PlainIconButton
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.destructive
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.pageWidth
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -84,18 +80,7 @@ fun TelegramScreen(forum: Forum, onBack: () -> Unit) {
     var confirmingUnbind by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("Telegram") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("Telegram", onBack, scroll, vm.toasts) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.pageWidth().padding(horizontal = 16.dp)
             when (val state = telegram) {

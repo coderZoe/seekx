@@ -13,9 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,14 +26,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.ProxyKind
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.FormField
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.LocalAppToasts
 import com.coderzoe.seekx.ui.PasswordField
 import com.coderzoe.seekx.ui.Segmented
 import com.coderzoe.seekx.ui.Toast
-import com.coderzoe.seekx.ui.TopBar
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.pageWidth
 
 private val FIELD_GAP = 10.dp
@@ -68,17 +63,7 @@ fun ProxyServerScreen(forum: Forum, onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text("代理服务器") },
-                navigation = { BackButton(onBack) },
-                lined = scroll.canScrollBackward,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+    GroupedPage("代理服务器", onBack, scroll) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(scroll).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

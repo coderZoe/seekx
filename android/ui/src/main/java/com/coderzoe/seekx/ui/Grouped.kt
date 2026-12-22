@@ -2,7 +2,9 @@ package com.coderzoe.seekx.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,13 +12,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -34,6 +37,18 @@ val GROUP_CARD_MARGIN = 16.dp
 
 /** 分组列表里两张没有小标题的卡上下隔多远 */
 val GROUP_CARD_GAP = 16.dp
+
+/** 灰底、上面排着白卡的一页（设置、记录这些）：标题栏左边返回、中间标题，scroll 滚下去后标题栏下面有分界线；toasts 是这一页的提示 */
+@Composable
+fun GroupedPage(title: String, onBack: () -> Unit, scroll: ScrollableState, toasts: ToastState? = null, content: @Composable (PaddingValues) -> Unit) {
+    val background = MaterialTheme.colorScheme.groupedBackground
+    Scaffold(
+        topBar = { TopBar(title = { Text(title) }, navigation = { BackButton(onBack) }, lined = scroll.canScrollBackward, color = background) },
+        snackbarHost = { toasts?.let { ToastHost(it) } },
+        containerColor = background,
+        content = content,
+    )
+}
 
 /** 灰底上的一张白卡 */
 @Composable

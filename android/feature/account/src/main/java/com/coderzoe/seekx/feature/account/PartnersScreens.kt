@@ -2,6 +2,7 @@ package com.coderzoe.seekx.feature.account
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,8 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,19 +53,16 @@ import com.coderzoe.seekx.core.Provider
 import com.coderzoe.seekx.core.ProvidersPage
 import com.coderzoe.seekx.data.Forum
 import com.coderzoe.seekx.data.userMessage
-import com.coderzoe.seekx.ui.BackButton
 import com.coderzoe.seekx.ui.ContentContext
 import com.coderzoe.seekx.ui.GroupCard
+import com.coderzoe.seekx.ui.GroupedPage
 import com.coderzoe.seekx.ui.ListLoading
 import com.coderzoe.seekx.ui.ListNote
 import com.coderzoe.seekx.ui.PostTarget
 import com.coderzoe.seekx.ui.R as UiR
 import com.coderzoe.seekx.ui.RichText
-import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.ToastState
-import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.Work
-import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.hairline
 import com.coderzoe.seekx.ui.logoTile
 import com.coderzoe.seekx.ui.onLogoTile
@@ -93,7 +90,7 @@ fun ProvidersScreen(forum: Forum, onBack: () -> Unit, onOpenProfile: (uid: Long,
     val vm: PartnerPageViewModel<ProvidersPage> = viewModel { PartnerPageViewModel(forum.partners::providers) }
     val links = rememberNoteLinks(vm.toasts, onOpenPost, onOpenProfile)
     val grid = rememberLazyGridState()
-    PartnerPage("合作商家", vm, grid.canScrollBackward, onBack) { page ->
+    PartnerPage("合作商家", vm, grid, onBack) { page ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(PROVIDER_MIN_WIDTH),
             modifier = Modifier.pageWidth().fillMaxSize(),
@@ -115,7 +112,7 @@ fun FriendsScreen(forum: Forum, onBack: () -> Unit, onOpenProfile: (uid: Long, n
     val context = LocalContext.current
     val links = rememberNoteLinks(vm.toasts, onOpenPost, onOpenProfile)
     val scroll = rememberScrollState()
-    PartnerPage("友站链接", vm, scroll.canScrollBackward, onBack) { page ->
+    PartnerPage("友站链接", vm, scroll, onBack) { page ->
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 12.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             GroupCard {
                 page.sites.forEachIndexed { index, site ->
@@ -151,21 +148,10 @@ internal class PartnerPageViewModel<T>(private val fetch: suspend () -> T) : Vie
     }
 }
 
-/** 两页共用的外框：标题栏，取到后是 content，取到前转圈，取不到时写原因 */
+/** 两页共用的内容：取到后是 content，取到前转圈，取不到时写原因 */
 @Composable
-private fun <T> PartnerPage(title: String, vm: PartnerPageViewModel<T>, scrolled: Boolean, onBack: () -> Unit, content: @Composable (T) -> Unit) {
-    Scaffold(
-        topBar = {
-            TopBar(
-                title = { Text(title) },
-                navigation = { BackButton(onBack) },
-                lined = scrolled,
-                color = MaterialTheme.colorScheme.groupedBackground,
-            )
-        },
-        snackbarHost = { ToastHost(vm.toasts) },
-        containerColor = MaterialTheme.colorScheme.groupedBackground,
-    ) { padding ->
+private fun <T> PartnerPage(title: String, vm: PartnerPageViewModel<T>, scroll: ScrollableState, onBack: () -> Unit, content: @Composable (T) -> Unit) {
+    GroupedPage(title, onBack, scroll, vm.toasts) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val page = vm.page
             val failure = vm.failure
