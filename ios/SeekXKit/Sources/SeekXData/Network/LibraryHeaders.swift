@@ -39,12 +39,35 @@ final class LibraryHeaders {
 nonisolated private enum LoopbackRequest {
     /// 系统网络库往请求里加的 Accept-Language；开不了端口、timeout 内没收到时为 nil
     static func acceptLanguage(timeout: TimeInterval) async -> String? {
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
-        guard let listener = try? NWListener(using: parameters) else {
-            Diagnostics.failed("量系统加的请求头", URLError(.cannotConnectToHost, detail: "开不了本机端口"))
+        do {
+            let head = try await withThrowingTaskGroup(of: String.self) { group in
+                group.addTask { try await receiveHead() }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(timeout))
+                    throw URLError(.timedOut, detail: "本机端口没收到请求")
+                }
+                defer { group.cancelAll() }
+                guard let head = try await group.next() else { throw CancellationError() }
+                return head
+            }
+            return head.components(separatedBy: "\r\n").lazy
+                .compactMap { line -> String? in
+                    let parts = line.split(separator: ":", maxSplits: 1)
+                    guard parts.count == 2, parts[0].caseInsensitiveCompare("Accept-Language") == .orderedSame else { return nil }
+                    return parts[1].trimmingCharacters(in: .whitespaces)
+                }
+                .first
+        } catch {
+            Diagnostics.failed("量系统加的请求头", error)
             return nil
         }
+    }
+
+    /// 在本机开一个端口，让系统网络库往那里发一个请求，返回收到的请求头
+    private static func receiveHead() async throws -> String {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let listener = try NWListener(using: parameters)
         defer { listener.cancel() }
         let queue = DispatchQueue(label: "seekx.loopback-request")
         let (ready, readySink) = AsyncStream.makeStream(of: Bool.self)
@@ -66,34 +89,18 @@ nonisolated private enum LoopbackRequest {
         }
         listener.start(queue: queue)
         guard await ready.first(where: { _ in true }) == true, let port = listener.port, let url = URL(string: "http://127.0.0.1:\(port.rawValue)/") else {
-            Diagnostics.failed("量系统加的请求头", URLError(.cannotConnectToHost, detail: "本机端口没开起来"))
-            return nil
+            throw URLError(.cannotConnectToHost, detail: "本机端口没开起来")
         }
-        let session = URLSession(configuration: .ephemeral)
+
+        // 手机设了代理时也不经过它
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [:]
+        let session = URLSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
         let sending = Task { _ = try? await session.data(from: url) }
         defer { sending.cancel() }
-        let head = await withTaskGroup(of: String?.self) { group in
-            group.addTask { await heads.first { _ in true } }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(timeout))
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
-        guard let head else {
-            Diagnostics.failed("量系统加的请求头", URLError(.timedOut, detail: "本机端口没收到请求"))
-            return nil
-        }
-        return head.components(separatedBy: "\r\n").lazy
-            .compactMap { line -> String? in
-                let parts = line.split(separator: ":", maxSplits: 1)
-                guard parts.count == 2, parts[0].caseInsensitiveCompare("Accept-Language") == .orderedSame else { return nil }
-                return parts[1].trimmingCharacters(in: .whitespaces)
-            }
-            .first
+        guard let head = await heads.first(where: { _ in true }) else { throw CancellationError() }
+        return head
     }
 
     /// 读到请求头结束（空行）或者读够上限就交给 done

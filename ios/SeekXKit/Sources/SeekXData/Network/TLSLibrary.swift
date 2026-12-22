@@ -299,11 +299,11 @@ nonisolated extension SeekxFailure {
 }
 
 nonisolated extension URLError {
-    /// 直连出的错：detail 是库给的出错经过，写进说明给日志看
+    /// 自己发请求出的错：detail 是出错的经过，写进说明给日志看
     init(_ code: URLError.Code, url: URL? = nil, detail: String?) {
         var info: [String: Any] = [:]
         if let url { info[NSURLErrorFailingURLErrorKey] = url }
-        if let detail { info[NSLocalizedDescriptionKey] = "直连：\(detail)" }
+        if let detail { info[NSLocalizedDescriptionKey] = detail }
         self.init(code, userInfo: info)
     }
 }
