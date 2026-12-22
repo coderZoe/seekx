@@ -2,14 +2,12 @@ package com.coderzoe.seekx.feature.account
 
 import android.view.ViewGroup
 import android.webkit.WebView
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,11 +54,9 @@ import com.coderzoe.seekx.ui.ValueRow
 import com.coderzoe.seekx.ui.Work
 import com.coderzoe.seekx.ui.destructive
 import com.coderzoe.seekx.ui.pageWidth
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-
-/** "解除绑定"那一行多高，和"我"页的退出登录一样 */
-private val UNBIND_ROW_HEIGHT = 52.dp
 
 /** Telegram 的授权页占窗口高度的多少，填手机号时上面还露出一点原来的页面 */
 private const val AUTH_PAGE_HEIGHT = 0.75f
@@ -74,10 +70,10 @@ private const val UNBOUND_NOTE = "暂未绑定 Telegram，绑定 Telegram 后可
  */
 @Composable
 fun TelegramScreen(forum: Forum, onBack: () -> Unit) {
-    val vm: TelegramViewModel = viewModel { TelegramViewModel(forum.accountSecurity) }
+    val vm: TelegramViewModel = viewModel { TelegramViewModel(forum.accountSecurity, forum.actionScope) }
     val telegram by vm.telegram.collectAsStateWithLifecycle()
     val authPage by vm.authPage.collectAsStateWithLifecycle()
-    var confirmingUnbind by remember { mutableStateOf(false) }
+    var confirmingUnbind by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     GroupedPage("Telegram", onBack, scroll, vm.toasts) { padding ->
@@ -94,17 +90,12 @@ fun TelegramScreen(forum: Forum, onBack: () -> Unit) {
                         textAlign = TextAlign.Center,
                         modifier = width.padding(top = 28.dp),
                     )
-                    PrimaryButton("立即绑定", vm::bind, width.padding(top = 20.dp), working = vm.working.running)
+                    PrimaryButton("立即绑定", vm::bind, width.padding(top = 20.dp), working = vm.binding.running)
                 }
                 is BoundTelegram.Bound -> {
                     GroupCard(Modifier.padding(top = 12.dp)) { ValueRow("Telegram 账号", state.name?.takeIf { it.isNotEmpty() } ?: "已绑定") }
                     GroupCard(Modifier.padding(top = GROUP_CARD_GAP)) {
-                        Box(
-                            Modifier.fillMaxWidth().heightIn(min = UNBIND_ROW_HEIGHT).clickable(enabled = !vm.working.running) { confirmingUnbind = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("解除绑定", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.destructive)
-                        }
+                        ActionRow("解除绑定", MaterialTheme.colorScheme.destructive, enabled = !vm.unbinding.running) { confirmingUnbind = true }
                     }
                 }
             }
@@ -140,12 +131,13 @@ private fun AuthPanel(page: WebView, onClose: () -> Unit) {
     }
 }
 
-/** Telegram 页的数据：进来时还不知道绑没绑就读一次；绑定和解绑同时只做一件，结果用网页的原话提示 */
-internal class TelegramViewModel(private val security: AccountSecurity) : ViewModel() {
+/** Telegram 页的数据：进来时还不知道绑没绑就读一次；绑定要用户在授权页上接着操作，离开页面就结束，解绑离开页面也做完；结果用网页的原话提示 */
+internal class TelegramViewModel(private val security: AccountSecurity, actionScope: CoroutineScope) : ViewModel() {
     val toasts = ToastState()
     val telegram: StateFlow<BoundTelegram> = security.telegram
     val authPage: StateFlow<WebView?> = security.telegramAuthPage
-    val working = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    val binding = Work(viewModelScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
+    val unbinding = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
     init {
         load()
@@ -155,13 +147,13 @@ internal class TelegramViewModel(private val security: AccountSecurity) : ViewMo
         viewModelScope.launch { security.ensureTelegram() }
     }
 
-    fun bind() = working.start {
+    fun bind() = binding.start {
         if (security.bindTelegram()) toasts.show(Toast.done(NodeSeek.TELEGRAM_BOUND))
     }
 
     fun closeAuth() = security.closeTelegramAuth()
 
-    fun unbind() = working.start {
+    fun unbind() = unbinding.start {
         security.unbindTelegram()
         toasts.show(Toast.done(NodeSeek.TELEGRAM_UNBOUND))
     }

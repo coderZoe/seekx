@@ -4,9 +4,6 @@ import SeekXUI
 import SwiftUI
 import WebKit
 
-/// "解除绑定"那一行多高，和"我"页的退出登录一样
-private let unbindRowHeight: CGFloat = 52
-
 /// Telegram 的授权页占窗口高度的多少，填手机号时上面还露出一点原来的页面
 private let authPageHeight: CGFloat = 0.75
 
@@ -109,15 +106,7 @@ public struct TelegramScreen: View {
                         GroupCard { ValueRow("Telegram 账号", value: name.flatMap { $0.isEmpty ? nil : $0 } ?? "已绑定") }
                             .padding(.top, 12)
                         GroupCard {
-                            Button { confirmingUnbind = true } label: {
-                                Text("解除绑定")
-                                    .textStyle(.bodyLarge)
-                                    .foregroundStyle(Theme.destructive)
-                                    .frame(maxWidth: .infinity, minHeight: unbindRowHeight)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.highlight)
-                            .disabled(model.working)
+                            ActionRow("解除绑定", color: Theme.destructive, enabled: !model.working) { confirmingUnbind = true }
                         }
                         .padding(.top, groupCardGap)
                     }
