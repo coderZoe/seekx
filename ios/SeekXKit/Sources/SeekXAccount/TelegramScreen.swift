@@ -64,20 +64,19 @@ final class TelegramModel: ObservableObject {
 /// Telegram 提醒，照网页设置页"联系方式"里的 Telegram：没绑定时是网页的说明和"立即绑定"，
 /// 绑定时 Telegram 的授权页从底部升起，授权完自己收起；绑了以后照邮箱页的"当前邮箱"一行写 Telegram 账号的名字，下面是"解除绑定"，解绑前先确认
 public struct TelegramScreen: View {
-    private let forum: Forum
+    @ObservedObject private var security: AccountSecurity
     private let onBack: () -> Void
     @StateObject private var model: TelegramModel
     @State private var confirmingUnbind = false
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void) {
-        self.forum = forum
+        security = forum.accountSecurity
         self.onBack = onBack
         _model = StateObject(wrappedValue: TelegramModel(security: forum.accountSecurity))
     }
 
     public var body: some View {
-        let security = forum.accountSecurity
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("Telegram").textStyle(.titleLarge)

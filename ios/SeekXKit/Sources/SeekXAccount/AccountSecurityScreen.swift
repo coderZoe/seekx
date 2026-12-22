@@ -6,19 +6,18 @@ import SwiftUI
 /// 账号与安全页：修改密码、两步验证（右边写开没开）一组，邮箱（右边写绑定的邮箱）、Telegram（右边写绑没绑）一组，最近登录一组；
 /// 每次打开都重新取两步验证开没开、重新读绑定的邮箱和 Telegram
 public struct AccountSecurityScreen: View {
-    private let forum: Forum
+    @ObservedObject private var security: AccountSecurity
     private let onBack: () -> Void
     private let onOpen: (AccountEntry) -> Void
     @State private var scrolled = false
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpen: @escaping (AccountEntry) -> Void) {
-        self.forum = forum
+        security = forum.accountSecurity
         self.onBack = onBack
         self.onOpen = onOpen
     }
 
     public var body: some View {
-        let security = forum.accountSecurity
         VStack(spacing: 0) {
             TopBar(lined: scrolled, color: Theme.groupedBackground) {
                 Text("账号与安全").textStyle(.titleLarge)
