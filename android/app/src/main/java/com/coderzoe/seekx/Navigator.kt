@@ -194,9 +194,10 @@ internal class Navigator(private val backStack: NavBackStack<Route>, card: Mutab
         backStack.remove(route)
     }
 
-    /** 把 route 那一页换成帖子页 */
+    /** 把 route 那一页换成帖子页，那一页已经关掉了就不管 */
     fun replaceWithPost(route: Route, target: PostTarget) {
-        backStack[backStack.indexOf(route)] = postRoute(target)
+        val index = backStack.indexOf(route)
+        if (index >= 0) backStack[index] = postRoute(target)
     }
 
     /** 打开帖子，正开着这个帖子时不再叠一层 */
