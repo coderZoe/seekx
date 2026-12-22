@@ -107,7 +107,7 @@ final class IntroductionEditor: ObservableObject {
             do {
                 let next = try await myProfile.save { field.write($0, typed) }
                 self?.loaded = next
-                self?.saved = true
+                if self?.editing == field { self?.saved = true }
                 self?.onToast(.done(NodeSeek.introductionSaved))
             } catch is CancellationError {
             } catch {

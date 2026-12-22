@@ -87,7 +87,7 @@ internal class IntroductionEditor(private val myProfile: MyProfile, scope: Corou
         val typed = text.text.toString()
         sending.start {
             loaded = myProfile.save { field.write(it, typed) }
-            editing = null
+            if (editing == field) editing = null
             onToast(Toast.done(NodeSeek.INTRODUCTION_SAVED))
         }
     }
