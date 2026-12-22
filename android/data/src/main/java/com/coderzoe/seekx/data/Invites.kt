@@ -17,9 +17,7 @@ class Invites internal constructor(private val site: SiteClient, private val ses
     /** 现在能用什么买、各要多少，站点没开放的付法不在里面。同时重新读一次余额：邀请页买的那块写着我有多少、够不够买，要和价格是同一刻的 */
     suspend fun prices(): Map<InvitePayment, Int> {
         sessionStore.requireUser("登录后才能买邀请码")
-        val prices = site.read(NodeSeek.INVITE_PRICES_URL, parse = NodeSeek::parseInvitePrices)
-        wallet.refresh()
-        return prices
+        return wallet.withBalance { site.read(NodeSeek.INVITE_PRICES_URL, parse = NodeSeek::parseInvitePrices) }
     }
 
     /** 买一个邀请码，买了不能退。成功后钱包里的鸡腿或星辰换成买完剩下的数，站点拒绝时抛出 SiteRefusal */

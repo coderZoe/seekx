@@ -19,12 +19,10 @@ public final class Invites {
         return try await site.read(NodeSeek.inviteCodesUrl(number)) { try NodeSeek.parseInviteCodes($0, page: number) }
     }
 
-    /// 现在能用什么买、各要多少，站点没开放的付法不在里面。同时重新读一次余额：邀请页买的那块写着我有多少、够不够买，要和价格是同一刻的
+    /// 现在能用什么买、各要多少，站点没开放的付法不在里面。同时重新读一次余额（`Wallet.withBalance`）：邀请页买的那块写着我有多少、够不够买，要和价格是同一刻的
     public func prices() async throws -> [InvitePayment: Int] {
         _ = try sessionStore.requireUser("登录后才能买邀请码")
-        let prices = try await site.read(NodeSeek.invitePricesUrl) { try NodeSeek.parseInvitePrices($0) }
-        try await wallet.refresh()
-        return prices
+        return try await wallet.withBalance { try await site.read(NodeSeek.invitePricesUrl) { try NodeSeek.parseInvitePrices($0) } }
     }
 
     /// 买一个邀请码，买了不能退。成功后钱包里的鸡腿或星辰换成买完剩下的数，站点拒绝时抛出 `SiteRefusal`

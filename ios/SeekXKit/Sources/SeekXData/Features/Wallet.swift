@@ -29,21 +29,31 @@ public final class Wallet: ObservableObject {
         if owner == sessionStore.identity { adjust { Balance(coin: $0.coin, stardust: $0.stardust - amount) } }
     }
 
-    /// 鸡腿流水的一页，page 是上一页给的 next，第一页为 nil。取第一页时重新读一次余额：记录页最上面的数和列表是同一刻的
+    /// 鸡腿流水的一页，page 是上一页给的 next，第一页为 nil。取第一页时同时重新读一次余额：记录页最上面的数和列表是同一刻的
     public func coins(_ page: Int?) async throws -> ItemsPage<CoinRecord, Int> {
         _ = try sessionStore.requireUser("登录后才能看鸡腿记录")
         let number = page ?? NodeSeek.firstPage
-        let records = try await site.read(NodeSeek.coinRecordsUrl(number)) { try NodeSeek.parseCoinRecords($0, page: number) }
-        if page == nil { try await refresh() }
-        return records
+        func records() async throws -> ItemsPage<CoinRecord, Int> {
+            try await site.read(NodeSeek.coinRecordsUrl(number)) { try NodeSeek.parseCoinRecords($0, page: number) }
+        }
+        return page == nil ? try await withBalance(records) : try await records()
     }
 
-    /// 星辰流水的一页，before 是上一页给的 next，第一页为 nil。取第一页时重新读一次余额，和鸡腿流水一样
+    /// 星辰流水的一页，before 是上一页给的 next，第一页为 nil。取第一页时同时重新读一次余额，和鸡腿流水一样
     public func stardust(_ before: Int?) async throws -> ItemsPage<StardustRecord, Int> {
         let uid = try sessionStore.requireUser("登录后才能看星辰记录").uid
-        let records = try await site.read(NodeSeek.stardustRecordsUrl(uid, before: before)) { try NodeSeek.parseStardustRecords($0) }
-        if before == nil { try await refresh() }
-        return records
+        func records() async throws -> ItemsPage<StardustRecord, Int> {
+            try await site.read(NodeSeek.stardustRecordsUrl(uid, before: before)) { try NodeSeek.parseStardustRecords($0) }
+        }
+        return before == nil ? try await withBalance(records) : try await records()
+    }
+
+    /// 取 read 的同时重新读一次余额，两样都取到才返回：页面上的余额和取到的内容是同一刻的
+    func withBalance<T: Sendable>(_ read: () async throws -> T) async throws -> T {
+        async let balance: Void = refresh()
+        let result = try await read()
+        try await balance
+        return result
     }
 
     /// 站点给了当前账号完整的余额
