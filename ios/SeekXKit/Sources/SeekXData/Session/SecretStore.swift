@@ -95,8 +95,11 @@ nonisolated struct CredentialStore: Sendable {
     }
 
     func save(_ uid: Int, _ credentials: Credentials) {
-        guard let data = try? JSONEncoder().encode(credentials) else { return }
-        secrets.put(entry(uid), String(decoding: data, as: UTF8.self))
+        do {
+            secrets.put(entry(uid), String(decoding: try JSONEncoder().encode(credentials), as: UTF8.self))
+        } catch {
+            Diagnostics.failed("存记住的账号", error)
+        }
     }
 
     func clear(_ uid: Int) {

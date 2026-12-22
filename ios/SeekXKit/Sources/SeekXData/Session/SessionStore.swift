@@ -272,7 +272,11 @@ public final class SessionStore: ObservableObject {
         stored = next
         if session != next.session { session = next.session }
         if accounts != next.shown { accounts = next.shown }
-        if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: accountsKey) }
+        do {
+            defaults.set(try JSONEncoder().encode(next), forKey: accountsKey)
+        } catch {
+            Diagnostics.failed("存记着的账号", error)
+        }
         if session.identity != before.identity { identityFollowers.forEach { $0(session.identity) } }
         if session.user?.uid != before.user?.uid { loginFollowers.forEach { $0(session.user?.uid) } }
     }
