@@ -91,7 +91,7 @@ public struct TableCell: Hashable, Sendable {
     public let header: Bool
 }
 
-/// 一段代码文字：终端输出的颜色和样式来自控制符；别的代码里 token 是站点标出来的词的种类（[CodeHighlight]），没标的为 nil
+/// 一段代码文字：终端输出的颜色和样式来自控制符；别的代码里 token 是站点标出来的词的种类（`CodeHighlight`），没标的为 nil
 public struct CodeRun: Hashable, Sendable {
     public var text: String
     public var rgb: Int?
@@ -110,7 +110,7 @@ public enum Inline: Hashable, Sendable {
     case floorLink(floor: Int)
     /// 引用块里的原文开头的回复标记
     case replyMark(floor: Int)
-    /// 预览里正文的回复标记（"回复"按钮写的 @名字 #楼层），和编辑框里一样显示成回复标签；帖子里的回复标记按 [ReplySection] 分段，没有这个
+    /// 预览里正文的回复标记（"回复"按钮写的 @名字 #楼层），和编辑框里一样显示成回复标签；帖子里的回复标记按 `ReplySection` 分段，没有这个
     case reply(ReplyTarget)
     case sticker(Sticker)
     case lineBreak

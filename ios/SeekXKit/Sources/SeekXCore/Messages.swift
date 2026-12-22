@@ -68,7 +68,7 @@ public enum Notice: Hashable, Sendable {
     }
 }
 
-/// 系统通知。类型由站点写入的固定文字决定，认不出的都是 [Kind.other]，不会丢
+/// 系统通知。类型由站点写入的固定文字决定，认不出的都是 `Kind.other`，不会丢
 public struct SystemNotice: Hashable, Sendable {
     public let id: Int
     public var viewed: Bool
@@ -185,7 +185,7 @@ public struct Chat: Hashable, Sendable {
     public var messages: [ChatMessage]
 }
 
-/// 消息：未读数、评论和 @ 的通知、私信（系统通知也是私信）的地址、请求和解析。站点拒绝时抛出 [SiteRefusal]
+/// 消息：未读数、评论和 @ 的通知、私信（系统通知也是私信）的地址、请求和解析。站点拒绝时抛出 `SiteRefusal`
 enum Inbox {
     /// 系统通知是这个账号发来的私信
     static let systemUid = 5230
@@ -204,7 +204,7 @@ enum Inbox {
     /// 网页上和某人私信的页面 /notification#/message?mode=talk&to=uid，参数的先后不定
     private static let chatPath = UTF16Regex("^/notification/?#/message\\?([^#]*)$")
 
-    /// 和某人的私信内容，uid 为 [systemUid] 时是系统通知
+    /// 和某人的私信内容，uid 为 `systemUid` 时是系统通知
     static func chatUrl(_ uid: Int) -> SiteAddress { siteApi("/api/notification/message/with/\(uid)") }
 
     /// 网页上和 uid 私信的页面地址
@@ -360,7 +360,7 @@ enum Inbox {
     }
 }
 
-/// 解析系统通知。这些固定文字由站点生成，认不出的格式归到 [SystemNotice.Kind.other]
+/// 解析系统通知。这些固定文字由站点生成，认不出的格式归到 `SystemNotice.Kind.other`
 enum SystemNotices {
     private static let upvoteText = "星辰点赞"
     private static let likeText = "投喂鸡腿"

@@ -53,7 +53,7 @@ struct JSONObject {
     func text(_ key: String) -> String? { JSONValue.text(values[key]) }
 }
 
-/// JSON 里单个值的取法，规则见 [JSONObject]
+/// JSON 里单个值的取法，规则见 `JSONObject`
 enum JSONValue {
     static func isBool(_ number: NSNumber) -> Bool {
         CFGetTypeID(number) == CFBooleanGetTypeID()

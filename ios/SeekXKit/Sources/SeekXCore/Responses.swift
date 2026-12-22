@@ -29,7 +29,7 @@ enum Responses {
     private static let blockedParam = "?f="
     static let scanWarning = "禁止扫描"
 
-    /// 读取接口的响应，站点拒绝时抛出 [SiteRefusal]，原因用站点的原话，站点没给时用 refused
+    /// 读取接口的响应，站点拒绝时抛出 `SiteRefusal`，原因用站点的原话，站点没给时用 refused
     @discardableResult
     static func accepted(_ text: String, refused: String = "操作失败") throws -> JSONObject {
         guard let json = JSONObject(text: text) else { throw UnreadableReply() }

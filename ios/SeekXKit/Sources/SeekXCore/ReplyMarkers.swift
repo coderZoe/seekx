@@ -80,7 +80,7 @@ private func markQuotedReplies(_ block: Block) -> Block {
     return .paragraph(result)
 }
 
-/// 预览里正文段落的回复标记换成 [Inline.reply]，和编辑框里一样显示成回复标签，标记后面的文字照原样
+/// 预览里正文段落的回复标记换成 `Inline.reply`，和编辑框里一样显示成回复标签，标记后面的文字照原样
 func markReplies(_ block: Block) -> Block {
     guard case .paragraph(let inlines) = block else { return block }
     var result: [Inline] = []

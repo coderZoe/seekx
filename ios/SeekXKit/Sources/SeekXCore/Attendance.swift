@@ -169,6 +169,6 @@ enum Invites {
         )
     }
 
-    /// 买完剩下的鸡腿或星辰：回复里和付法同名的字段。站点拒绝时抛出 [SiteRefusal]
+    /// 买完剩下的鸡腿或星辰：回复里和付法同名的字段。站点拒绝时抛出 `SiteRefusal`
     static func bought(_ text: String, payment: InvitePayment) throws -> Int? { try Responses.accepted(text).int(payment.rawValue) }
 }

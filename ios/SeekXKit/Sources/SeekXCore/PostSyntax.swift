@@ -1,7 +1,7 @@
 internal import CommonMark
 
 /// 站点帖子和回复的 Markdown 比私信多的三种写法：提示块（引用的第一行是 `[!类型]`）、折叠块（`::: details 标题`）、标签页（`:::: tabs` 里一个个 `::: tab-item 标签名`），
-/// 转成和站点一样的 HTML 再交给 [ContentParser]；放在列表、引用里，或者互相套着，都和网页一样认
+/// 转成和站点一样的 HTML 再交给 `ContentParser`；放在列表、引用里，或者互相套着，都和网页一样认
 struct PostSyntax: ParserExtension, HtmlRendererExtension {
     func extend(_ builder: CommonMark.Parser.Builder) {
         builder.customBlockParserFactory(ContainerStart())
@@ -135,7 +135,7 @@ private struct AlertQuotes: PostProcessor {
     }
 }
 
-/// 三种写法的 HTML 照站点的插件生成，[ContentParser] 认的就是这个样子
+/// 三种写法的 HTML 照站点的插件生成，`ContentParser` 认的就是这个样子
 private final class PostNodeRenderer: NodeRenderer {
     private unowned let context: HtmlNodeRendererContext
     private let html: HtmlWriter

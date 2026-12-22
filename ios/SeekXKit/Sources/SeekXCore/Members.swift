@@ -29,7 +29,7 @@ extension Member {
     }
 }
 
-/// 名单里的一个人：找人、关注和粉丝列表只给这些，没有身份和个人说明，要看全的得取 [Member]
+/// 名单里的一个人：找人、关注和粉丝列表只给这些，没有身份和个人说明，要看全的得取 `Member`
 public struct MemberSummary: Hashable, Sendable {
     public let uid: Int
     public let name: String?
@@ -73,7 +73,7 @@ enum Members {
     /// 用户信息，带上个人说明页
     static func infoUrl(_ uid: Int) -> SiteAddress { siteApi("/api/account/getInfo/\(uid)?readme=1") }
 
-    /// 只看等级时的用户信息，不带个人说明页，比 [infoUrl] 轻
+    /// 只看等级时的用户信息，不带个人说明页，比 `infoUrl` 轻
     static func levelUrl(_ uid: Int) -> SiteAddress { siteApi("/api/account/getInfo/\(uid)") }
 
     /// 网页上 @名字 链到的地址：有这个名字（大小写一致）的用户时站点跳到他的主页，没有时返回 404
@@ -84,7 +84,7 @@ enum Members {
 
     static func commentsUrl(_ uid: Int, page: Int) -> SiteAddress { siteApi("/api/content/list-comments?uid=\(uid)&page=\(page)") }
 
-    /// 按名字找人，名字里包含这段文字就算，不分大小写。要登录，和搜帖子共用 [NodeSeek.searchInterval] 的限速
+    /// 按名字找人，名字里包含这段文字就算，不分大小写。要登录，和搜帖子共用 `NodeSeek.searchInterval` 的限速
     static func findUrl(_ name: String) -> SiteAddress { siteApi("/api/account/find/\(pathEncoded(name))") }
 
     /// 用户主页的网页地址

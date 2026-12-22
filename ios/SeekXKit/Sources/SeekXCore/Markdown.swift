@@ -2,7 +2,7 @@ internal import CommonMark
 import Foundation
 
 /// 把 Markdown 转成内容块，和网页的 markdown-it 设置一致：单个换行算换行，不解析原始 HTML，表情短代码显示成表情；
-/// 帖子和回复另外认 [PostSyntax] 的写法、照网页把网址和 @名字 变成链接（[Linkify]）、nsapp: 链接照网页写进 data-href（[NsappLinks]）
+/// 帖子和回复另外认 `PostSyntax` 的写法、照网页把网址和 @名字 变成链接（`Linkify`）、nsapp: 链接照网页写进 data-href（`NsappLinks`）
 enum Markdown {
     private static let shortCode = UTF16Regex(":([a-z]+\\d*):")
     private static let plain = Converter(extensions: [TablesExtension(), StrikethroughExtension()])

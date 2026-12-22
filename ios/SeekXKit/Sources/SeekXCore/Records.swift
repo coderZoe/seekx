@@ -194,7 +194,7 @@ enum Stardust {
         SiteRequest(path: preparePath, body: Requests.json(["receiver_id": uid, "origin": NodeSeek.baseUrl]), signed: true)
     }
 
-    /// 确认收款人的回复里收款人的名字。站点拒绝或没给名字时抛出 [SiteRefusal]，说法照网页的转账框，不用站点的原话
+    /// 确认收款人的回复里收款人的名字。站点拒绝或没给名字时抛出 `SiteRefusal`，说法照网页的转账框，不用站点的原话
     static func receiver(_ text: String) throws -> String {
         guard let json = JSONObject(text: text), json.bool("success") == true, let name = json.string("receiver_name")?.nonEmpty else {
             throw SiteRefusal("获取转账基本信息失败")
@@ -207,7 +207,7 @@ enum Stardust {
         SiteRequest(path: sendPath, body: Requests.json(["member_id": uid, "diff": String(amount), "ref_id": refId]), signed: true)
     }
 
-    /// 转出的回复，站点不接受时抛出 [SiteRefusal]，没给原因时照网页的转账框写"发送失败"
+    /// 转出的回复，站点不接受时抛出 `SiteRefusal`，没给原因时照网页的转账框写"发送失败"
     static func checkSent(_ text: String) throws {
         try Responses.accepted(text, refused: "发送失败")
     }
@@ -228,7 +228,7 @@ enum Stardust {
         )
     }
 
-    /// 付款的回复，站点不接受时抛出 [SiteRefusal]，没给原因时照付款页写"转账失败"
+    /// 付款的回复，站点不接受时抛出 `SiteRefusal`，没给原因时照付款页写"转账失败"
     static func checkPaid(_ text: String) throws {
         try Responses.accepted(text, refused: "转账失败")
     }

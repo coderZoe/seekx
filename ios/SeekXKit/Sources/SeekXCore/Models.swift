@@ -150,7 +150,7 @@ public enum ReadLimit: Hashable, Sendable {
     /// 帖子要求的阅读等级比 level 高，只有作者能看的按 255 算
     static func above(_ limit: ReadLimit?, _ level: Int) -> Bool { rankOf(limit) > level }
 
-    /// 换回站点的阅读等级数，[of] 反过来
+    /// 换回站点的阅读等级数，`of` 反过来
     @_spi(SiteAccess)
     public static func rankOf(_ limit: ReadLimit?) -> Int {
         switch limit {

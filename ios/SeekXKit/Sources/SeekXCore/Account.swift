@@ -185,7 +185,7 @@ enum AccountSecurity {
     }
 }
 
-/// 短信动态验证要发的短信：用要登录的手机号把 [content] 发到 [receiver]
+/// 短信动态验证要发的短信：用要登录的手机号把 `content` 发到 `receiver`
 public struct SmsChallenge: Hashable, Sendable {
     let code: String
 
@@ -289,7 +289,7 @@ enum SignIn {
         SiteRequest(path: emailSignInPath, body: Requests.json(["email": email, "code": code]), tokens: .signIn)
     }
 
-    /// 账号密码登录的回复：要两步验证、要验证邮箱，或者登录成了；没登录成时抛出带站点原话的 [SiteRefusal]
+    /// 账号密码登录的回复：要两步验证、要验证邮箱，或者登录成了；没登录成时抛出带站点原话的 `SiteRefusal`
     static func passwordReply(_ text: String) throws -> SignInReply {
         let json = try Responses.accepted(text)
         if json.bool("need2FA") == true {
@@ -299,7 +299,7 @@ enum SignIn {
         return redirected(json.string("redirect"))
     }
 
-    /// 两步验证的回复：要验证邮箱，或者登录成了；没通过时抛出 [OtpRefusal]
+    /// 两步验证的回复：要验证邮箱，或者登录成了；没通过时抛出 `OtpRefusal`
     static func otpReply(_ text: String) throws -> SignInReply {
         guard let json = JSONObject(text: text) else { throw UnreadableReply() }
         if json.bool("success") == true { return redirected(json.string("redirect")) }

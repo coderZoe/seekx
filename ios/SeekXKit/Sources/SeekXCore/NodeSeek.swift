@@ -18,7 +18,7 @@ public enum NodeSeek {
     @_spi(SiteAccess) public static let loginUrl = SignIn.loginUrl
     @_spi(SiteAccess) public static let registerUrl = SignIn.registerUrl
 
-    /// 页面脚本：读取登录信息，结果交给 [parseAccount]
+    /// 页面脚本：读取登录信息，结果交给 `parseAccount`
     @_spi(SiteAccess) public static let accountScript = SignIn.accountScript
 
     /// 解析页面脚本里 `__config__.user` 的内容，未登录时为 nil
@@ -27,26 +27,26 @@ public enum NodeSeek {
     /// 读取页面内嵌的登录信息和分区，页面没有这段数据时为 nil
     @_spi(SiteAccess) public static func parsePageInfo(_ html: String) -> PageInfo? { PageConfig.read(html).map(PageConfig.pageInfo) }
 
-    /// 账号密码登录，captcha 是验证框给的令牌，结果交给 [parsePasswordSignIn]
+    /// 账号密码登录，captcha 是验证框给的令牌，结果交给 `parsePasswordSignIn`
     @_spi(SiteAccess) public static func passwordSignInRequest(username: String, password: String, captcha: String) -> SiteRequest {
         SignIn.passwordRequest(username: username, password: password, captcha: captcha)
     }
 
-    /// 账号密码登录之后的下一步，没登录成时抛出带站点原话的 [SiteRefusal]
+    /// 账号密码登录之后的下一步，没登录成时抛出带站点原话的 `SiteRefusal`
     @_spi(SiteAccess) public static func parsePasswordSignIn(_ text: String) throws -> SignInReply { try SignIn.passwordReply(text) }
 
-    /// 交两步验证码，结果交给 [parseOtpSignIn]
+    /// 交两步验证码，结果交给 `parseOtpSignIn`
     @_spi(SiteAccess) public static func otpSignInRequest(code: String, session: TwoFactorSession) -> SiteRequest {
         SignIn.otpRequest(code: code, session: session)
     }
 
-    /// 交两步验证码之后的下一步，没通过时抛出 [OtpRefusal]
+    /// 交两步验证码之后的下一步，没通过时抛出 `OtpRefusal`
     @_spi(SiteAccess) public static func parseOtpSignIn(_ text: String) throws -> SignInReply { try SignIn.otpReply(text) }
 
-    /// 用发到邮箱的验证码登录，结果交给 [checkEmailSignedIn]
+    /// 用发到邮箱的验证码登录，结果交给 `checkEmailSignedIn`
     @_spi(SiteAccess) public static func emailSignInRequest(email: String, code: String) -> SiteRequest { SignIn.emailRequest(email: email, code: code) }
 
-    /// 站点拒绝时抛出带原话的 [SiteRefusal]
+    /// 站点拒绝时抛出带原话的 `SiteRefusal`
     @_spi(SiteAccess) public static func checkEmailSignedIn(_ text: String) throws { try SignIn.checkEmailSignedIn(text) }
 
     /// 让站点结束这次登录
@@ -61,19 +61,19 @@ public enum NodeSeek {
     /// 核对短信前检查手机号，countryCode 不带加号；没问题时为 nil，有问题时是给用户看的原因
     public static func smsPhoneProblem(countryCode: String, number: String) -> String? { SignIn.smsPhoneProblem(countryCode: countryCode, number: number) }
 
-    /// 问站点有没有收到 phone 发来的这条短信，结果交给 [parseSmsReceived]；phone 是国家码直接接着号码
+    /// 问站点有没有收到 phone 发来的这条短信，结果交给 `parseSmsReceived`；phone 是国家码直接接着号码
     @_spi(SiteAccess) public static func smsCheckAddress(phone: String, challenge: SmsChallenge) -> SiteAddress {
         SignIn.smsCheckAddress(phone: phone, challenge: challenge)
     }
 
     @_spi(SiteAccess) public static func parseSmsReceived(_ text: String) throws -> Bool { try SignIn.smsReceived(text) }
 
-    /// 站点收到短信以后用 phone 登录，结果交给 [checkSmsSignedIn]
+    /// 站点收到短信以后用 phone 登录，结果交给 `checkSmsSignedIn`
     @_spi(SiteAccess) public static func smsSignInRequest(phone: String, challenge: SmsChallenge) -> SiteRequest {
         SignIn.smsSignInRequest(phone: phone, challenge: challenge)
     }
 
-    /// 站点拒绝时抛出带原因的 [SiteRefusal]
+    /// 站点拒绝时抛出带原因的 `SiteRefusal`
     @_spi(SiteAccess) public static func checkSmsSignedIn(_ text: String) throws { try SignIn.checkSmsSignedIn(text) }
 
     /// 站点一直没收到这条短信时网页的说法
@@ -89,7 +89,7 @@ public enum NodeSeek {
     /// 推荐阅读（站点的精品帖）列表地址，和首页的列表一个样子
     @_spi(SiteAccess) public static func awardUrl(page: Int, sort: Sort) -> SiteAddress { Posts.awardUrl(page: page, sort: sort) }
 
-    /// 搜索地址，category 为 nil 时搜全部分区。只有登录后可用，未登录时站点会跳转到 Google；和找人共用 [searchInterval] 的限速
+    /// 搜索地址，category 为 nil 时搜全部分区。只有登录后可用，未登录时站点会跳转到 Google；和找人共用 `searchInterval` 的限速
     @_spi(SiteAccess) public static func searchUrl(query: String, category: String?, page: Int) -> SiteAddress {
         Posts.searchUrl(query: query, category: category, page: page)
     }
@@ -254,7 +254,7 @@ public enum NodeSeek {
     /// 抽奖生成页点"生成链接"时照网页的检查，post、count、start 是填的字，没问题时为 nil，有问题时是网页的原话
     public static func lotteryProblem(post: String, count: String, start: String) -> String? { Lottery.problem(post: post, count: count, start: start) }
 
-    /// 生成页填的字过了检查时的这次抽奖，revealTime 是开奖时间的毫秒数，removeDuplicated 是"楼层去重"；没填好时为 nil，原因见 [lotteryProblem]
+    /// 生成页填的字过了检查时的这次抽奖，revealTime 是开奖时间的毫秒数，removeDuplicated 是"楼层去重"；没填好时为 nil，原因见 `lotteryProblem`
     public static func lotteryDraw(post: String, revealTime: Int, count: String, start: String, removeDuplicated: Bool) -> LotteryDraw? {
         Lottery.draw(post: post, revealTime: revealTime, count: count, start: start, removeDuplicated: removeDuplicated)
     }
@@ -271,12 +271,12 @@ public enum NodeSeek {
     /// 到没到开奖时间，now 是现在的毫秒数
     public static func lotteryRevealed(_ draw: LotteryDraw, now: Int = Int(Date().timeIntervalSince1970 * 1000)) -> Bool { Lottery.revealed(draw, now: now) }
 
-    /// 开奖时刻帖子的楼层名单，结果交给 [parseLotteryFloors]
+    /// 开奖时刻帖子的楼层名单，结果交给 `parseLotteryFloors`
     @_spi(SiteAccess) public static func lotteryFloorsUrl(_ draw: LotteryDraw) -> SiteAddress { Lottery.floorsUrl(draw) }
 
     @_spi(SiteAccess) public static func parseLotteryFloors(_ text: String) throws -> [LotteryFloor] { try Lottery.floors(text) }
 
-    /// 开奖用的公开随机数（drand，站点以外的地址），结果交给 [parseLotteryRandomness]
+    /// 开奖用的公开随机数（drand，站点以外的地址），结果交给 `parseLotteryRandomness`
     @_spi(SiteAccess) public static func lotteryRandomnessUrl(_ draw: LotteryDraw) -> String { Lottery.randomnessUrl(draw) }
 
     @_spi(SiteAccess) public static func parseLotteryRandomness(_ text: String) throws -> String { try Lottery.randomness(text) }
@@ -309,7 +309,7 @@ public enum NodeSeek {
     /// 私信对话列表
     @_spi(SiteAccess) public static let conversationListUrl = Inbox.conversationListUrl
 
-    /// 和某人的私信内容，uid 为 [systemUid] 时是系统通知
+    /// 和某人的私信内容，uid 为 `systemUid` 时是系统通知
     @_spi(SiteAccess) public static func chatUrl(_ uid: Int) -> SiteAddress { Inbox.chatUrl(uid) }
 
     /// 签名里常见的私信链接：说明是"私信"，地址是网页上和 uid 私信的页面，别人点了就打开和他的私信
@@ -385,7 +385,7 @@ public enum NodeSeek {
     @_spi(SiteAccess) public static let followingUrl = Members.followingUrl
     @_spi(SiteAccess) public static let followersUrl = Members.followersUrl
 
-    /// 按名字找人，名字里包含这段文字就算，不分大小写。要登录，和搜帖子共用 [searchInterval] 的限速
+    /// 按名字找人，名字里包含这段文字就算，不分大小写。要登录，和搜帖子共用 `searchInterval` 的限速
     @_spi(SiteAccess) public static func findMembersUrl(_ name: String) -> SiteAddress { Members.findUrl(name) }
 
     /// 站点的找人和搜帖子共用一个限速：两次之间至少隔这么久，太快时返回 429 和"每隔2秒可以操作一次"（2026-11-17 实测，找人后 0.5 秒搜帖子被拒）
@@ -419,7 +419,7 @@ public enum NodeSeek {
     /// 三项一起交，和网页设置页一样
     @_spi(SiteAccess) public static func introductionRequest(_ introduction: Introduction) -> SiteRequest { Introductions.request(introduction) }
 
-    /// 站点拒绝时抛出 [SiteRefusal]，站点没说原因时用网页的"更新失败"
+    /// 站点拒绝时抛出 `SiteRefusal`，站点没说原因时用网页的"更新失败"
     @_spi(SiteAccess) public static func checkIntroductionSaved(_ text: String) throws { try Introductions.checkSaved(text) }
 
     /// 存好后网页的提示
@@ -449,15 +449,15 @@ public enum NodeSeek {
     /// 头像传好后网页的提示
     public static let avatarUploaded = Avatars.uploadedText
 
-    /// 上传裁好的头像，png 是 [avatarSize] 见方的 PNG
+    /// 上传裁好的头像，png 是 `avatarSize` 见方的 PNG
     @_spi(SiteAccess) public static func avatarRequest(png: Data) -> SiteRequest { Avatars.request(png: png) }
 
-    /// 按上传的状态码判断成没成，没成时抛出带网页原话的 [SiteRefusal]
+    /// 按上传的状态码判断成没成，没成时抛出带网页原话的 `SiteRefusal`
     @_spi(SiteAccess) public static func checkAvatarUploaded(status: Int) throws { try Avatars.checkUploaded(status: status) }
 
     // MARK: 账号与安全
 
-    /// 设置页（[settingPage]）内嵌的登录信息里的联系方式：绑定的邮箱、绑没绑 Telegram；读不出登录信息时抛出 [UnreadableReply]
+    /// 设置页（`settingPage`）内嵌的登录信息里的联系方式：绑定的邮箱、绑没绑 Telegram；读不出登录信息时抛出 `UnreadableReply`
     @_spi(SiteAccess) public static func parseContact(_ html: String) throws -> SettingContact {
         guard let config = PageConfig.read(html) else { throw UnreadableReply() }
         return AccountSecurity.contact(config)
@@ -473,7 +473,7 @@ public enum NodeSeek {
 
     @_spi(SiteAccess) public static func parseTelegramName(_ text: String) throws -> String { try TelegramLink.name(text) }
 
-    /// 在站点网页里取 Telegram 授权的脚本，见 [TelegramLink.authScript]
+    /// 在站点网页里取 Telegram 授权的脚本，见 `TelegramLink.authScript`
     @_spi(SiteAccess) public static func telegramAuthScript(bridge: String, botId: String) -> String { TelegramLink.authScript(bridge: bridge, botId: botId) }
 
     @_spi(SiteAccess) public static func telegramBindRequest(_ authData: String) -> SiteRequest { TelegramLink.bindRequest(authData) }
@@ -513,7 +513,7 @@ public enum NodeSeek {
         AccountSecurity.passwordByEmailRequest(code: code, password: password)
     }
 
-    /// 站点拒绝时抛出带原因的 [SiteRefusal]
+    /// 站点拒绝时抛出带原因的 `SiteRefusal`
     @_spi(SiteAccess) public static func checkPasswordChanged(_ text: String) throws { try AccountSecurity.checkPasswordChanged(text) }
 
     /// 让站点把验证码发到 email，token 是这一次人机验证给的
@@ -521,7 +521,7 @@ public enum NodeSeek {
         AccountSecurity.emailCodeRequest(email: email, use: use, token: token)
     }
 
-    /// 站点拒绝时抛出带原因的 [SiteRefusal]
+    /// 站点拒绝时抛出带原因的 `SiteRefusal`
     @_spi(SiteAccess) public static func checkEmailCodeSent(_ text: String) throws { try AccountSecurity.checkEmailCodeSent(text) }
 
     /// 站点表单里验证框（Cloudflare Turnstile）的 sitekey，只在 nodeseek.com 的页面上能用
@@ -545,7 +545,7 @@ public enum NodeSeek {
     /// 改邮箱之前照网页检查，没问题时为 nil
     public static func emailProblem(code: String, password: String) -> EmailProblem? { AccountSecurity.emailProblem(code: code, password: password) }
 
-    /// 换绑定的邮箱，code 是发到新邮箱的验证码，结果交给 [checkEmailChanged]
+    /// 换绑定的邮箱，code 是发到新邮箱的验证码，结果交给 `checkEmailChanged`
     @_spi(SiteAccess) public static func emailRequest(email: String, code: String, password: String) -> SiteRequest {
         AccountSecurity.emailRequest(email: email, code: code, password: password)
     }
@@ -555,10 +555,10 @@ public enum NodeSeek {
     /// 两步验证开没开
     @_spi(SiteAccess) public static let otpStatusUrl = AccountSecurity.otpStatusUrl
 
-    /// 站点没说开没开时抛出 [SiteRefusal]
+    /// 站点没说开没开时抛出 `SiteRefusal`
     @_spi(SiteAccess) public static func parseOtpEnabled(_ text: String) throws -> Bool { try AccountSecurity.otpEnabled(text) }
 
-    /// 最近登录的地址和时间，结果交给 [parseSignInHistory]
+    /// 最近登录的地址和时间，结果交给 `parseSignInHistory`
     @_spi(SiteAccess) public static let signInHistoryUrl = AccountSecurity.signInHistoryUrl
 
     @_spi(SiteAccess) public static func parseSignInHistory(_ text: String) throws -> [SignInRecord] { try AccountSecurity.signInHistory(text) }
@@ -569,10 +569,10 @@ public enum NodeSeek {
     /// 启用（enable 为 true）或关闭两步验证
     @_spi(SiteAccess) public static func otpRequest(enable: Bool, password: String) -> SiteRequest { AccountSecurity.otpRequest(enable: enable, password: password) }
 
-    /// 启用成功时站点给的密钥和 otpauth 链接，站点拒绝时抛出带原因的 [SiteRefusal]
+    /// 启用成功时站点给的密钥和 otpauth 链接，站点拒绝时抛出带原因的 `SiteRefusal`
     @_spi(SiteAccess) public static func parseOtpCreated(_ text: String) throws -> OtpSecret { try AccountSecurity.otpCreated(text) }
 
-    /// 站点拒绝时抛出带原因的 [SiteRefusal]
+    /// 站点拒绝时抛出带原因的 `SiteRefusal`
     @_spi(SiteAccess) public static func checkOtpRemoved(_ text: String) throws { try AccountSecurity.checkOtpRemoved(text) }
 
     // MARK: 屏蔽
@@ -600,17 +600,17 @@ public enum NodeSeek {
     /// 让一个分区在首页"全部"里显示或不显示，和网页设置里拨一下开关一样
     @_spi(SiteAccess) public static func homeSectionRequest(category: String, shown: Bool) -> SiteRequest { HomeSections.request(category: category, shown: shown) }
 
-    /// 站点拒绝时抛出 [SiteRefusal]，站点没说原因时用网页的"更新服务器端配置失败"
+    /// 站点拒绝时抛出 `SiteRefusal`，站点没说原因时用网页的"更新服务器端配置失败"
     @_spi(SiteAccess) public static func checkHomeSectionSaved(_ text: String) throws { try HomeSections.checkSaved(text) }
 
     // MARK: 合作商家和友站链接
 
-    /// 网页的合作商家页，结果交给 [parseProviders]
+    /// 网页的合作商家页，结果交给 `parseProviders`
     @_spi(SiteAccess) public static let providersPage = Partners.providersPage
 
     @_spi(SiteAccess) public static func parseProviders(_ html: String) throws -> ProvidersPage { try Partners.providers(html) }
 
-    /// 网页的友站链接页，结果交给 [parseFriends]
+    /// 网页的友站链接页，结果交给 `parseFriends`
     @_spi(SiteAccess) public static let friendsPage = Partners.friendsPage
 
     @_spi(SiteAccess) public static func parseFriends(_ html: String) throws -> FriendsPage { try Partners.friends(html) }
@@ -646,7 +646,7 @@ public enum NodeSeek {
     /// 站点确认的收款人名字，转账确认框里用它
     @_spi(SiteAccess) public static func parseTransferReceiver(_ text: String) throws -> String { try Stardust.receiver(text) }
 
-    /// 给 uid 转 amount 星辰，转出后不可退回，回复交给 [checkTransferred]
+    /// 给 uid 转 amount 星辰，转出后不可退回，回复交给 `checkTransferred`
     @_spi(SiteAccess) public static func transferRequest(_ uid: Int, amount: Int) -> SiteRequest { Stardust.sendRequest(uid, amount: amount) }
 
     @_spi(SiteAccess) public static func checkTransferred(_ text: String) throws { try Stardust.checkSent(text) }
@@ -664,24 +664,24 @@ public enum NodeSeek {
     /// 生成收款码时备注的默认值
     public static let defaultReceiveDescription = ReceiveCodes.defaultDescription
 
-    /// 收款码收到的所有付款，结果交给 [parseReceivedPayments]
+    /// 收款码收到的所有付款，结果交给 `parseReceivedPayments`
     @_spi(SiteAccess) public static func receivePaymentsUrl(_ code: ReceiveCode) -> SiteAddress { ReceiveCodes.paymentsUrl(code) }
 
     /// 付款记录的条数和收到的星辰
     @_spi(SiteAccess) public static func parseReceivedPayments(_ text: String) throws -> ReceivedPayments { try ReceiveCodes.received(text) }
 
-    /// 收款码里 me 付的记录，结果交给 [parseReceivePaid]
+    /// 收款码里 me 付的记录，结果交给 `parseReceivePaid`
     @_spi(SiteAccess) public static func myReceivePaymentsUrl(_ code: ReceiveCode, me: Int) -> SiteAddress { ReceiveCodes.myPaymentsUrl(code, me: me) }
 
     @_spi(SiteAccess) public static func parseReceivePaid(_ text: String) throws -> Bool { try ReceiveCodes.paid(text) }
 
-    /// 按收款码付款前向站点确认收款人，结果交给 [parsePaymentReceiver]
+    /// 按收款码付款前向站点确认收款人，结果交给 `parsePaymentReceiver`
     @_spi(SiteAccess) public static func paymentPrepareRequest(_ code: ReceiveCode) -> SiteRequest { Stardust.prepareRequest(code.memberId) }
 
     /// 站点确认的收款人名字，付款面板里用它
     @_spi(SiteAccess) public static func parsePaymentReceiver(_ text: String) throws -> String? { try Stardust.paymentReceiver(text) }
 
-    /// 按收款码付款，转出后不可退回，回复交给 [checkPaid]
+    /// 按收款码付款，转出后不可退回，回复交给 `checkPaid`
     @_spi(SiteAccess) public static func payRequest(_ code: ReceiveCode) -> SiteRequest { Stardust.payRequest(code) }
 
     @_spi(SiteAccess) public static func checkPaid(_ text: String) throws { try Stardust.checkPaid(text) }
@@ -741,7 +741,7 @@ public enum NodeSeek {
     /// 工具栏按钮改写后的文字和选中范围
     public static func format(_ text: EditorText, _ format: Format) -> EditorText { Formatting.apply(text, format) }
 
-    /// 插入一个提示块，写法见 [Formatting.alert]
+    /// 插入一个提示块，写法见 `Formatting.alert`
     public static func alert(_ text: EditorText, kind: AlertKind, fold: AlertFold) -> EditorText { Formatting.alert(text, kind: kind, fold: fold) }
 
     /// 在光标处插入一段内容，替换选中的文字
@@ -759,13 +759,13 @@ public enum NodeSeek {
 
     // MARK: 图床
 
-    /// 向 NodeSeek 要一份给 NodeImage 的授权，结果交给 [parseImageGrant]
+    /// 向 NodeSeek 要一份给 NodeImage 的授权，结果交给 `parseImageGrant`
     @_spi(SiteAccess) public static let imageGrantUrl = NodeImage.grantUrl
 
-    /// NodeSeek 给的授权，不给时抛出带它原话的 [SiteRefusal]
+    /// NodeSeek 给的授权，不给时抛出带它原话的 `SiteRefusal`
     @_spi(SiteAccess) public static func parseImageGrant(_ text: String) throws -> ImageGrant { try NodeImage.parseGrant(text) }
 
-    /// 把授权交给 NodeImage 核对，核对过就登录了：发到这个地址，内容是 [imageVerifyBody]，回答交给 [imageVerifyProblem]
+    /// 把授权交给 NodeImage 核对，核对过就登录了：发到这个地址，内容是 `imageVerifyBody`，回答交给 `imageVerifyProblem`
     @_spi(SiteAccess) public static let imageVerifyUrl = NodeImage.verifyUrl
 
     /// NodeImage 接口的域名
@@ -783,9 +783,8 @@ public enum NodeSeek {
     @_spi(SiteAccess) public static let imageKeyUrl = NodeImage.apiKeyUrl
     @_spi(SiteAccess) public static let imageUploadUrl = NodeImage.uploadUrl
 
-    /// 上传时放密钥的请求头和放图片的表单字段
+    /// 上传时放密钥的请求头
     @_spi(SiteAccess) public static let imageKeyHeader = NodeImage.keyHeader
-    @_spi(SiteAccess) public static let imageFileField = NodeImage.fileField
 
     /// 超过这个大小的图片先压缩再上传
     @_spi(SiteAccess) public static let imageMaxBytes = NodeImage.maxBytes
@@ -798,14 +797,14 @@ public enum NodeSeek {
         try NodeImage.parseUpload(status: status, text: text)
     }
 
-    /// 我在图床上传过的全部图片，结果交给 [parseImageList]
+    /// 我在图床上传过的全部图片，结果交给 `parseImageList`
     @_spi(SiteAccess) public static let imageListUrl = NodeImage.listUrl
 
     @_spi(SiteAccess) public static func parseImageList(status: Int, text: String) throws -> ImageHostReply<[HostedImage]> {
         try NodeImage.parseList(status: status, text: text)
     }
 
-    /// 删除图床上的一张图片，回答交给 [parseImageDelete]
+    /// 删除图床上的一张图片，回答交给 `parseImageDelete`
     @_spi(SiteAccess) public static func imageDeleteUrl(_ id: String) -> String { NodeImage.deleteUrl(id) }
 
     @_spi(SiteAccess) public static func parseImageDelete(status: Int, text: String) throws -> ImageHostReply<Void> {
@@ -853,7 +852,7 @@ public enum NodeSeek {
         Requests.sign(method: method, url: url, userAgent: userAgent, body: body)
     }
 
-    /// 只看是否成功的写操作，站点拒绝时抛出 [SiteRefusal]
+    /// 只看是否成功的写操作，站点拒绝时抛出 `SiteRefusal`
     @_spi(SiteAccess) public static func checkAccepted(_ text: String) throws { try Responses.accepted(text) }
 
     /// 回复头 cf-mitigated 是 cfMitigated 的回复是不是 Cloudflare 的验证页

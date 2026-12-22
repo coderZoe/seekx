@@ -16,7 +16,7 @@ public enum DraftMark: Hashable, Sendable {
 
 /// 回复草稿的规则：站点只有一个编辑框，"回复"和"引用"按钮都是往草稿里追加内容
 enum Draft {
-    /// 引用按钮写完引用块后跟的换行数，[separated] 让下一段和它隔一个空行
+    /// 引用按钮写完引用块后跟的换行数，`separated` 让下一段和它隔一个空行
     private static let quoteTrailingNewlines = 2
 
     /// 草稿里指向帖子 postId 的回复标记和引用块，按位置先后；引用块第一行里的回复标记属于引用块

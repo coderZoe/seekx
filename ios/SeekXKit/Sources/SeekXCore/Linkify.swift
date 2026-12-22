@@ -1,7 +1,7 @@
 internal import CommonMark
 import Foundation
 
-/// 网页发帖编辑器的 markdown-it 开着 linkify：照它把正文字里的网址、@名字换成链接（[LinkifyRules]），
+/// 网页发帖编辑器的 markdown-it 开着 linkify：照它把正文字里的网址、@名字换成链接（`LinkifyRules`），
 /// 链接的地址和显示的字照 markdown-it 的 normalizeLink、normalizeLinkText
 struct Linkify: ParserExtension, PostProcessor {
     private static let http = "http://"
@@ -84,7 +84,7 @@ enum MarkdownUrl {
     /// 地址里可以直接写的符号，字母和数字之外
     private static let urlSafe = Set(";/?:@&=+$,-_.!~*'()#".utf16)
 
-    /// 链接显示的字：域名里的 xn-- 换回原来的字，%XX 解成字（[keepEscaped] 不解）
+    /// 链接显示的字：域名里的 xn-- 换回原来的字，%XX 解成字（`keepEscaped` 不解）
     static func text(_ url: String) -> String {
         percentDecode(recodeHost(url) { $0.range(of: acePrefix, options: .caseInsensitive) != nil ? Punycode.toUnicode($0) : $0 })
     }
@@ -125,7 +125,7 @@ enum MarkdownUrl {
         return found.location == NSNotFound ? nil : found.location
     }
 
-    /// 照 mdurl.decode：一串 %XX 按 UTF-8 解开，解不开的换成替换字符，单字节的 [keepEscaped] 照原样
+    /// 照 mdurl.decode：一串 %XX 按 UTF-8 解开，解不开的换成替换字符，单字节的 `keepEscaped` 照原样
     private static func percentDecode(_ text: String) -> String {
         percentRun.replacing(in: text) { run in
             let bytes = stride(from: 0, to: run.value.utf16.count, by: 3).map { offset in
@@ -175,7 +175,7 @@ enum MarkdownUrl {
         }
     }
 
-    /// 照 mdurl.encode：已经是 %XX 的照原样，字母、数字和 [urlSafe] 照原样，其余按 UTF-8 编成 %XX
+    /// 照 mdurl.encode：已经是 %XX 的照原样，字母、数字和 `urlSafe` 照原样，其余按 UTF-8 编成 %XX
     private static func percentEncode(_ text: String) -> String {
         let units = Array(text.utf16)
         var result = ""

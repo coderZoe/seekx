@@ -170,7 +170,7 @@ enum Avatars {
         )
     }
 
-    /// 上传完按状态码判断，网页不看回复内容。没成功时抛出带网页原话的 [SiteRefusal]
+    /// 上传完按状态码判断，网页不看回复内容。没成功时抛出带网页原话的 `SiteRefusal`
     static func checkUploaded(status: Int) throws {
         if uploadedStatuses.contains(status) { return }
         throw SiteRefusal(status == tooSoon ? "上传时间最短间隔为一分钟" : "图片上传失败")

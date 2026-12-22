@@ -65,7 +65,7 @@ enum NodeImage {
     /// 我传过的全部图片，一次给全
     static let listUrl = "https://\(apiHost)/api/v1/list"
     static let keyHeader = "X-API-Key"
-    static let fileField = "image"
+    private static let fileField = "image"
 
     /// 超过这个大小的图片先压缩再上传，和插件一致
     static let maxBytes = 30 * 1024 * 1024
@@ -77,7 +77,7 @@ enum NodeImage {
     /// 已登录时返回密钥
     static func parseKey(_ text: String) -> String? { JSONObject(text: text)?.string("api_key")?.nonEmpty }
 
-    /// NodeSeek 给的授权，不给时抛出带它原话的 [SiteRefusal]
+    /// NodeSeek 给的授权，不给时抛出带它原话的 `SiteRefusal`
     static func parseGrant(_ text: String) throws -> ImageGrant {
         try Responses.accepted(text, refused: grantRefused)
         let raw = RawJSON.topLevelValues(text)

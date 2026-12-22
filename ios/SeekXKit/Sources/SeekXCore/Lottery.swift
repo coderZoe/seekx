@@ -59,7 +59,7 @@ enum Lottery {
         return nil
     }
 
-    /// 生成页填的字过了检查时的这次抽奖，revealTime 是开奖时间的毫秒数；没填好时为 nil（原因见 [problem]）
+    /// 生成页填的字过了检查时的这次抽奖，revealTime 是开奖时间的毫秒数；没填好时为 nil（原因见 `problem`）
     static func draw(post: String, revealTime: Int, count: String, start: String, removeDuplicated: Bool) -> LotteryDraw? {
         guard let postId = postId(post), let gifts = giftCount(count), let first = startFloor(start) else { return nil }
         return LotteryDraw(postId: postId, revealTime: revealTime, count: gifts, start: first, removeDuplicated: removeDuplicated)
