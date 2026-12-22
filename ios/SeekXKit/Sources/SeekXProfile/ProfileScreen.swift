@@ -102,8 +102,8 @@ final class ProfileModel: ObservableObject {
     /// 下拉刷新：重新取用户信息，打开过的列表重新取第 1 页，都做完再返回
     func refresh() async {
         let info = member.load()
-        async let postsDone: Void = posts.refresh()
-        async let commentsDone: Void = comments.refresh()
+        async let postsDone: Void = posts.refresh(toasts: toasts)
+        async let commentsDone: Void = comments.refresh(toasts: toasts)
         _ = await (info.value, postsDone, commentsDone)
     }
 

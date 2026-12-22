@@ -59,7 +59,8 @@ fun HomeScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     val canSearch = session is SessionState.LoggedIn
 
-    RefreshOnReselect(listState, refreshes, vm::refresh)
+    val refresh = { vm.posts.refresh(toasts) }
+    RefreshOnReselect(listState, refreshes, refresh)
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     LaunchedEffect(canSearch) { if (!canSearch) searching = false }
     LaunchedEffect(Unit) { forum.login.changes.collect { searching = false } }
@@ -93,7 +94,7 @@ fun HomeScreen(
             ) { padding ->
                 RefreshBox(
                     refreshing = vm.posts.refreshing,
-                    onRefresh = vm::refresh,
+                    onRefresh = refresh,
                     modifier = Modifier.padding(padding).fillMaxSize(),
                 ) {
                     PostList(

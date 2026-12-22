@@ -86,6 +86,7 @@ private struct LedgerPage<Record, Key, Row: View>: View {
     let onBack: () -> Void
     let row: (Record) -> Row
     @State private var scrolled = false
+    @State private var toasts = ToastState()
 
     init(
         title: String,
@@ -115,7 +116,7 @@ private struct LedgerPage<Record, Key, Row: View>: View {
             } navigation: {
                 BackButton(action: onBack)
             }
-            RefreshScroll(scrolled: $scrolled, refresh: list.refresh) { _ in
+            RefreshScroll(scrolled: $scrolled, refresh: { await list.refresh(toasts: toasts) }) { _ in
                 LazyVStack(spacing: 0) {
                     Summary(amount: amount, unit: unit, today: todayChange(days))
                     Records(list: list, days: days, row: row)
@@ -125,6 +126,7 @@ private struct LedgerPage<Record, Key, Row: View>: View {
             }
         }
         .background(Theme.groupedBackground)
+        .overlay { ToastHost(toasts) }
     }
 
     /// 今天的增减：今天的记录还没取全时为 nil，今天没有记录时也是 nil

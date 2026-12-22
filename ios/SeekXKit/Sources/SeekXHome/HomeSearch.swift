@@ -90,7 +90,6 @@ public struct HomeSearch: View {
                 rotating: [],
                 filter: forum.postFilter,
                 marked: history.marked,
-                refreshable: false,
                 highlight: model.shown?.query,
                 scrolled: .constant(false),
                 onOpenPost: onOpenPost,

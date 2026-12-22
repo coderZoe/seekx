@@ -73,7 +73,7 @@ final class InviteModel: ObservableObject {
     /// 下拉刷新：价格和邀请码都重新取，都取完才返回
     func refresh() async {
         loadPrices()
-        await codes.refresh()
+        await codes.refresh(toasts: toasts)
         await pricing?.value
     }
 

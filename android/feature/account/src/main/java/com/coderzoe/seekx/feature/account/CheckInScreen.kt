@@ -123,7 +123,7 @@ fun CheckInScreen(forum: Forum, focus: String?, onBack: () -> Unit, onOpenProfil
     ) { padding ->
         SettingFocus(focus?.let(::SettingFocusRequest)) {
             val width = Modifier.pageWidth()
-            RefreshBox(refreshing = vm.list.refreshing, onRefresh = vm.list::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+            RefreshBox(refreshing = vm.list.refreshing, onRefresh = { vm.list.refresh(vm.toasts) }, modifier = Modifier.padding(padding).fillMaxSize()) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = state,

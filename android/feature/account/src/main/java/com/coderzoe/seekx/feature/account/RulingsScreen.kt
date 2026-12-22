@@ -53,11 +53,13 @@ import com.coderzoe.seekx.ui.SettingDivider
 import com.coderzoe.seekx.ui.Skeleton
 import com.coderzoe.seekx.ui.TEXT_ANCHOR_SHAPE
 import com.coderzoe.seekx.ui.TextBone
+import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.nameOrUid
 import com.coderzoe.seekx.ui.openUserOnClick
 import com.coderzoe.seekx.ui.pageWidth
+import com.coderzoe.seekx.ui.rememberToastState
 import java.time.ZoneId
 
 /** 网页管理记录表的表头，一条记录一张卡，左边一列写它们 */
@@ -82,6 +84,7 @@ fun RulingsScreen(
     val state = rememberLazyListState()
     val labelWidth = labelWidth(MaterialTheme.typography.bodyMedium)
 
+    val toasts = rememberToastState()
     Scaffold(
         topBar = {
             TopBar(
@@ -91,9 +94,10 @@ fun RulingsScreen(
                 color = MaterialTheme.colorScheme.groupedBackground,
             )
         },
+        snackbarHost = { ToastHost(toasts) },
         containerColor = MaterialTheme.colorScheme.groupedBackground,
     ) { padding ->
-        RefreshBox(refreshing = list.refreshing, onRefresh = list::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+        RefreshBox(refreshing = list.refreshing, onRefresh = { list.refresh(toasts) }, modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = state,

@@ -64,6 +64,7 @@ public struct AwardScreen: View {
                 rotating: [],
                 filter: forum.postFilter,
                 marked: history.marked,
+                toasts: toasts,
                 reselected: reselected,
                 scrolled: $scrolled,
                 onOpenPost: onOpenPost,

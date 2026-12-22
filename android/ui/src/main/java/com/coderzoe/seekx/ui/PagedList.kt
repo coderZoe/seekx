@@ -59,11 +59,12 @@ class PagedList<T, K : Any>(
         load(next) { page -> merged(items, page) }
     }
 
-    /** 下拉刷新：重新取第一页，还没取过的列表不用刷新 */
-    fun refresh() {
+    /** 下拉刷新：重新取第一页，还没取过的列表不用刷新。已经有内容时没取到，内容不动，在 toasts 里提示一句 */
+    fun refresh(toasts: ToastState) {
         if (!started) return
+        job?.cancel()
         refreshing = true
-        reload()
+        load(null, toasts) { page -> merged(emptyList(), page) }
     }
 
     /** 重新取第一页，取到后换掉现有内容，取的时候现有内容留着 */
@@ -90,7 +91,8 @@ class PagedList<T, K : Any>(
         return shown + page.filter { seen.add(idOf(it)) }
     }
 
-    private fun load(after: K?, merge: (List<T>) -> List<T>) {
+    /** 取 after 后面的那一页，用 merge 并进来；没取到时原因记在 [error] 里，已经有内容又给了 toasts 时只在那里提示 */
+    private fun load(after: K?, toasts: ToastState? = null, merge: (List<T>) -> List<T>) {
         val current = ++round
         loading = true
         started = true
@@ -104,7 +106,7 @@ class PagedList<T, K : Any>(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = errorText(e)
+                if (toasts != null && items.isNotEmpty()) toasts.show(Toast.failed(errorText(e))) else error = errorText(e)
             } finally {
                 if (current == round) {
                     loading = false

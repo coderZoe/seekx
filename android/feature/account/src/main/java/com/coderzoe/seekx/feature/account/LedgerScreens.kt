@@ -58,6 +58,7 @@ import com.coderzoe.seekx.ui.R as UiR
 import com.coderzoe.seekx.ui.RefreshBox
 import com.coderzoe.seekx.ui.Skeleton
 import com.coderzoe.seekx.ui.TextBone
+import com.coderzoe.seekx.ui.ToastHost
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.accentTile
 import com.coderzoe.seekx.ui.amberAccent
@@ -68,6 +69,7 @@ import com.coderzoe.seekx.ui.gained
 import com.coderzoe.seekx.ui.groupedBackground
 import com.coderzoe.seekx.ui.openUserOnClick
 import com.coderzoe.seekx.ui.pageWidth
+import com.coderzoe.seekx.ui.rememberToastState
 import java.time.Instant
 import java.time.LocalDate
 
@@ -153,6 +155,7 @@ private fun <T> LedgerPage(
 ) {
     val days = remember(list.items) { groupByDay(list.items, timeOf) }
     val state = rememberLazyListState()
+    val toasts = rememberToastState()
 
     Scaffold(
         topBar = {
@@ -163,9 +166,10 @@ private fun <T> LedgerPage(
                 color = MaterialTheme.colorScheme.groupedBackground,
             )
         },
+        snackbarHost = { ToastHost(toasts) },
         containerColor = MaterialTheme.colorScheme.groupedBackground,
     ) { padding ->
-        RefreshBox(refreshing = list.refreshing, onRefresh = list::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+        RefreshBox(refreshing = list.refreshing, onRefresh = { list.refresh(toasts) }, modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = state,

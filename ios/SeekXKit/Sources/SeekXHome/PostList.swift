@@ -26,7 +26,8 @@ struct PostList: View {
     let rotating: [PostSummary]
     @ObservedObject var filter: PostFilter
     let marked: Records<Int, Visit>
-    var refreshable = true
+    /// 不为 nil 时能下拉刷新，没取到时在这里提示
+    var toasts: ToastState?
     var highlight: String?
     /// 再点底部栏这一格时变：先回到顶部，再刷新
     var reselected = 0
@@ -37,9 +38,9 @@ struct PostList: View {
 
     /// 下拉刷新做什么，不能下拉刷新时为 nil
     private var refresh: (() async -> Void)? {
-        guard refreshable else { return nil }
+        guard let toasts else { return nil }
         let posts = posts
-        return { await posts.refresh() }
+        return { await posts.refresh(toasts: toasts) }
     }
 
     var body: some View {
@@ -94,7 +95,7 @@ struct PostList: View {
                 .padding(.vertical, 6)
                 .onChange(of: reselected) { _ in
                     withAnimation { proxy.scrollTo(listTop, anchor: .top) }
-                    Task { await posts.refresh() }
+                    Task { await refresh?() }
                 }
             }
         }

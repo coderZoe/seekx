@@ -19,6 +19,7 @@ public struct RulingsScreen: View {
     private let onOpenPost: (_ postId: Int, _ floor: Int?) -> Void
     @StateObject private var list: PagedList<Ruling, Int>
     @State private var scrolled = false
+    @State private var toasts = ToastState()
 
     public init(
         forum: Forum,
@@ -42,7 +43,7 @@ public struct RulingsScreen: View {
             } navigation: {
                 BackButton(action: onBack)
             }
-            RefreshScroll(scrolled: $scrolled, refresh: list.refresh) { _ in
+            RefreshScroll(scrolled: $scrolled, refresh: { await list.refresh(toasts: toasts) }) { _ in
                 LazyVStack(spacing: 0) {
                     let items = list.items
                     if list.waitingFirst {
@@ -73,6 +74,7 @@ public struct RulingsScreen: View {
             }
         }
         .background(Theme.groupedBackground)
+        .overlay { ToastHost(toasts) }
     }
 }
 

@@ -10,6 +10,7 @@ public struct CollectionsScreen: View {
     private let onOpenPost: (_ postId: Int, _ title: String?) -> Void
     @StateObject private var posts: PagedList<MemberPost, Int>
     @State private var scrolled = false
+    @State private var toasts = ToastState()
 
     public init(forum: Forum, onBack: @escaping () -> Void, onOpenPost: @escaping (_ postId: Int, _ title: String?) -> Void) {
         history = forum.history
@@ -28,10 +29,11 @@ public struct CollectionsScreen: View {
             } navigation: {
                 BackButton(action: onBack)
             }
-            RefreshScroll(scrolled: $scrolled, refresh: posts.refresh) { _ in
+            RefreshScroll(scrolled: $scrolled, refresh: { await posts.refresh(toasts: toasts) }) { _ in
                 MemberPostList(list: posts, emptyText: "还没有收藏", marked: history.marked) { onOpenPost($0.postId, $0.title) }
             }
         }
         .background(Theme.surface)
+        .overlay { ToastHost(toasts) }
     }
 }

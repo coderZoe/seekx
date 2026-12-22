@@ -38,7 +38,8 @@ fun AwardScreen(
     val filter by forum.postFilter.collectAsStateWithLifecycle()
     val marked by forum.history.marked.collectAsStateWithLifecycle()
     val listState = rememberPostListState(vm.sort)
-    RefreshOnReselect(listState, refreshes, vm::refresh)
+    val refresh = { vm.posts.refresh(toasts) }
+    RefreshOnReselect(listState, refreshes, refresh)
 
     Scaffold(
         topBar = {
@@ -53,7 +54,7 @@ fun AwardScreen(
     ) { padding ->
         RefreshBox(
             refreshing = vm.posts.refreshing,
-            onRefresh = vm::refresh,
+            onRefresh = refresh,
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             PostList(
@@ -77,10 +78,8 @@ internal class AwardViewModel(private val forum: Forum) : ViewModel() {
     val posts = PagedList<PostSummary, Int>(viewModelScope, Throwable::userMessage, PostSummary::id) { page -> forum.posts.award(sort, page) }
 
     init {
-        viewModelScope.launch { forum.login.changes.collect { refresh() } }
+        viewModelScope.launch { forum.login.changes.collect { posts.reload() } }
     }
-
-    fun refresh() = posts.refresh()
 
     /** 换一种排序，从第一页重新取 */
     fun selectSort(next: Sort) {

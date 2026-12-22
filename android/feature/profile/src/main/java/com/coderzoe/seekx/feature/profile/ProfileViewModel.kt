@@ -57,7 +57,7 @@ internal class ProfileViewModel(members: Members, blocks: Blocks, private val wa
     /** 下拉刷新：重新取用户信息，打开过的列表重新取第 1 页 */
     fun refresh() {
         member.load()
-        posts.refresh()
-        comments.refresh()
+        posts.refresh(toasts)
+        comments.refresh(toasts)
     }
 }

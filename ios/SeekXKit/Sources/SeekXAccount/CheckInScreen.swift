@@ -84,7 +84,7 @@ public struct CheckInScreen: View {
             } navigation: {
                 BackButton(action: onBack)
             }
-            RefreshScroll(scrolled: $scrolled, refresh: model.list.refresh) { proxy in
+            RefreshScroll(scrolled: $scrolled, refresh: { [list = model.list, toasts = model.toasts] in await list.refresh(toasts: toasts) }) { proxy in
                 LazyVStack(spacing: 0) {
                     Status(board: attendance.board, busy: model.busy, onCheckIn: model.checkIn)
                     if let auto = attendance.autoCheckIn {

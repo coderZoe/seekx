@@ -49,11 +49,12 @@ public final class PagedList<Item, Key>: ObservableObject {
         load(after: next, replacing: false)
     }
 
-    /// 下拉刷新：重新取第一页，等取完再返回；还没取过的列表不用刷新
-    public func refresh() async {
+    /// 下拉刷新：重新取第一页，等取完再返回；还没取过的列表不用刷新。已经有内容时没取到，内容不动，在 toasts 里提示一句
+    public func refresh(toasts: ToastState) async {
         guard started else { return }
+        task?.cancel()
         refreshing = true
-        reload()
+        load(after: nil, replacing: true, toasts: toasts)
         await task?.value
     }
 
@@ -81,8 +82,8 @@ public final class PagedList<Item, Key>: ObservableObject {
         return shown + page.filter { seen.insert(id($0)).inserted }
     }
 
-    /// 取 after 后面的那一页，接在现有内容后面；replacing 时换掉现有内容
-    private func load(after: Key?, replacing: Bool) {
+    /// 取 after 后面的那一页，接在现有内容后面；replacing 时换掉现有内容；没取到时原因记在 error 里，已经有内容又给了 toasts 时只在那里提示
+    private func load(after: Key?, replacing: Bool, toasts: ToastState? = nil) {
         round += 1
         let current = round
         loading = true
@@ -95,12 +96,12 @@ public final class PagedList<Item, Key>: ObservableObject {
             } catch {
                 page = .failure(error)
             }
-            self?.receive(page, round: current, replacing: replacing)
+            self?.receive(page, round: current, replacing: replacing, toasts: toasts)
         }
     }
 
     /// 第 current 轮取的页回来了；后来又开始了新的一轮时不算数
-    private func receive(_ page: Result<(items: [Item], next: Key?), Error>, round current: Int, replacing: Bool) {
+    private func receive(_ page: Result<(items: [Item], next: Key?), Error>, round current: Int, replacing: Bool, toasts: ToastState?) {
         guard current == round else { return }
         switch page {
         case .success(let page):
@@ -108,7 +109,13 @@ public final class PagedList<Item, Key>: ObservableObject {
             next = page.next
             ended = page.next == nil
         case .failure(let error):
-            if !(error is CancellationError) { self.error = errorText(error) }
+            if error is CancellationError {
+                break
+            } else if let toasts, !items.isEmpty {
+                toasts.show(.failed(errorText(error)))
+            } else {
+                self.error = errorText(error)
+            }
         }
         loading = false
         refreshing = false

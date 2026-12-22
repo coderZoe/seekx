@@ -171,7 +171,7 @@ internal class InviteViewModel(private val invites: Invites) : ViewModel() {
     fun refresh() {
         pulled = true
         fetchPrices()
-        codes.refresh()
+        codes.refresh(toasts)
     }
 
     fun buy(payment: InvitePayment) {

@@ -34,15 +34,13 @@ internal class HomeViewModel(private val forum: Forum) : ViewModel() {
     init {
         viewModelScope.launch {
             // 登录或退出后重新取
-            forum.login.changes.collect { refresh() }
+            forum.login.changes.collect { posts.reload() }
         }
         viewModelScope.launch {
             // 首页显示的版块改了，正在看"全部"时重新取
-            forum.homeSections.changes.collect { if (view.category == null) refresh() }
+            forum.homeSections.changes.collect { if (view.category == null) posts.reload() }
         }
     }
-
-    fun refresh() = posts.refresh()
 
     fun selectCategory(category: Category?) {
         if (category?.key != view.category?.key) show(view.copy(category = category))
