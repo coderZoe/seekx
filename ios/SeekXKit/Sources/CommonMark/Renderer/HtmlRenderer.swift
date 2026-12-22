@@ -394,6 +394,7 @@ private final class CoreHtmlNodeRenderer: NodeRenderer {
         for child in node.children {
             switch child {
             case let text as Text: result += text.literal
+            case let code as Code: result += code.literal
             case is SoftLineBreak, is HardLineBreak: result += "\n"
             default: result += altText(child)
             }

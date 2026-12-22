@@ -35,6 +35,11 @@ final class ParagraphParser: BlockParser {
     }
 
     var paragraphLines: SourceLines { linkReferenceDefinitionParser.paragraphLines }
+
+    /// 去掉最后几行，它们归了别的块
+    func removeLines(_ count: Int) {
+        linkReferenceDefinitionParser.removeLines(count)
+    }
 }
 
 final class BlockQuoteParser: BlockParser {
@@ -106,7 +111,7 @@ final class HeadingParser: BlockParser {
                 if !paragraph.isEmpty {
                     return BlockStart.of(HeadingParser(level: setextLevel, content: paragraph))
                         .atIndex(line.content.count)
-                        .replaceActiveBlockParser()
+                        .replaceParagraphLines(paragraph.lines.count)
                 }
             }
             return nil
@@ -273,21 +278,14 @@ final class FencedCodeBlockParser: BlockParser {
     }
 
     private static func checkOpener(_ line: Chars, _ index: Int, _ indent: Int) -> FencedCodeBlockParser? {
-        var backticks = 0
-        var tildes = 0
-        loop: for c in line[index...] {
-            switch c {
-            case .ascii("`"): backticks += 1
-            case .ascii("~"): tildes += 1
-            default: break loop
-            }
-        }
-        if backticks >= 3 && tildes == 0 {
+        let backticks = Characters.skip(.ascii("`"), line, from: index, to: line.count) - index
+        let tildes = Characters.skip(.ascii("~"), line, from: index, to: line.count) - index
+        if backticks >= 3 {
             // ``` 开头的围栏，说明里不能再有 `
             if Characters.find(.ascii("`"), in: line, from: index + backticks) != nil { return nil }
             return FencedCodeBlockParser(fenceChar: .ascii("`"), fenceLength: backticks, fenceIndent: indent)
         }
-        if tildes >= 3 && backticks == 0 {
+        if tildes >= 3 {
             return FencedCodeBlockParser(fenceChar: .ascii("~"), fenceLength: tildes, fenceIndent: indent)
         }
         return nil
@@ -358,7 +356,8 @@ final class HtmlBlockParser: BlockParser {
     private static let attributeValue = "(?:" + unquotedValue + "|" + singleQuotedValue + "|" + doubleQuotedValue + ")"
     private static let attributeValueSpec = "(?:" + space + "*=" + space + "*" + attributeValue + ")"
     private static let attribute = "(?:" + space + "+" + attributeName + attributeValueSpec + "?)"
-    private static let openTag = "<" + tagName + attribute + "*" + space + "*/?>"
+    /// 属性用占有式的量词，读不成标签时不来回重试
+    private static let openTag = "<" + tagName + attribute + "*+" + space + "*/?>"
     private static let closeTag = "</" + tagName + space + "*[>]"
 
     /// 七种网页块各自的开头和结尾，结尾为 nil 的到空行为止
@@ -367,7 +366,7 @@ final class HtmlBlockParser: BlockParser {
          UTF16Regex("</(?:script|pre|style|textarea)>", caseInsensitive: true)),
         (UTF16Regex("^<!--"), UTF16Regex("-->")),
         (UTF16Regex("^<[?]"), UTF16Regex("\\?>")),
-        (UTF16Regex("^<![A-Z]"), UTF16Regex(">")),
+        (UTF16Regex("^<![A-Za-z]"), UTF16Regex(">")),
         (UTF16Regex("^<!\\[CDATA\\["), UTF16Regex("\\]\\]>")),
         (UTF16Regex("^</?(?:" +
             "address|article|aside|" +
@@ -573,7 +572,8 @@ final class ListBlockParser: BlockParser {
             guard state.indent < Parsing.codeBlockIndent else { return nil }
             let markerIndex = state.nextNonSpaceIndex
             let markerColumn = state.column + state.indent
-            let inParagraph = !matched.paragraphLines.isEmpty
+            // 只写了链接定义的段落也还是开着的段落
+            let inParagraph = matchedParser.block is Paragraph
             guard let listData = ListBlockParser.parseList(state.line.content, markerIndex, markerColumn, inParagraph: inParagraph) else {
                 return nil
             }
@@ -593,7 +593,8 @@ final class ListBlockParser: BlockParser {
 final class ListItemParser: BlockParser {
     private let item = ListItem()
     private let contentIndent: Int
-    private var hadBlankLine = false
+    private var lineBlank = false
+    private var previousLineBlank = false
 
     init(markerIndent: Int, contentIndent: Int) {
         self.contentIndent = contentIndent
@@ -606,20 +607,19 @@ final class ListItemParser: BlockParser {
 
     func canContain(_ childBlock: Block) -> Bool {
         // 项里的两个块之间隔着空行时列表不紧凑
-        if hadBlankLine, let list = item.parent as? ListBlock {
+        if previousLineBlank, let list = item.parent as? ListBlock {
             list.isTight = false
         }
         return true
     }
 
     func tryContinue(_ state: ParserState) -> BlockContinue? {
-        if state.isBlank {
+        // 只看上一行空不空：代码块这类跨过空行接着写的块，里面的空行不算
+        previousLineBlank = lineBlank
+        lineBlank = state.isBlank
+        if lineBlank {
             // 空的列表项遇到空行就结束
-            if item.firstChild == nil { return nil }
-            let activeBlock = state.activeBlockParser.block
-            // 空行后面要是还有内容，项里的块之间就隔了空行
-            hadBlankLine = activeBlock is Paragraph || activeBlock is ListItem
-            return .atIndex(state.nextNonSpaceIndex)
+            return item.firstChild == nil ? nil : .atIndex(state.nextNonSpaceIndex)
         }
         if state.indent >= contentIndent {
             return .atColumn(state.column + contentIndent)
@@ -670,6 +670,10 @@ final class LinkReferenceDefinitionParser {
     }
 
     var paragraphLines: SourceLines { SourceLines(lines) }
+
+    func removeLines(_ count: Int) {
+        lines.removeLast(min(count, lines.count))
+    }
 
     func definitions() -> [LinkReferenceDefinition] {
         finishReference()
@@ -783,7 +787,8 @@ final class LinkReferenceDefinitionParser {
         let definition = LinkReferenceDefinition(
             label: label,
             destination: Escaping.unescapeString(destination),
-            title: title.map(Escaping.unescapeString)
+            // 标题还没写完时不算
+            title: state == .title ? nil : title.map(Escaping.unescapeString)
         )
         found.append(definition)
         self.label = nil

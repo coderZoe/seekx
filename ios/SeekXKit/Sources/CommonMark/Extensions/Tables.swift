@@ -211,19 +211,17 @@ private final class TableBlockParser: BlockParser {
 
     struct Factory: BlockParserFactory {
         func tryStart(_ state: ParserState, _ matched: MatchedBlockParser) -> BlockStart? {
-            // 段落只有一行、里面有 |，这一行是分隔行时，两行合成表格
-            let paragraphLines = matched.paragraphLines.lines
-            guard paragraphLines.count == 1, Characters.find(.ascii("|"), in: paragraphLines[0].content, from: 0) != nil else { return nil }
+            // 段落的最后一行里面有 |，这一行是分隔行时，两行合成表格，前面的行还是段落
+            guard let headerLine = matched.paragraphLines.lines.last, Characters.find(.ascii("|"), in: headerLine.content, from: 0) != nil else { return nil }
             let line = state.line
             let separatorLine = line.substring(state.index, line.content.count)
             guard let columns = TableBlockParser.parseSeparator(separatorLine.content), !columns.isEmpty else { return nil }
-            let paragraph = paragraphLines[0]
-            let headerCells = TableBlockParser.split(paragraph)
+            let headerCells = TableBlockParser.split(headerLine)
             // 分隔行的列不能比表头少
             guard columns.count >= headerCells.count else { return nil }
-            return BlockStart.of(TableBlockParser(columns: columns, headerLine: paragraph))
+            return BlockStart.of(TableBlockParser(columns: columns, headerLine: headerLine))
                 .atIndex(state.index)
-                .replaceActiveBlockParser()
+                .replaceParagraphLines(1)
         }
     }
 }

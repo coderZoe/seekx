@@ -105,8 +105,10 @@ final class DocumentParser: ParserState {
             } else if blockStart.newColumn != -1 {
                 setNewColumn(blockStart.newColumn)
             }
-            if blockStart.isReplaceActiveBlockParser {
-                prepareActiveBlockParserForReplacement()
+            if blockStart.replacedParagraphLines > 0, let paragraph = activeBlockParser as? ParagraphParser {
+                // 剩下的行还是段落，留在新块前面；拿走的段落里写的链接定义照样算数
+                paragraph.removeLines(blockStart.replacedParagraphLines)
+                closeBlockParsers(1)
             }
             for newBlockParser in blockStart.blockParsers {
                 addChild(OpenBlockParser(newBlockParser))
@@ -166,6 +168,8 @@ final class DocumentParser: ParserState {
     }
 
     private func setNewIndex(_ newIndex: Int) {
+        // 没往前走时，停在制表符中间的照样停着
+        guard newIndex != index else { return }
         if newIndex >= nextNonSpace {
             // 已经算过到 nextNonSpace 的列
             index = nextNonSpace
@@ -223,6 +227,8 @@ final class DocumentParser: ParserState {
     }
 
     private func findBlockStart(_ blockParser: BlockParser) -> BlockStart? {
+        // 文档本身不算
+        guard openBlockParsers.count <= Parsing.maxOpenBlocks else { return nil }
         let matched = MatchedBlockParserImpl(matchedBlockParser: blockParser)
         for factory in blockParserFactories {
             if let start = factory.tryStart(self, matched) {
@@ -250,16 +256,6 @@ final class DocumentParser: ParserState {
 
     private func deactivateBlockParser() -> OpenBlockParser {
         openBlockParsers.removeLast()
-    }
-
-    private func prepareActiveBlockParserForReplacement() {
-        // 被替掉的段落里写的链接定义照样算数
-        let old = deactivateBlockParser().blockParser
-        if old is ParagraphParser {
-            addDefinitions(from: old)
-        }
-        old.closeBlock()
-        old.block.unlink()
     }
 
     private func finalizeAndProcess() -> Document {
@@ -329,6 +325,12 @@ struct Definitions {
 enum Parsing {
     /// 缩进这么多列以上是代码块
     static let codeBlockIndent = 4
+
+    /// 最多几个块一个套一个地开着，满了以后新的开头当成文字；转网页时一层层往里走，没有上限栈会放不下
+    static let maxOpenBlocks = 100
+
+    /// 行内内容（强调、图片）最多套几层，满了以后的标记当成文字，原因同上
+    static let maxInlineNesting = 100
 
     static func columnsToNextTabStop(_ column: Int) -> Int { 4 - (column % 4) }
 }

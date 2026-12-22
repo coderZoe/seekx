@@ -5,11 +5,14 @@ final class InlineParserImpl: InlineParser {
     private let specialCharacters: Set<UInt16>
 
     private var scanner = Scanner([])
+    private var contentParsers = InlineContentParsers()
     private var trailingSpaces = 0
     /// 标记串的链，最后一个在这里
     private var lastDelimiter: Delimiter?
     /// 还没配上的 [ 和 ![，最后一个在这里
     private var lastBracket: Bracket?
+    /// 已经配出来的强调、链接和图片各套了几层（自己算一层）
+    private var nestingDepths: [ObjectIdentifier: Int] = [:]
 
     init(delimiterProcessors: [DelimiterProcessor], definitions: Definitions) {
         var processors: [UInt16: DelimiterProcessor] = [:]
@@ -24,21 +27,22 @@ final class InlineParserImpl: InlineParser {
         self.delimiterProcessors = processors
         self.definitions = definitions
         specialCharacters = Set(processors.keys)
-            .union(InlineContentParsers.byTrigger.keys)
+            .union(InlineContentParsers.triggers)
             .union([.ascii("["), .ascii("]"), .ascii("!"), .ascii("\n")])
     }
 
     func parse(_ lines: SourceLines, into block: Node) {
         scanner = Scanner(lines)
+        contentParsers = InlineContentParsers()
         trailingSpaces = 0
-        lastDelimiter = nil
-        lastBracket = nil
+        nestingDepths = [:]
         while let nodes = parseInline() {
             for node in nodes {
                 block.appendChild(node)
             }
         }
         processDelimiters(nil)
+        while lastBracket != nil { removeLastBracket() }
         mergeChildTextNodes(block)
     }
 
@@ -70,16 +74,12 @@ final class InlineParserImpl: InlineParser {
             return [parseText()]
         }
 
-        if let parsers = InlineContentParsers.byTrigger[c] {
-            let position = scanner.position()
-            for parser in parsers {
-                if let parsed = parser(scanner) {
-                    scanner.setPosition(parsed.position)
-                    return [parsed.node]
-                }
-                scanner.setPosition(position)
-            }
+        let position = scanner.position()
+        if let parsed = contentParsers.parse(c, scanner) {
+            scanner.setPosition(parsed.position)
+            return [parsed.node]
         }
+        scanner.setPosition(position)
 
         if let processor = delimiterProcessors[c], let nodes = parseDelimiters(processor, c) {
             return nodes
@@ -146,7 +146,8 @@ final class InlineParserImpl: InlineParser {
     }
 
     private func parseLinkOrImage(_ opener: Bracket, _ beforeClose: Position) -> Node? {
-        guard let info = parseLinkInfo(opener, beforeClose) else { return nil }
+        // 里面套得太深时方括号当成文字
+        guard opener.contentNestingDepth < Parsing.maxInlineNesting, let info = parseLinkInfo(opener, beforeClose) else { return nil }
         let destination: String
         let title: String?
         if let infoDestination = info.destination {
@@ -154,7 +155,7 @@ final class InlineParserImpl: InlineParser {
             title = info.title
         } else {
             // 引用式的链接：用标签找文档里的链接定义，没写标签时用方括号里的字
-            let ref = info.label.flatMap { $0.isEmpty ? nil : $0 } ?? info.text
+            let ref = info.label.flatMap { $0.isEmpty ? nil : $0 } ?? scanner.source(opener.contentPosition, beforeClose).content
             guard let definition = definitions.definition(ref) else { return nil }
             destination = definition.destination
             title = definition.title
@@ -166,19 +167,17 @@ final class InlineParserImpl: InlineParser {
     }
 
     private struct LinkInfo {
-        let text: String
         let label: String?
         let destination: String?
         let title: String?
     }
 
     private func parseLinkInfo(_ opener: Bracket, _ beforeClose: Position) -> LinkInfo? {
-        let text = scanner.source(opener.contentPosition, beforeClose).content
         let afterClose = scanner.position()
 
         // 行内的 (地址 "标题")
         if let destinationTitle = Self.parseInlineDestinationTitle(scanner) {
-            return LinkInfo(text: text, label: nil, destination: destinationTitle.destination, title: destinationTitle.title)
+            return LinkInfo(label: nil, destination: destinationTitle.destination, title: destinationTitle.title)
         }
         scanner.setPosition(afterClose)
 
@@ -192,7 +191,7 @@ final class InlineParserImpl: InlineParser {
             // [foo][bar] 里的 [foo] 不是链接
             return nil
         }
-        return LinkInfo(text: text, label: label, destination: nil, title: nil)
+        return LinkInfo(label: label, destination: nil, title: nil)
     }
 
     /// 把 [ 和 ] 之间的节点放进链接或图片里
@@ -211,6 +210,7 @@ final class InlineParserImpl: InlineParser {
         }
         opener.bracketNode.unlink()
         removeLastBracket()
+        recordNestingDepth(wrapper, opener.contentNestingDepth + 1)
 
         // 链接里面不能再有链接，前面还没配上的 [ 都作废（图片的不算）
         if opener.markerNode == nil {
@@ -231,7 +231,30 @@ final class InlineParserImpl: InlineParser {
     }
 
     private func removeLastBracket() {
-        lastBracket = lastBracket?.previous
+        guard let bracket = lastBracket else { return }
+        lastBracket = bracket.previous
+        if let outer = lastBracket {
+            outer.contentNestingDepth = max(outer.contentNestingDepth, bracket.contentNestingDepth)
+        }
+    }
+
+    /// 记下刚配出来的 node 套了几层，外面还没配上的方括号里面也就至少这么深
+    private func recordNestingDepth(_ node: Node, _ depth: Int) {
+        nestingDepths[ObjectIdentifier(node)] = depth
+        if let bracket = lastBracket {
+            bracket.contentNestingDepth = max(bracket.contentNestingDepth, depth)
+        }
+    }
+
+    /// 从 first 到 end 之前的兄弟节点里最深的套了几层
+    private func nestingDepth(from first: Node?, until end: Node) -> Int {
+        var depth = 0
+        var node = first
+        while let current = node, current !== end {
+            depth = max(depth, nestingDepths[ObjectIdentifier(current)] ?? 0)
+            node = current.next
+        }
+        return depth
     }
 
     private static func parseInlineDestinationTitle(_ scanner: Scanner) -> (destination: String, title: String?)? {
@@ -278,7 +301,9 @@ final class InlineParserImpl: InlineParser {
     /// 行尾前面有两个以上空格是硬换行，否则是软换行
     private func parseLineBreak() -> Node {
         scanner.next()
-        return trailingSpaces >= 2 ? HardLineBreak() : SoftLineBreak()
+        let hard = trailingSpaces >= 2
+        trailingSpaces = 0
+        return hard ? HardLineBreak() : SoftLineBreak()
     }
 
     /// 一直读到下一个特殊字符之前
@@ -352,9 +377,16 @@ final class InlineParserImpl: InlineParser {
         return DelimiterData(characters: delimiters, canOpen: canOpen, canClose: canClose)
     }
 
-    /// 从 stackBottom 后面开始，把能配对的标记配成强调这些
+    /// 找过、没有开始标记的那一段，按结束标记的字符、长度除以 3 的余数和它能不能开始分开记（规范的"三的倍数"规则看这三样）
+    private struct DelimiterSearch: Hashable {
+        let delimiterChar: UInt16
+        let remainder: Int
+        let canOpen: Bool
+    }
+
+    /// 从 stackBottom 后面开始，把能配对的标记配成强调这些；配出来会套得太深的不配，标记当成文字
     private func processDelimiters(_ stackBottom: Delimiter?) {
-        var openersBottom: [UInt16: Delimiter] = [:]
+        var openersBottom: [DelimiterSearch: Delimiter] = [:]
 
         // 找到 stackBottom 后面的第一个
         var closer = lastDelimiter
@@ -369,19 +401,26 @@ final class InlineParserImpl: InlineParser {
                 closer = currentCloser.next
                 continue
             }
+            let search = DelimiterSearch(delimiterChar: delimiterChar, remainder: currentCloser.originalLength % 3, canOpen: currentCloser.canOpen)
             let openingDelimiterChar = processor.openingCharacter
 
             // 往前找能配上的开始标记
             var usedDelims = 0
             var openerFound = false
-            var potentialOpenerFound = false
+            var created: Node?
             var opener = currentCloser.previous
-            while let currentOpener = opener, currentOpener !== stackBottom, currentOpener !== openersBottom[delimiterChar] {
+            // 越往前找包住的内容越多，只看新包进来的那一段有多深
+            var contentDepth = 0
+            var scanned: Node = currentCloser.closer
+            while let currentOpener = opener, currentOpener !== stackBottom, currentOpener !== openersBottom[search] {
+                contentDepth = max(contentDepth, nestingDepth(from: currentOpener.opener.next, until: scanned))
+                scanned = currentOpener.opener
+                if contentDepth >= Parsing.maxInlineNesting { break }
                 if currentOpener.canOpen && currentOpener.delimiterChar == openingDelimiterChar {
-                    potentialOpenerFound = true
                     usedDelims = processor.process(currentOpener, currentCloser)
                     if usedDelims > 0 {
                         openerFound = true
+                        created = currentOpener.opener.next
                         break
                     }
                 }
@@ -389,15 +428,14 @@ final class InlineParserImpl: InlineParser {
             }
 
             guard openerFound, let foundOpener = opener else {
-                if !potentialOpenerFound {
-                    // 以后再找这种标记的开始，不用越过这里
-                    openersBottom[delimiterChar] = currentCloser.previous
-                    if !currentCloser.canOpen {
-                        // 它不能开始，以后也用不上
-                        removeDelimiter(currentCloser)
-                    }
+                // 以后再找这种标记的开始，不用越过这里
+                openersBottom[search] = currentCloser.previous
+                let next = currentCloser.next
+                if !currentCloser.canOpen {
+                    // 它不能开始，以后也用不上
+                    removeDelimiter(currentCloser)
                 }
-                closer = currentCloser.next
+                closer = next
                 continue
             }
 
@@ -409,6 +447,7 @@ final class InlineParserImpl: InlineParser {
                 currentCloser.characters.removeFirst().unlink()
             }
             removeDelimitersBetween(foundOpener, currentCloser)
+            if let created { recordNestingDepth(created, contentDepth + 1) }
             if foundOpener.length == 0 {
                 removeDelimiter(foundOpener)
             }
@@ -442,6 +481,7 @@ final class InlineParserImpl: InlineParser {
         } else {
             lastDelimiter = delimiter.previous
         }
+        delimiter.previous = nil
     }
 
     private func mergeChildTextNodes(_ node: Node) {
@@ -499,6 +539,8 @@ final class Bracket {
     var allowed = true
     /// 后面还有没有别的 [
     var bracketAfter = false
+    /// 里面的强调、链接和图片最多套了几层
+    var contentNestingDepth = 0
 
     init(markerNode: Text?, markerPosition: Position?, bracketNode: Text, bracketPosition: Position,
          contentPosition: Position, previous: Bracket?, previousDelimiter: Delimiter?) {

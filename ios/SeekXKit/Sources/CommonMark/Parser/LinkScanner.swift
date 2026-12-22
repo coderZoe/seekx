@@ -80,7 +80,7 @@ enum LinkScanner {
             let c = scanner.peek()
             switch c {
             case .ascii(" "):
-                return !empty
+                return !empty && parens == 0
             case .ascii("\\"):
                 scanner.next()
                 if isEscapable(scanner.peek()) { scanner.next() }
@@ -94,12 +94,12 @@ enum LinkScanner {
                 scanner.next()
             default:
                 // Java 的 isISOControl：0 到 0x1F 和 0x7F 到 0x9F
-                if c <= 0x1F || (c >= 0x7F && c <= 0x9F) { return !empty }
+                if c <= 0x1F || (c >= 0x7F && c <= 0x9F) { return !empty && parens == 0 }
                 scanner.next()
             }
             empty = false
         }
-        return true
+        return parens == 0
     }
 
     private static let escapable = AsciiMatcher("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")

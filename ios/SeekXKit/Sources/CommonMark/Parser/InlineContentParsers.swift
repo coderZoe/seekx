@@ -5,16 +5,32 @@ struct ParsedInline {
 }
 
 /// 照 commonmark-java 内置的几种行内内容：反斜杠转义、行内代码、实体字符、尖括号链接、网页标签。
-/// 按开头的字符分，同一个字符的按顺序试，都不成时这个字符当普通文字
-enum InlineContentParsers {
-    typealias Parse = @Sendable (Scanner) -> ParsedInline?
+/// 每段文字用一个新的，它记着哪些结尾已经找到头也没有，不再从每个开头重新找一遍
+final class InlineContentParsers {
+    static let triggers: Set<UInt16> = [.ascii("\\"), .ascii("`"), .ascii("&"), .ascii("<")]
 
-    static let byTrigger: [UInt16: [Parse]] = [
-        .ascii("\\"): [backslash],
-        .ascii("`"): [backticks],
-        .ascii("&"): [entity],
-        .ascii("<"): [autolink, htmlInline],
-    ]
+    /// 各种长度的反引号串最后一次出现在哪里，找到过头以后才全
+    private var backtickPositions: [Int: Position] = [:]
+    private var scannedAllBackticks = false
+    private var noProcessingInstructionEnd = false
+    private var noCommentEnd = false
+    private var noCdataEnd = false
+    private var noDeclarationEnd = false
+
+    /// 解析 c 开头的内容，都不成时这个字符当普通文字，scanner 停在哪里由调用的地方管
+    func parse(_ c: UInt16, _ scanner: Scanner) -> ParsedInline? {
+        switch c {
+        case .ascii("\\"): return Self.backslash(scanner)
+        case .ascii("`"): return backticks(scanner)
+        case .ascii("&"): return Self.entity(scanner)
+        case .ascii("<"):
+            let start = scanner.position()
+            if let link = Self.autolink(scanner) { return link }
+            scanner.setPosition(start)
+            return htmlInline(scanner)
+        default: return nil
+        }
+    }
 
     // 反斜杠
 
@@ -38,14 +54,18 @@ enum InlineContentParsers {
     // 行内代码
 
     /// 一样多的反引号之间是代码，配不上时这串反引号是普通文字
-    private static func backticks(_ scanner: Scanner) -> ParsedInline? {
+    private func backticks(_ scanner: Scanner) -> ParsedInline? {
         let start = scanner.position()
         let openingTicks = scanner.matchMultiple(.ascii("`"))
         let afterOpening = scanner.position()
+        if scannedAllBackticks, backtickPositions[openingTicks].map({ $0 <= start }) ?? true {
+            return ParsedInline(node: Text(scanner.source(start, afterOpening).content), position: afterOpening)
+        }
 
         while scanner.find(.ascii("`")) > 0 {
             let beforeClosing = scanner.position()
             let count = scanner.matchMultiple(.ascii("`"))
+            if !scannedAllBackticks { backtickPositions[count] = beforeClosing }
             if count == openingTicks {
                 var content = scanner.source(afterOpening, beforeClosing).chars.map { $0 == .ascii("\n") ? .ascii(" ") : $0 }
                 // 两头各有一个空格、中间不全是空格时，去掉两头的空格
@@ -57,8 +77,8 @@ enum InlineContentParsers {
             }
         }
 
-        let source = scanner.source(start, afterOpening)
-        return ParsedInline(node: Text(source.content), position: afterOpening)
+        scannedAllBackticks = true
+        return ParsedInline(node: Text(scanner.source(start, afterOpening).content), position: afterOpening)
     }
 
     // 实体字符
@@ -103,14 +123,16 @@ enum InlineContentParsers {
 
     private static let uri = UTF16Regex("^[a-zA-Z][a-zA-Z0-9.+-]{1,31}:[^<>\\x00-\\x20]*$")
     private static let email = UTF16Regex(
-        "^([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)$"
+        "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*+$"
     )
+
+    private static let angleBrackets = AsciiMatcher("<>")
 
     /// <网址> 和 <邮箱>
     private static func autolink(_ scanner: Scanner) -> ParsedInline? {
         scanner.next()
         let textStart = scanner.position()
-        guard scanner.find(.ascii(">")) > 0 else { return nil }
+        guard scanner.find(angleBrackets) > 0, scanner.peek() == .ascii(">") else { return nil }
         let content = scanner.source(textStart, scanner.position()).content
         scanner.next()
 
@@ -136,15 +158,15 @@ enum InlineContentParsers {
     private static let attributeContinue = attributeStart.adding(".-", ranges: ["0"..."9"])
     private static let attributeValueEnd = AsciiMatcher(" \t\n\u{0B}\u{0C}\r\"'=<>`")
 
-    private static func htmlInline(_ scanner: Scanner) -> ParsedInline? {
+    private func htmlInline(_ scanner: Scanner) -> ParsedInline? {
         let start = scanner.position()
         scanner.next()
         var c = scanner.peek()
         var matched = false
-        if tagNameStart.matches(c) {
-            matched = tryOpenTag(scanner)
+        if Self.tagNameStart.matches(c) {
+            matched = Self.tryOpenTag(scanner)
         } else if c == .ascii("/") {
-            matched = tryClosingTag(scanner)
+            matched = Self.tryClosingTag(scanner)
         } else if c == .ascii("?") {
             matched = tryProcessingInstruction(scanner)
         } else if c == .ascii("!") {
@@ -154,7 +176,7 @@ enum InlineContentParsers {
                 matched = tryComment(scanner)
             } else if c == .ascii("[") {
                 matched = tryCdata(scanner)
-            } else if asciiLetter.matches(c) {
+            } else if Self.asciiLetter.matches(c) {
                 matched = tryDeclaration(scanner)
             }
         }
@@ -202,16 +224,19 @@ enum InlineContentParsers {
         return scanner.next(.ascii(">"))
     }
 
-    private static func tryProcessingInstruction(_ scanner: Scanner) -> Bool {
+    private func tryProcessingInstruction(_ scanner: Scanner) -> Bool {
+        if noProcessingInstructionEnd { return false }
         scanner.next()
-        while scanner.find(.ascii("?")) > 0 {
+        while scanner.find(.ascii("?")) >= 0 {
             scanner.next()
             if scanner.next(.ascii(">")) { return true }
         }
+        noProcessingInstructionEnd = true
         return false
     }
 
-    private static func tryComment(_ scanner: Scanner) -> Bool {
+    private func tryComment(_ scanner: Scanner) -> Bool {
+        if noCommentEnd { return false }
         // <!-- 的第二个 -
         scanner.next()
         guard scanner.next(.ascii("-")) else { return false }
@@ -221,23 +246,29 @@ enum InlineContentParsers {
             if scanner.next("-->") { return true }
             scanner.next()
         }
+        noCommentEnd = true
         return false
     }
 
-    private static func tryCdata(_ scanner: Scanner) -> Bool {
+    private func tryCdata(_ scanner: Scanner) -> Bool {
+        if noCdataEnd { return false }
         scanner.next()
         guard scanner.next("CDATA[") else { return false }
         while scanner.find(.ascii("]")) >= 0 {
             if scanner.next("]]>") { return true }
             scanner.next()
         }
+        noCdataEnd = true
         return false
     }
 
-    private static func tryDeclaration(_ scanner: Scanner) -> Bool {
-        scanner.match(asciiLetter)
-        guard scanner.whitespace() > 0 else { return false }
-        guard scanner.find(.ascii(">")) >= 0 else { return false }
+    private func tryDeclaration(_ scanner: Scanner) -> Bool {
+        if noDeclarationEnd { return false }
+        scanner.match(Self.asciiLetter)
+        guard scanner.find(.ascii(">")) >= 0 else {
+            noDeclarationEnd = true
+            return false
+        }
         scanner.next()
         return true
     }

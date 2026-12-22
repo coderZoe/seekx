@@ -1,7 +1,11 @@
 /// 扫描到哪一行的第几个码元
-public struct Position {
+public struct Position: Comparable {
     let lineIndex: Int
     let index: Int
+
+    public static func < (a: Position, b: Position) -> Bool {
+        (a.lineIndex, a.index) < (b.lineIndex, b.index)
+    }
 }
 
 /// 逐个码元读几行输入：行与行之间读出一个换行，最后一行后面没有

@@ -8,6 +8,20 @@ open class Node {
 
     public init() {}
 
+    /// 不再用的一棵树一个个节点拆开放掉：靠引用自己放时，一个节点带出下一个，节点多了栈放不下
+    deinit {
+        var pending = [firstChild, next].compactMap { $0 }
+        firstChild = nil
+        next = nil
+        while var node = pending.popLast() {
+            guard isKnownUniquelyReferenced(&node) else { continue }
+            if let child = node.firstChild { pending.append(child) }
+            if let sibling = node.next { pending.append(sibling) }
+            node.firstChild = nil
+            node.next = nil
+        }
+    }
+
     public func appendChild(_ child: Node) {
         child.unlink()
         child.parent = self

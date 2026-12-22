@@ -58,7 +58,7 @@ public final class BlockStart {
     let blockParsers: [BlockParser]
     private(set) var newIndex = -1
     private(set) var newColumn = -1
-    private(set) var isReplaceActiveBlockParser = false
+    private(set) var replacedParagraphLines = 0
 
     private init(_ blockParsers: [BlockParser]) {
         self.blockParsers = blockParsers
@@ -78,9 +78,9 @@ public final class BlockStart {
         return self
     }
 
-    /// 新块替掉现在的段落，比如段落下面一行 === 把它变成标题
-    public func replaceActiveBlockParser() -> BlockStart {
-        isReplaceActiveBlockParser = true
+    /// 新块拿走现在这个段落的最后几行，比如段落下面一行 === 把它变成标题，表格拿走最后一行当表头
+    public func replaceParagraphLines(_ lines: Int) -> BlockStart {
+        replacedParagraphLines = lines
         return self
     }
 }

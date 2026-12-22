@@ -23,7 +23,7 @@ jsoup = "1.23.2"
 jspecify = "1.0.0"
 serialization = "1.11.0"
 coil = "3.6.3"
-commonmark = "0.24.0"
+commonmark = "0.33.0"
 # 只用来把两步验证的 otpauth 链接编成二维码
 zxing = "3.5.3"
 junit = "4.13.2"
