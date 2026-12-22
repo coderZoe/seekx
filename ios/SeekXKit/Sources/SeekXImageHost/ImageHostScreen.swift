@@ -11,7 +11,7 @@ final class ImageHostModel: ObservableObject {
     let auth: ImageHostAuth
     /// 我的图片，按图床给的顺序，还没取到时为 nil
     @Published private(set) var images: [HostedImage]?
-    /// 取不到时给用户看的原因
+    /// 一次都没取到时给用户看的原因
     @Published private(set) var failure: String?
     /// 在选择时是选中的图片编号，不在选择时为 nil
     @Published private(set) var selected: Set<String>?
@@ -19,6 +19,7 @@ final class ImageHostModel: ObservableObject {
 
     private let host: ImageHost
     private var loading: Task<Void, Never>?
+    private var deleting = false
 
     init(host: ImageHost) {
         self.host = host
@@ -33,16 +34,18 @@ final class ImageHostModel: ObservableObject {
         if host.authorized { load() } else { images = nil }
     }
 
+    /// 重新取图片；已经有图片时没取到，图片不动，只提示一句
     func load() {
         failure = nil
         loading?.cancel()
         loading = Task { [weak self, host] in
             do {
                 let list = try await host.images()
+                guard !Task.isCancelled else { return }
                 self?.images = list
-            } catch is CancellationError {
             } catch {
-                self?.failure = error.userMessage
+                guard !Task.isCancelled else { return }
+                if self?.images == nil { self?.failure = error.userMessage } else { self?.toasts.show(.failed(error.userMessage)) }
             }
         }
     }
@@ -92,6 +95,8 @@ final class ImageHostModel: ObservableObject {
 
     /// 一张张删，删掉一张就从格子和选择里去掉；全删完退出选择
     func delete(_ ids: [String]) {
+        guard !deleting else { return }
+        deleting = true
         Task { [weak self, host] in
             do {
                 for id in ids {
@@ -105,6 +110,7 @@ final class ImageHostModel: ObservableObject {
             } catch {
                 self?.toasts.show(.failed(error.userMessage))
             }
+            self?.deleting = false
         }
     }
 }

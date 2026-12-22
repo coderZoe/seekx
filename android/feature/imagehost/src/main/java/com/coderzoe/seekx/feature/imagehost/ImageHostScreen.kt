@@ -262,7 +262,7 @@ internal class ImageHostViewModel(private val host: ImageHost, actionScope: Coro
     var images by mutableStateOf<List<HostedImage>?>(null)
         private set
 
-    /** 取不到时给用户看的原因 */
+    /** 一次都没取到时给用户看的原因 */
     var failure by mutableStateOf<String?>(null)
         private set
 
@@ -270,7 +270,7 @@ internal class ImageHostViewModel(private val host: ImageHost, actionScope: Coro
     var selected by mutableStateOf<Set<String>?>(null)
         private set
 
-    private val loading = Work(viewModelScope, Throwable::userMessage) { failure = it }
+    private val loading = Work(viewModelScope, Throwable::userMessage) { if (images == null) failure = it else toasts.show(Toast.failed(it)) }
     val uploading = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
     private val deleting = Work(actionScope, Throwable::userMessage) { toasts.show(Toast.failed(it)) }
 
