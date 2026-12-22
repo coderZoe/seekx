@@ -9,8 +9,21 @@ enum PaymentStep: Equatable {
     case preparing
     /// receiver 是站点确认的收款人名字，站点没给时为 nil；sending 是点了"确认转账"、在等站点
     case confirming(receiver: String?, sending: Bool)
-    /// 付完的结果，message 照付款页：成功时固定一句，失败时是站点的原话
-    case done(paid: Bool, message: String)
+    /// 付完的结果，message 照付款页：成功时固定一句，失败时是站点的原话；说不准时让用户去核对
+    case done(PaymentOutcome, message: String)
+}
+
+/// 付成了，没付成，或者没等到站点的回话、付没付说不准
+enum PaymentOutcome {
+    case paid, failed, unanswered
+
+    var title: String {
+        switch self {
+        case .paid: "转账成功"
+        case .failed: "转账失败"
+        case .unanswered: "没收到站点的回复"
+        }
+    }
 }
 
 /// 正在进行的一次付款
@@ -22,6 +35,8 @@ struct Payment: Identifiable {
 
 /// 付款页成功时的原话
 private let paidMessage = "转账已完成，点击关闭转账窗口"
+
+private let checkRecords = "请先到星辰记录里核对"
 
 /// 帖子里的收款码：卡片第一次显示时查付款情况；点"付款"后先向站点确认收款人，用户确认后付款，付款面板关掉后重新查那张卡的付款情况
 final class PostPayments: ObservableObject {
@@ -62,7 +77,7 @@ final class PostPayments: ObservableObject {
         Task { [weak self, payments] in
             let done = await Self.attempt {
                 try await payments.pay(payment.code)
-                return PaymentStep.done(paid: true, message: paidMessage)
+                return PaymentStep.done(.paid, message: paidMessage)
             }
             if self?.current?.id == payment.id { self?.current?.step = done }
         }
@@ -84,12 +99,12 @@ final class PostPayments: ObservableObject {
         }
     }
 
-    /// 做一步，站点拒绝或出错时换成失败的结果，说法用站点的原话
+    /// 做一步，站点拒绝或出错时换成失败的结果，说法用站点的原话；转没转说不准时让用户先去核对
     private static func attempt(_ step: () async throws -> PaymentStep) async -> PaymentStep {
         do {
             return try await step()
         } catch {
-            return .done(paid: false, message: error.userMessage)
+            return error.isUnanswered ? .done(.unanswered, message: checkRecords) : .done(.failed, message: error.userMessage)
         }
     }
 }

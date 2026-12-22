@@ -35,7 +35,7 @@ class Wallet internal constructor(private val site: SiteClient, private val sess
     suspend fun transfer(uid: Long, amount: Int) {
         sessionStore.requireUser("登录后才能转账")
         val owner = sessionStore.identity
-        NodeSeek.checkTransferred(site.post(NodeSeek.transferRequest(uid, amount)))
+        transferring { NodeSeek.checkTransferred(site.post(NodeSeek.transferRequest(uid, amount))) }
         adjust(owner) { it.copy(stardust = it.stardust - amount) }
     }
 

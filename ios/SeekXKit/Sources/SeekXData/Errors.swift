@@ -9,6 +9,8 @@ nonisolated public enum DataError: Error, Equatable {
     case gone(String)
     /// 请求太快，站点一再拒绝
     case busy
+    /// 转出星辰的请求没等到站点的回话，站点可能已经转了
+    case transferUnanswered
     /// 用户取消了人机验证
     case verificationCancelled
     /// 这个操作要先登录
@@ -24,6 +26,7 @@ nonisolated public enum DataError: Error, Equatable {
         switch self {
         case .site(let message), .gone(let message), .loginRequired(let message), .checkFailed(let message), .image(let message): message
         case .busy: "站点繁忙，稍后再试"
+        case .transferUnanswered: "没收到站点的回复，请先到星辰记录里核对"
         case .verificationCancelled: "人机验证已取消"
         case .imageLoginRequired: "NodeImage 登录已失效，请重新授权"
         }
@@ -46,6 +49,21 @@ func failing<T>(_ what: String, _ body: () async throws -> T) async throws -> T 
         throw Failure(what: what, cause: error)
     }
 }
+
+/// 做 send（发转出星辰的请求、看站点收下没有），没等到站点的回话时抛出 `transferUnanswered`
+func transferring(_ send: () async throws -> Void) async throws {
+    do {
+        try await send()
+    } catch {
+        throw error.leavesUnknown ? DataError.transferUnanswered : error
+    }
+}
+
+/// 没连上、没握完手的网络错误，请求肯定没发出去
+nonisolated private let neverSent: Set<URLError.Code> = [
+    .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+    .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
+]
 
 /// 网页的渲染进程意外退出时给用户看的说明
 nonisolated let pageGoneMessage = "网页意外退出，请重试"
@@ -82,6 +100,15 @@ nonisolated extension Error {
     public var isGone: Bool {
         if case .gone = self as? DataError { return true }
         return false
+    }
+
+    /// 转出星辰的请求没等到站点的回话，转没转说不准
+    public var isUnanswered: Bool { self as? DataError == .transferUnanswered }
+
+    /// 站点收没收到说不准：请求发出去以后断了，或者回复读不懂。站点回了话的是准的，没连上、没握完手的肯定没发出去
+    fileprivate var leavesUnknown: Bool {
+        if let error = self as? URLError { return !neverSent.contains(error.code) }
+        return self is UnreadableReply
     }
 
     /// 自己就说得清怎么了，包在 `Failure` 里时说它自己的：带着说明，或者网络出错

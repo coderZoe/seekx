@@ -39,7 +39,7 @@ class Payments internal constructor(private val site: SiteClient, private val se
     suspend fun pay(code: ReceiveCode) {
         sessionStore.requireUser("登录后才能付款")
         val owner = sessionStore.identity
-        NodeSeek.checkPaid(site.post(NodeSeek.payRequest(code)))
+        transferring { NodeSeek.checkPaid(site.post(NodeSeek.payRequest(code))) }
         wallet.adjust(owner) { it.copy(stardust = it.stardust - code.amount.toInt()) }
     }
 

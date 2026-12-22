@@ -137,20 +137,21 @@ private fun ColumnScope.Confirm(code: ReceiveCode, step: PaymentStep.Confirming,
 @Composable
 private fun ColumnScope.Result(step: PaymentStep.Done, modal: ModalScope, onClose: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val paid = step.outcome == PaymentOutcome.Paid
     Box(
-        Modifier.align(Alignment.CenterHorizontally).size(RESULT_MARK_SIZE).clip(CircleShape).background(if (step.paid) scheme.doneTile else scheme.destructiveTile),
+        Modifier.align(Alignment.CenterHorizontally).size(RESULT_MARK_SIZE).clip(CircleShape).background(if (paid) scheme.doneTile else scheme.destructiveTile),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (step.paid) Icons.Filled.Check else Icons.Filled.Close,
+            imageVector = if (paid) Icons.Filled.Check else Icons.Filled.Close,
             contentDescription = null,
-            tint = if (step.paid) scheme.gained else scheme.destructive,
+            tint = if (paid) scheme.gained else scheme.destructive,
             modifier = Modifier.size(RESULT_ICON_SIZE),
         )
     }
     Spacer(Modifier.height(14.dp))
     Text(
-        if (step.paid) "转账成功" else "转账失败",
+        step.outcome.title,
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),

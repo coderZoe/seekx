@@ -2,8 +2,13 @@ package com.coderzoe.seekx.data
 
 import com.coderzoe.seekx.core.SiteRefusal
 import com.coderzoe.seekx.core.UnreadableReply
-import kotlinx.coroutines.CancellationException
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
+import kotlinx.coroutines.CancellationException
 
 /** 这个操作要先登录 */
 internal class LoginRequiredException(message: String) : Exception(message)
@@ -29,6 +34,9 @@ internal class PageGone(message: String) : SiteError(message)
 /** 请求太快，站点一再拒绝 */
 internal class SiteBusy : SiteError("站点繁忙，稍后再试")
 
+/** 转出星辰的请求没等到站点的回话，站点可能已经转了 */
+internal class TransferUnanswered : SiteError("没收到站点的回复，请先到星辰记录里核对")
+
 /** 照网页先在本机做的检查没过，message 是网页的原话 */
 internal class CheckFailed(message: String) : Exception(message)
 
@@ -40,6 +48,23 @@ internal class ImageLoginRequired : Exception("NodeImage 登录已失效，请�
 
 /** 内容已经不存在或者没有查看权限，重试也没用 */
 val Throwable.isGone: Boolean get() = this is PageGone
+
+/** 转出星辰的请求没等到站点的回话，转没转说不准 */
+val Throwable.isUnanswered: Boolean get() = this is TransferUnanswered
+
+/** 做 send（发转出星辰的请求、看站点收下没有），没等到站点的回话时抛出 [TransferUnanswered] */
+internal suspend fun transferring(send: suspend () -> Unit) = try {
+    send()
+} catch (e: Exception) {
+    throw if (e.leavesUnknown) TransferUnanswered() else e
+}
+
+/** 站点收没收到说不准：请求发出去以后断了，或者回复读不懂。站点回了话的是准的，没连上、没握完手的肯定没发出去 */
+private val Throwable.leavesUnknown: Boolean
+    get() = when (this) {
+        is SiteError, is UnknownHostException, is ConnectException, is NoRouteToHostException, is SSLHandshakeException, is SSLPeerUnverifiedException -> false
+        else -> this is IOException || this is UnreadableReply
+    }
 
 /** 网页的渲染进程意外退出时给用户看的说明，见 [SiteWebViewClient] */
 internal const val PAGE_GONE = "网页意外退出，请重试"

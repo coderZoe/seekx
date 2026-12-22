@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.coderzoe.seekx.core.ReceiveCode
 import com.coderzoe.seekx.core.ReceiveStats
 import com.coderzoe.seekx.data.Payments
+import com.coderzoe.seekx.data.isUnanswered
 import com.coderzoe.seekx.data.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,8 +20,15 @@ internal sealed interface PaymentStep {
     /** receiver 是站点确认的收款人名字，站点没给时为 null；sending 是点了"确认转账"、在等站点 */
     data class Confirming(val receiver: String?, val sending: Boolean = false) : PaymentStep
 
-    /** 付完的结果，message 照付款页：成功时固定一句，失败时是站点的原话 */
-    data class Done(val paid: Boolean, val message: String) : PaymentStep
+    /** 付完的结果，message 照付款页：成功时固定一句，失败时是站点的原话；说不准时让用户去核对 */
+    data class Done(val outcome: PaymentOutcome, val message: String) : PaymentStep
+}
+
+/** 付成了，没付成，或者没等到站点的回话、付没付说不准 */
+internal enum class PaymentOutcome(val title: String) {
+    Paid("转账成功"),
+    Failed("转账失败"),
+    Unanswered("没收到站点的回复"),
 }
 
 /** 正在进行的一次付款 */
@@ -62,7 +70,7 @@ internal class PostPayments(private val payments: Payments, private val scope: C
         actionScope.launch {
             val done = attempt {
                 payments.pay(started.code)
-                PaymentStep.Done(paid = true, message = PAID_MESSAGE)
+                PaymentStep.Done(PaymentOutcome.Paid, PAID_MESSAGE)
             }
             if (current === started) current = started.copy(step = done)
         }
@@ -86,17 +94,18 @@ internal class PostPayments(private val payments: Payments, private val scope: C
         }
     }
 
-    /** 做一步，站点拒绝或出错时换成失败的结果，说法用站点的原话 */
+    /** 做一步，站点拒绝或出错时换成失败的结果，说法用站点的原话；转没转说不准时让用户先去核对 */
     private suspend fun attempt(step: suspend () -> PaymentStep): PaymentStep = try {
         step()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        PaymentStep.Done(paid = false, message = e.userMessage())
+        if (e.isUnanswered) PaymentStep.Done(PaymentOutcome.Unanswered, CHECK_RECORDS) else PaymentStep.Done(PaymentOutcome.Failed, e.userMessage())
     }
 
     private companion object {
         /** 付款页成功时的原话 */
         const val PAID_MESSAGE = "转账已完成，点击关闭转账窗口"
+        const val CHECK_RECORDS = "请先到星辰记录里核对"
     }
 }

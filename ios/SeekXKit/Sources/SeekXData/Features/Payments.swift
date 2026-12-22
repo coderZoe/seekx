@@ -48,7 +48,7 @@ public final class Payments {
     public func pay(_ code: ReceiveCode) async throws {
         _ = try sessionStore.requireUser("登录后才能付款")
         let owner = sessionStore.identity
-        try NodeSeek.checkPaid(try await site.post(NodeSeek.payRequest(code)))
+        try await transferring { try NodeSeek.checkPaid(try await site.post(NodeSeek.payRequest(code))) }
         if owner == sessionStore.identity {
             wallet.adjust { Balance(coin: $0.coin, stardust: $0.stardust - code.amount) }
         }

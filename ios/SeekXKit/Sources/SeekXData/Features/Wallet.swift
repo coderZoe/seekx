@@ -25,7 +25,7 @@ public final class Wallet: ObservableObject {
     public func transfer(_ uid: Int, amount: Int) async throws {
         _ = try sessionStore.requireUser("登录后才能转账")
         let owner = sessionStore.identity
-        try NodeSeek.checkTransferred(try await site.post(NodeSeek.transferRequest(uid, amount: amount)))
+        try await transferring { try NodeSeek.checkTransferred(try await site.post(NodeSeek.transferRequest(uid, amount: amount))) }
         if owner == sessionStore.identity { adjust { Balance(coin: $0.coin, stardust: $0.stardust - amount) } }
     }
 

@@ -23,8 +23,8 @@ struct PaymentPanel: View {
                 Skeleton { PreparingBones() }
             case .confirming(let receiver, let sending):
                 PaymentConfirm(code: payment.code, receiver: receiver, sending: sending, onConfirm: onConfirm, onClose: onClose)
-            case .done(let paid, let message):
-                PaymentResult(paid: paid, message: message, onClose: onClose)
+            case .done(let outcome, let message):
+                PaymentResult(outcome: outcome, message: message, onClose: onClose)
             }
         }
     }
@@ -94,19 +94,20 @@ private struct PaymentConfirm: View {
 
 /// 付完的结果：圆底上一个对勾或叉，说法照付款页，下面一个"关闭"
 private struct PaymentResult: View {
-    let paid: Bool
+    let outcome: PaymentOutcome
     let message: String
     let onClose: () -> Void
     @EnvironmentObject private var modal: ModalPresentation
 
     var body: some View {
+        let paid = outcome == .paid
         VStack(spacing: 0) {
             Image(icon: paid ? .check : .close)
                 .sized(resultIcon)
                 .foregroundStyle(paid ? Theme.gained : Theme.destructive)
                 .frame(width: resultMark, height: resultMark)
                 .background(paid ? Theme.doneTile : Theme.destructiveTile, in: Circle())
-            Text(paid ? "转账成功" : "转账失败")
+            Text(outcome.title)
                 .textStyle(.titleLarge)
                 .foregroundStyle(Theme.onSurface)
                 .padding(.top, 14)
