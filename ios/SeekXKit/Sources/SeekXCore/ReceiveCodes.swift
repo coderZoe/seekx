@@ -64,7 +64,7 @@ enum ReceiveCodes {
         guard let ref = number(refId), let diff = number(amount) else { return nil }
         // 参数的顺序和编码和网页一样
         let params = [("member_id", String(memberId)), ("ref_id", String(ref)), ("description", description), ("diff", String(diff)), ("onetime", String(onetime))]
-        return " nsapp://\(type)?" + params.map { "\($0)=\(componentEncoded($1))" }.joined(separator: "&") + " "
+        return " nsapp://\(type)?" + params.map { "\($0)=\(MarkdownUrl.encodeComponent($1))" }.joined(separator: "&") + " "
     }
 
     /// 生成收款码时 Ref ID 的默认值
@@ -101,11 +101,5 @@ enum ReceiveCodes {
             if params[key] == nil { params[key] = value }
         }
         return params
-    }
-
-    /// 网页的 encodeURIComponent：字母数字和 -_.!~*'() 不编码，空格编成 %20
-    private static func componentEncoded(_ text: String) -> String {
-        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!~*'()")
-        return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
     }
 }

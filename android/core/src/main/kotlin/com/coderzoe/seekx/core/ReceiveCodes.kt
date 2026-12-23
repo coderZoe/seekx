@@ -1,6 +1,5 @@
 package com.coderzoe.seekx.core
 
-import java.net.URLEncoder
 import kotlin.random.Random
 
 /** 正文里的一个收款码：收款人、编号（Ref ID）、备注、每次付多少星辰、是不是一次性的 */
@@ -53,7 +52,7 @@ internal object ReceiveCodes {
     /** 收款码插入正文的写法，两边带空格，参数的顺序和编码和网页一样 */
     private fun snippet(memberId: Long, refId: Long, description: String, amount: Long, onetime: Boolean): String {
         val params = listOf("member_id" to "$memberId", "ref_id" to "$refId", "description" to description, "diff" to "$amount", "onetime" to "$onetime")
-        return " nsapp://$TYPE?" + params.joinToString("&") { (key, value) -> "$key=${encodeComponent(value)}" } + " "
+        return " nsapp://$TYPE?" + params.joinToString("&") { (key, value) -> "$key=${percentEncodeComponent(value)}" } + " "
     }
 
     /** 生成收款码时 Ref ID 的默认值 */
@@ -90,13 +89,4 @@ internal object ReceiveCodes {
 
     /** 网页的 decodeURIComponent：只解 %XX，+ 照原样；写错时为 null，网页这时也不显示这张卡片 */
     private fun decodeComponent(text: String): String? = decodeForm(text.replace("+", "%2B"))
-
-    /** 网页的 encodeURIComponent：字母数字和 -_.!~*'() 不编码，空格编成 %20 */
-    private fun encodeComponent(text: String): String = URLEncoder.encode(text, Charsets.UTF_8.name())
-        .replace("+", "%20")
-        .replace("%21", "!")
-        .replace("%27", "'")
-        .replace("%28", "(")
-        .replace("%29", ")")
-        .replace("%7E", "~")
 }
