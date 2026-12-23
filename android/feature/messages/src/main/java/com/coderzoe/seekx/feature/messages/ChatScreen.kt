@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -52,6 +53,8 @@ import com.coderzoe.seekx.editor.MarkdownToolStrip
 import com.coderzoe.seekx.ui.ActionSheet
 import com.coderzoe.seekx.ui.Avatar
 import com.coderzoe.seekx.ui.BackButton
+import com.coderzoe.seekx.ui.Backdrop
+import com.coderzoe.seekx.ui.ContentContext
 import com.coderzoe.seekx.ui.DialogAction
 import com.coderzoe.seekx.ui.ImageViewer
 import com.coderzoe.seekx.ui.MoreMenu
@@ -64,6 +67,7 @@ import com.coderzoe.seekx.ui.SelectionStart
 import com.coderzoe.seekx.ui.StatusAction
 import com.coderzoe.seekx.ui.StatusView
 import com.coderzoe.seekx.ui.ToastHost
+import com.coderzoe.seekx.ui.ToastState
 import com.coderzoe.seekx.ui.TopBar
 import com.coderzoe.seekx.ui.backdropSource
 import com.coderzoe.seekx.ui.isShortWindow
@@ -128,33 +132,17 @@ fun ChatScreen(
                 val risk = shown.peer?.riskAlert?.takeIf { !vm.riskDismissed }
                 val backdrop = rememberBackdrop()
                 var alertHeight by remember { mutableIntStateOf(0) }
-                val rows = chatRows(shown.messages, outgoing).asReversed()
-                FollowNewest(listState, rows.firstOrNull())
-                SelectableArea(SelectionStart.All, vm.toasts) {
-                    LazyColumn(
-                        Modifier.fillMaxSize().backdropSource(backdrop).background(MaterialTheme.colorScheme.background),
-                        state = listState,
-                        contentPadding = PaddingValues(top = if (risk != null) with(LocalDensity.current) { alertHeight.toDp() } else 0.dp),
-                        reverseLayout = true,
-                    ) {
-                        items(rows, key = { it.key }) { row ->
-                            when (row) {
-                                is ChatRow.Time -> ChatTime(row.label)
-                                is ChatRow.Message -> {
-                                    val mine = session.isMe(row.message.senderUid)
-                                    MessageBubble(
-                                        message = row.message,
-                                        mine = mine,
-                                        outgoing = row.outgoing?.state,
-                                        context = context,
-                                        onOpenSender = { onOpenProfile(row.message.senderUid, if (mine) session.user?.name else peerName) },
-                                        onFailed = { failedKey = row.outgoing?.key },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                ChatList(
+                    rows = chatRows(shown.messages, outgoing),
+                    state = listState,
+                    topInset = if (risk != null) with(LocalDensity.current) { alertHeight.toDp() } else 0.dp,
+                    backdrop = backdrop,
+                    isMe = session::isMe,
+                    context = context,
+                    toasts = vm.toasts,
+                    onOpenSender = { sender -> onOpenProfile(sender, if (session.isMe(sender)) session.user?.name else peerName) },
+                    onFailed = { failedKey = it },
+                )
                 risk?.let { RiskAlert(it, backdrop, vm::dismissRisk, Modifier.align(Alignment.TopCenter).onSizeChanged { size -> alertHeight = size.height }) }
             }
             error != null -> StatusView(
@@ -179,6 +167,48 @@ fun ChatScreen(
 
     LaunchedEffect(vm, lifecycle, loggedIn) {
         if (loggedIn) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.watch() }
+    }
+}
+
+/**
+ * 对话的消息，rows 从旧到新，最新的排在最下面，停在最下面时跟着新消息往下（[FollowNewest]）；长按能选字复制。
+ * topInset 是最上面被浮着的提醒压住多高，列表是 backdrop 的底，提醒的磨砂从这里取；onFailed 给没发出去的那条的编号
+ */
+@Composable
+private fun ChatList(
+    rows: List<ChatRow>,
+    state: LazyListState,
+    topInset: Dp,
+    backdrop: Backdrop,
+    isMe: (Long) -> Boolean,
+    context: ContentContext,
+    toasts: ToastState,
+    onOpenSender: (Long) -> Unit,
+    onFailed: (Long) -> Unit,
+) {
+    val newestFirst = rows.asReversed()
+    FollowNewest(state, newestFirst.firstOrNull())
+    SelectableArea(SelectionStart.All, toasts) {
+        LazyColumn(
+            Modifier.fillMaxSize().backdropSource(backdrop).background(MaterialTheme.colorScheme.background),
+            state = state,
+            contentPadding = PaddingValues(top = topInset),
+            reverseLayout = true,
+        ) {
+            items(newestFirst, key = { it.key }) { row ->
+                when (row) {
+                    is ChatRow.Time -> ChatTime(row.label)
+                    is ChatRow.Message -> MessageBubble(
+                        message = row.message,
+                        mine = isMe(row.message.senderUid),
+                        outgoing = row.outgoing?.state,
+                        context = context,
+                        onOpenSender = { onOpenSender(row.message.senderUid) },
+                        onFailed = { row.outgoing?.let { onFailed(it.key) } },
+                    )
+                }
+            }
+        }
     }
 }
 
