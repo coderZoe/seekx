@@ -11,7 +11,7 @@ private let closeSize: CGFloat = 36
 /// 加载期间关闭的叉淡出、加载完淡入
 private let closeFade = Animation.linear(duration: 0.15)
 
-/// 只看楼主：从主楼看起，只留楼主的楼层，连着 `opSearchPages` 页没有楼主的楼层就先停下，等用户点"继续找"；关掉时回到打开前看的那一层
+/// 只看楼主：从主楼看起，只留楼主的楼层，连着 `opSearchPages` 页没有楼主的楼层就先停下，等用户点"继续找"；关掉时停在关掉时看的那一层
 final class OnlyOp: ObservableObject {
     @Published private(set) var on = false
     /// 刚打开或关掉，占位至少还要显示一会儿（`opSwitchTime`）
@@ -20,7 +20,6 @@ final class OnlyOp: ObservableObject {
     @Published private var searchedFrom = 0
 
     private let feed: PostFeed
-    private var returnFloor: Int?
     private var hold: Task<Void, Never>?
 
     init(feed: PostFeed) {
@@ -40,21 +39,19 @@ final class OnlyOp: ObservableObject {
         return content.lastPage - max(lastOpPage, searchedFrom) >= opSearchPages
     }
 
-    /// 打开，floor 是现在看的那一层，关掉时回到那里
-    func open(from floor: Int) {
-        returnFloor = floor
+    /// 打开，从主楼看起
+    func open() {
         searchedFrom = 0
         on = true
         holdPlaceholder(then: nil)
         feed.showStart()
     }
 
-    func close() {
-        let floor = returnFloor
-        returnFloor = nil
+    /// 关掉，停在 floor 那一层；floor 为 nil 时停在帖子开头
+    func close(at floor: Int?) {
         on = false
         holdPlaceholder { [weak feed] in
-            if let floor { feed?.jumpTo(floor) }
+            if let floor { feed?.jumpTo(floor) } else { feed?.showStart() }
         }
     }
 

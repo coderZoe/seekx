@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** 只看楼主：从主楼看起，只留楼主的楼层，连着 [OP_SEARCH_PAGES] 页没有楼主的楼层就停下等"继续找"，关掉时回到打开前看的那一层 */
+/** 只看楼主：从主楼看起，只留楼主的楼层，连着 [OP_SEARCH_PAGES] 页没有楼主的楼层就停下等"继续找"，关掉时停在关掉时看的那一层 */
 @Stable
 internal class OnlyOp(private val feed: PostFeed, private val scope: CoroutineScope) {
     var on by mutableStateOf(false)
@@ -57,7 +57,6 @@ internal class OnlyOp(private val feed: PostFeed, private val scope: CoroutineSc
 
     /** 从哪一页往后算"连着几页没有楼主"：打开时从头算，点"继续找"后从那时取到的最后一页算 */
     private var searchedFrom by mutableIntStateOf(0)
-    private var returnFloor: Int? = null
 
     /** 往后连着 [OP_SEARCH_PAGES] 页都没有楼主的楼层，先停下了 */
     val paused: Boolean
@@ -68,9 +67,8 @@ internal class OnlyOp(private val feed: PostFeed, private val scope: CoroutineSc
             return content.lastPage - maxOf(lastOpPage, searchedFrom) >= OP_SEARCH_PAGES
         }
 
-    /** 打开，from 是现在看的那一层，关掉时回到那里 */
-    fun open(from: Int) {
-        returnFloor = from
+    /** 打开，从主楼看起 */
+    fun open() {
         searchedFrom = 0
         switch {
             on = true
@@ -78,10 +76,9 @@ internal class OnlyOp(private val feed: PostFeed, private val scope: CoroutineSc
         }
     }
 
-    fun close() {
-        val floor = returnFloor
-        returnFloor = null
-        switch(then = { floor?.let(feed::jumpTo) }) { on = false }
+    /** 关掉，停在 floor 那一层；floor 为 null 时停在帖子开头 */
+    fun close(floor: Int?) {
+        switch(then = { if (floor == null) feed.showStart() else feed.jumpTo(floor) }) { on = false }
     }
 
     private fun switch(then: () -> Unit = {}, change: () -> Unit) {
@@ -102,11 +99,11 @@ internal class OnlyOp(private val feed: PostFeed, private val scope: CoroutineSc
     }
 }
 
-/** 只看楼主时顶栏下面的一条提示，点右边的叉退出；打开和退出的加载期间前面的小人换成小转圈 */
+/** 只看楼主时顶栏下面的一条提示，点右边的叉调 onExit 退出；打开和退出的加载期间前面的小人换成小转圈 */
 @Composable
-internal fun OnlyOpBanner(onlyOp: OnlyOp) {
+internal fun OnlyOpBanner(onlyOp: OnlyOp, onExit: () -> Unit) {
     AnimatedVisibility(onlyOp.on || onlyOp.switching, enter = expandVertically(BANNER_MOTION), exit = shrinkVertically(BANNER_MOTION)) {
-        BannerRow(loading = onlyOp.switching, onExit = onlyOp::close)
+        BannerRow(loading = onlyOp.switching, onExit = onExit)
     }
 }
 

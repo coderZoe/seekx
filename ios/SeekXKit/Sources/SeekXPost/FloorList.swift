@@ -10,14 +10,15 @@ private let estimatedRowHeight: CGFloat = 120
 
 /// 楼层列表滚到了哪：scrolled 是往上滚过了，顶栏画分界线；titleHidden 是标题区不在屏幕上，顶栏显示标题；
 /// shown 是看到了哪一层，以屏幕最下面那一行为准，滑动时一直在变，单独放着、只有底部的楼层胶囊盯它；
-/// topFloor 是屏幕最上面那一行算在哪一层（打开只看楼主时记下，关掉时回到这里），只在用的时候读，不跟着刷新界面；
+/// viewedFloor 是现在看的那一层：屏幕最上面那一行往下的第一层，下面没有楼层时是上面最近的一层，热门回复不算；帖子的标题还在屏幕上、
+/// 或者列表里没有楼层时为 nil（停在帖子开头），只在用的时候读，不跟着刷新界面；
 /// controlsHeight 是底部浮着的楼层胶囊和回复按钮连同离底边的距离一共多高，页面的提示排在它上面
 final class FloorListState: ObservableObject {
     @Published fileprivate(set) var scrolled = false
     @Published fileprivate(set) var titleHidden = false
     let shown = ShownFloor()
     @Published fileprivate(set) var controlsHeight: CGFloat = 0
-    fileprivate(set) var topFloor = 0
+    fileprivate(set) var viewedFloor: Int?
 }
 
 /// 看到了哪一层
@@ -310,7 +311,7 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
         }
         reportLevels(shown)
         guard let first = shown.min(), let last = shown.max() else { return }
-        if positions.indices.contains(first) { state.topFloor = positions[first] }
+        if shownIDs.indices.contains(first) { state.viewedFloor = titleHidden ? viewedFloor(top: first) : nil }
         if positions.indices.contains(last), state.shown.floor != positions[last] { state.shown.floor = positions[last] }
         guard !onlyOp.paused, !onlyOp.switching else { return }
         if first < floorLoadThreshold { feed.loadPrevious() }
@@ -330,6 +331,17 @@ private final class FloorListView: UIView, UICollectionViewDelegate {
     private func author(_ index: Int) -> Int? {
         guard shownIDs.indices.contains(index), case .floor(let row) = rows[shownIDs[index]], case .head(let comment) = row.part else { return nil }
         return comment.author.user.uid
+    }
+
+    /// 屏幕最上面是第 top 行时看的是哪一层：往下第一个楼层的行所在的那一层，下面没有时是上面最近的一层，热门回复不算；列表里没有楼层时为 nil
+    private func viewedFloor(top: Int) -> Int? {
+        func listedFloor(_ index: Int) -> Int? {
+            guard case .floor(let row) = rows[shownIDs[index]], !row.id.hot else { return nil }
+            return row.id.floor
+        }
+        for index in top..<shownIDs.count { if let floor = listedFloor(index) { return floor } }
+        for index in (0..<top).reversed() { if let floor = listedFloor(index) { return floor } }
+        return nil
     }
 
     /// 标题区的下沿；列表里没有标题区时为 nil

@@ -12,11 +12,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -29,12 +27,22 @@ import kotlinx.coroutines.launch
 
 private data class PageDemand(val previous: Boolean, val next: Boolean)
 
-/** 楼层列表滚到了哪：listState 是列表本身的，topFloor 是屏幕最上面那一行属于哪一层 */
+/** 楼层列表滚到了哪：listState 是列表本身的，rows 是列表现在的每一行，只在用的时候读 */
 @Stable
 internal class FloorListState(val listState: LazyListState) {
-    internal var positions by mutableStateOf(IntArray(0))
+    internal var rows: List<PostRow> = emptyList()
 
-    val topFloor: Int get() = positions.getOrElse(listState.firstVisibleItemIndex) { 0 }
+    /**
+     * 现在看的那一层：屏幕最上面那一行往下的第一层，下面没有楼层时是上面最近的一层，热门回复不算；
+     * 帖子的标题还在屏幕上、或者列表里没有楼层时为 null，表示停在帖子开头
+     */
+    val viewedFloor: Int?
+        get() {
+            val top = listState.firstVisibleItemIndex
+            if (rows.getOrNull(top) is PostRow.Title) return null
+            val floor = { index: Int -> (rows[index] as? FloorRow)?.id?.takeIf { !it.hot }?.floor }
+            return (top until rows.size).firstNotNullOfOrNull(floor) ?: (top - 1 downTo 0).firstNotNullOfOrNull(floor)
+        }
 }
 
 @Composable
@@ -67,7 +75,7 @@ internal fun FloorList(
     val visibility = remember(blocks, folding, content.unfolded) { FloorVisibility(blocks, folding, content.unfolded) }
     val rows = remember(content, visibility, onlyOp.on, onlyOp.switching, riskAlert, signatures) { buildRows(content, visibility, onlyOp.on, onlyOp.switching, riskAlert, signatures) }
     val positions = remember(rows) { floorPositions(rows) }
-    SideEffect { state.positions = positions }
+    SideEffect { state.rows = rows }
     KeepPlaceOnPrepend(listState, rows, content.firstPage, content.lastPage)
     ShowAuthorLevels(listState, rows, levels)
     ReportSeenFloors(listState, rows, onFloorsSeen)

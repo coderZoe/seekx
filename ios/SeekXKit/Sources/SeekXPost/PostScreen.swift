@@ -125,7 +125,7 @@ public struct PostScreen: View {
             }
             .zIndex(1)
             if banner {
-                OnlyOpBanner(loading: onlyOp.switching, onExit: onlyOp.close)
+                OnlyOpBanner(loading: onlyOp.switching, onExit: exitOnlyOp)
                     .transition(.move(edge: .top))
             }
             Group {
@@ -165,8 +165,12 @@ public struct PostScreen: View {
     }
 
     private func toggleOnlyOp() {
-        let onlyOp = model.onlyOp
-        if onlyOp.on { onlyOp.close() } else { onlyOp.open(from: list.topFloor) }
+        if model.onlyOp.on { exitOnlyOp() } else { model.onlyOp.open() }
+    }
+
+    /// 退出只看楼主，停在现在看的那一层
+    private func exitOnlyOp() {
+        model.onlyOp.close(at: list.viewedFloor)
     }
 
     private func openInBrowser() {

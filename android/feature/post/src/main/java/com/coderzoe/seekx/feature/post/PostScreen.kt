@@ -84,6 +84,7 @@ fun PostScreen(
     val folding = blockedReplies == BlockedReplies.Folded
     val opensAtStart = post.floor.let { it == null || NodeSeek.pageOfFloor(it) == 1 }
     val floorList = rememberFloorListState()
+    val exitOnlyOp = { vm.onlyOp.close(floorList.viewedFloor) }
     var viewing by rememberSaveable(stateSaver = ImageAt.Saver) { mutableStateOf<ImageAt?>(null) }
     val links = rememberLinkContext(
         onOpenPost = { target -> if (target.postId == post.postId) vm.jumpTo(target.floor ?: 0) else onOpenPost(target) },
@@ -106,12 +107,12 @@ fun PostScreen(
     ) { covered ->
         Scaffold(
             topBar = {
-                PostTopBar(feed, vm.onlyOp, floorList.listState, opensAtStart, onBack) {
+                PostTopBar(feed, vm.onlyOp, floorList.listState, opensAtStart, onBack, onExitOnlyOp = exitOnlyOp) {
                     if (loggedIn) CollectButton(feed.content.collected, vm.reactions.collecting, vm.reactions::toggleCollected)
                     PostMenu(
                         url = NodeSeek.postShareUrl(post.postId),
                         onlyOp = vm.onlyOp.on,
-                        onToggleOnlyOp = { if (vm.onlyOp.on) vm.onlyOp.close() else vm.onlyOp.open(floorList.topFloor) },
+                        onToggleOnlyOp = { if (vm.onlyOp.on) exitOnlyOp() else vm.onlyOp.open() },
                         onEditPost = if (vm.ownPost) vm::editPost else null,
                         onMakePrivate = if (vm.ownPost && vm.privacy.available) vm.privacy::makePrivate else null,
                         onToast = vm.toasts::show,
@@ -169,9 +170,17 @@ private fun rememberFloorContext(links: ContentContext, vm: PostViewModel, logge
     }
 }
 
-/** 顶栏：正文里看不到标题时标题淡入（还没有内容时，占位里画了标题就算看得到），有内容后右边是 actions；下面是只看楼主的提示条 */
+/** 顶栏：正文里看不到标题时标题淡入（还没有内容时，占位里画了标题就算看得到），有内容后右边是 actions；下面是只看楼主的提示条，点它的叉调 onExitOnlyOp */
 @Composable
-private fun PostTopBar(feed: PostFeed, onlyOp: OnlyOp, listState: LazyListState, opensAtStart: Boolean, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+private fun PostTopBar(
+    feed: PostFeed,
+    onlyOp: OnlyOp,
+    listState: LazyListState,
+    opensAtStart: Boolean,
+    onBack: () -> Unit,
+    onExitOnlyOp: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     val titleShown by remember(feed, listState, opensAtStart) {
         derivedStateOf {
             val content = feed.content
@@ -190,7 +199,7 @@ private fun PostTopBar(feed: PostFeed, onlyOp: OnlyOp, listState: LazyListState,
             centered = false,
             lined = listState.canScrollBackward,
         )
-        OnlyOpBanner(onlyOp)
+        OnlyOpBanner(onlyOp, onExit = onExitOnlyOp)
     }
 }
 
