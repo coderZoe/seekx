@@ -116,29 +116,18 @@ fun HistoryScreen(forum: Forum, onBack: () -> Unit, onOpenPost: (PostTarget) -> 
 
     Scaffold(
         topBar = {
+            val lined = listState.canScrollBackward
             if (searching) {
-                TopBar(
-                    title = { SearchField(query, { query = it }, "搜索看过的帖子", focus = focusSearch, container = MaterialTheme.colorScheme.groupedCard) },
-                    navigation = { BackButton(::closeSearch, contentDescription = "收起搜索") },
-                    centered = false,
-                    lined = listState.canScrollBackward,
-                    color = MaterialTheme.colorScheme.groupedBackground,
-                )
+                SearchBar(query, onQuery = { query = it }, focus = focusSearch, lined = lined, onClose = ::closeSearch)
             } else {
-                TopBar(
-                    title = { Text("浏览历史") },
-                    navigation = { BackButton({ if (picking) stopPicking() else onBack() }) },
-                    actions = {
-                        when {
-                            picking -> PlainTextButton("完成", ::stopPicking)
-                            !visits.isEmpty() -> {
-                                PlainIconButton(onClick = ::openSearch) { Icon(Icons.Filled.Search, contentDescription = "搜索") }
-                                PlainIconButton(onClick = { picking = true }) { Icon(Icons.Outlined.Delete, contentDescription = "删除记录") }
-                            }
-                        }
-                    },
-                    lined = listState.canScrollBackward,
-                    color = MaterialTheme.colorScheme.groupedBackground,
+                TitleBar(
+                    picking = picking,
+                    hasVisits = !visits.isEmpty(),
+                    lined = lined,
+                    onBack = { if (picking) stopPicking() else onBack() },
+                    onSearch = ::openSearch,
+                    onPick = { picking = true },
+                    onDone = ::stopPicking,
                 )
             }
         },
@@ -184,6 +173,46 @@ fun HistoryScreen(forum: Forum, onBack: () -> Unit, onOpenPost: (PostTarget) -> 
             }
         }
     }
+}
+
+/** 搜索时的顶栏：搜索框，左边收起搜索；focus 为 true 时框里弹出键盘 */
+@Composable
+private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: Boolean, lined: Boolean, onClose: () -> Unit) {
+    TopBar(
+        title = { SearchField(query, onQuery, "搜索看过的帖子", focus = focus, container = MaterialTheme.colorScheme.groupedCard) },
+        navigation = { BackButton(onClose, contentDescription = "收起搜索") },
+        centered = false,
+        lined = lined,
+        color = MaterialTheme.colorScheme.groupedBackground,
+    )
+}
+
+/** 平时的顶栏：标题，多选时右边是完成；不在多选、有记录时右边是搜索和删除记录（点了进多选） */
+@Composable
+private fun TitleBar(
+    picking: Boolean,
+    hasVisits: Boolean,
+    lined: Boolean,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    onPick: () -> Unit,
+    onDone: () -> Unit,
+) {
+    TopBar(
+        title = { Text("浏览历史") },
+        navigation = { BackButton(onBack) },
+        actions = {
+            when {
+                picking -> PlainTextButton("完成", onDone)
+                hasVisits -> {
+                    PlainIconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "搜索") }
+                    PlainIconButton(onClick = onPick) { Icon(Icons.Outlined.Delete, contentDescription = "删除记录") }
+                }
+            }
+        },
+        lined = lined,
+        color = MaterialTheme.colorScheme.groupedBackground,
+    )
 }
 
 /** 按天分组的浏览记录，一天一张卡。picking 时每行前面有选中用的圆圈，不能左滑 */

@@ -99,7 +99,6 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
     var picked by rememberSaveable(stateSaver = pickedSaver()) { mutableStateOf(emptySet<String>()) }
     val addresses = list.map { it.address }
     val pickedCount = picked.count { it in addresses }
-    val fixed = choice.address
     val busy = measuring || scan != null
 
     fun stopPicking() {
@@ -134,16 +133,10 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
         },
         bottomBar = {
             RisingLayer(visible = picking) {
-                val all = pickedCount == addresses.size
-                PickBar(
-                    all = all,
-                    deleteText = when {
-                        all -> "至少留一个"
-                        pickedCount > 0 -> "删除 $pickedCount 个"
-                        else -> "删除"
-                    },
-                    deletable = pickedCount > 0 && !all,
-                    onToggleAll = { picked = if (all) emptySet() else addresses.toSet() },
+                NodesPickBar(
+                    pickedCount = pickedCount,
+                    total = addresses.size,
+                    onToggleAll = { picked = if (pickedCount == addresses.size) emptySet() else addresses.toSet() },
                     onDelete = {
                         remove(picked)
                         stopPicking()
@@ -159,56 +152,91 @@ fun CloudflareScreen(forum: Forum, onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(TOP_GAP))
-            GroupCard {
-                SettingRow("自动优选", Modifier.clickable { nodes.choose(CloudflareChoice.Auto) }, subtitle = "当前：$auto") {
-                    if (choice == CloudflareChoice.Auto) Chosen()
-                }
-            }
+            AutoCard(chosen = choice == CloudflareChoice.Auto, current = auto) { nodes.choose(CloudflareChoice.Auto) }
             GroupTitle("节点", action = if (picking) "完成" else "选择", onAction = { if (picking) stopPicking() else picking = true })
-            GroupCard(Modifier.padding(bottom = if (picking) 16.dp else 0.dp)) {
-                list.forEachIndexed { index, node ->
-                    if (index > 0) SettingDivider()
-                    key(node.address) {
-                        NodeRow(
-                            node,
-                            chosen = node.address == fixed,
-                            removable = list.size > 1,
-                            picking = picking,
-                            picked = node.address in picked,
-                            group = swipes,
-                            onClick = {
-                                when {
-                                    picking -> picked = picked.toggled(node.address)
-                                    node.ms != null -> nodes.choose(CloudflareChoice.Fixed(node.address))
-                                }
-                            },
-                            onRemove = { remove(setOf(node.address)) },
-                        )
-                    }
-                }
-                if (!picking) {
-                    SettingDivider()
-                    ActionRow(
-                        text = if (measuring && scan == null) "正在测速…" else "重新测速",
-                        color = MaterialTheme.colorScheme.primary,
-                        enabled = !busy,
-                        onClick = nodes::measureAll,
-                    )
-                }
-            }
+            NodesCard(
+                list = list,
+                fixed = choice.address,
+                picking = picking,
+                picked = picked,
+                swipes = swipes,
+                measuring = measuring,
+                scanning = scan != null,
+                onPick = { picked = picked.toggled(it) },
+                onChoose = { nodes.choose(CloudflareChoice.Fixed(it)) },
+                onRemove = { remove(setOf(it)) },
+                onMeasure = nodes::measureAll,
+            )
             if (!picking) {
                 Spacer(Modifier.height(GROUP_CARD_GAP))
-                GroupCard(Modifier.padding(bottom = 16.dp)) {
-                    ScanRow(scan, enabled = !busy, onClick = ::findFaster)
-                    SettingDivider()
-                    ValueRow("添加地址", null) { adding = true }
-                }
+                MoreCard(scan, enabled = !busy, onFindFaster = ::findFaster, onAdd = { adding = true })
             }
         }
     }
 
     if (adding) {
         AddAddress(onDismiss = { adding = false }, onSubmit = nodes::add)
+    }
+}
+
+/** 自动优选那张卡：写着现在用的是哪个，选着自动优选时打勾，点了换回自动优选 */
+@Composable
+private fun AutoCard(chosen: Boolean, current: String, onChoose: () -> Unit) {
+    GroupCard {
+        SettingRow("自动优选", Modifier.clickable(onClick = onChoose), subtitle = "当前：$current") {
+            if (chosen) Chosen()
+        }
+    }
+}
+
+/**
+ * 节点那张卡：每个节点一行，fixed 是固定用的那个。点一行固定用它（测通了的才行），多选时点一行选上或取消；
+ * 不在多选时最后一行是重新测速，正在测速或者正在找更快的地址时点不了
+ */
+@Composable
+private fun NodesCard(
+    list: List<CloudflareNode>,
+    fixed: String?,
+    picking: Boolean,
+    picked: Set<String>,
+    swipes: SwipeGroup,
+    measuring: Boolean,
+    scanning: Boolean,
+    onPick: (String) -> Unit,
+    onChoose: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onMeasure: () -> Unit,
+) {
+    GroupCard(Modifier.padding(bottom = if (picking) 16.dp else 0.dp)) {
+        list.forEachIndexed { index, node ->
+            if (index > 0) SettingDivider()
+            key(node.address) {
+                NodeRow(
+                    node,
+                    chosen = node.address == fixed,
+                    removable = list.size > 1,
+                    picking = picking,
+                    picked = node.address in picked,
+                    group = swipes,
+                    onClick = {
+                        when {
+                            picking -> onPick(node.address)
+                            node.ms != null -> onChoose(node.address)
+                        }
+                    },
+                    onRemove = { onRemove(node.address) },
+                )
+            }
+        }
+        if (!picking) {
+            SettingDivider()
+            ActionRow(
+                text = if (measuring && !scanning) "正在测速…" else "重新测速",
+                color = MaterialTheme.colorScheme.primary,
+                enabled = !measuring && !scanning,
+                onClick = onMeasure,
+            )
+        }
     }
 }
 
@@ -255,6 +283,16 @@ private fun NodeRow(
     }
 }
 
+/** 最下面那张卡：寻找更快的地址、添加地址 */
+@Composable
+private fun MoreCard(scan: NodeScan?, enabled: Boolean, onFindFaster: () -> Unit, onAdd: () -> Unit) {
+    GroupCard(Modifier.padding(bottom = 16.dp)) {
+        ScanRow(scan, enabled = enabled, onClick = onFindFaster)
+        SettingDivider()
+        ValueRow("添加地址", null, onClick = onAdd)
+    }
+}
+
 /** "寻找更快的地址"：主题色的字，点了开始找；正在找时前面转圈、右边写测到第几个，测速或正在找时点不了 */
 @Composable
 private fun ScanRow(scan: NodeScan?, enabled: Boolean, onClick: () -> Unit) {
@@ -268,6 +306,23 @@ private fun ScanRow(scan: NodeScan?, enabled: Boolean, onClick: () -> Unit) {
             if (scan != null) Text("${scan.done} / ${scan.total}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
     }
+}
+
+/** 多选时底部那一栏：全选和删除。全选上时不能删（至少留一个地址），按钮上写明 */
+@Composable
+private fun NodesPickBar(pickedCount: Int, total: Int, onToggleAll: () -> Unit, onDelete: () -> Unit) {
+    val all = pickedCount == total
+    PickBar(
+        all = all,
+        deleteText = when {
+            all -> "至少留一个"
+            pickedCount > 0 -> "删除 $pickedCount 个"
+            else -> "删除"
+        },
+        deletable = pickedCount > 0 && !all,
+        onToggleAll = onToggleAll,
+        onDelete = onDelete,
+    )
 }
 
 /** 添加一个节点地址：打开就能输入；没加进去时留着框、写明原因 */
