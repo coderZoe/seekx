@@ -12,8 +12,6 @@ private let avatarGap: CGFloat = 12
 /// 没登录时头像位置上那个人形图标多大
 private let noAvatarIcon: CGFloat = 30
 
-private let todayBone: CGFloat = 36
-private let checkInRadius: CGFloat = 10
 private let bannerRadius: CGFloat = 16
 private let bannerSpinner: CGFloat = 14
 
@@ -22,94 +20,6 @@ private let appearances: [Appearance] = [.system, .light, .dark]
 
 /// 清空缓存前写清删哪些
 private let clearCacheScope = "清空图片的缓存、通知里存的楼层摘录、浏览历史、搜索历史和草稿"
-
-/// "我"页的数据：每次页面出现时悄悄重新取自己的资料和今天的进度，下拉时等取完；出错原因提示在底部标签共用的 toasts 里。
-/// 登录着时顺带在后台取一遍首页显示的版块，通用设置页打开就有
-final class AccountModel: ObservableObject {
-    /// 正在取今天的进度
-    @Published private(set) var todayLoading = false
-
-    /// 正在用记住的密码自动重新登录当前账号
-    @Published private(set) var relogging = false
-
-    /// 本机缓存占多少字节，还没算出来时为 nil
-    @Published private(set) var cacheBytes: Int?
-
-    private let forum: Forum
-    private let toasts: ToastState
-    private var info: Task<Void, Never>?
-    private var today: Task<Void, Never>?
-    private var cacheWork: Task<Void, Never>?
-
-    init(forum: Forum, toasts: ToastState) {
-        self.forum = forum
-        self.toasts = toasts
-    }
-
-    /// 取我的资料和今天的进度，上一次没取完的不要了；登录已失效时只取资料（谁都能看），今天的进度要登录才取得到
-    func load(_ uid: Int) {
-        info?.cancel()
-        today?.cancel()
-        info = Task { [weak self, members = forum.members] in
-            do {
-                try await members.load(uid)
-            } catch {
-                self?.failed(error)
-            }
-        }
-        guard forum.sessionStore.session.user != nil else { return }
-        Task { [homeSections = forum.homeSections] in
-            await SiteWork.run(.prefetch("首页版块")) { await homeSections.refresh() }
-        }
-        todayLoading = true
-        today = Task { [weak self, attendance = forum.attendance] in
-            do {
-                try await attendance.refreshToday()
-            } catch {
-                self?.failed(error)
-            }
-            if !Task.isCancelled { self?.todayLoading = false }
-        }
-    }
-
-    /// 下拉刷新：重新取，两样都取完才返回
-    func refresh(_ uid: Int) async {
-        load(uid)
-        await info?.value
-        await today?.value
-    }
-
-    /// 算一遍本机缓存占多少，页面出现时调用
-    func measureCache() {
-        cacheWork?.cancel()
-        cacheWork = Task { [weak self, cache = forum.cache] in
-            let bytes = await cache.bytes()
-            if !Task.isCancelled { self?.cacheBytes = bytes }
-        }
-    }
-
-    /// 清空缓存，清完一点都不占。不再算一遍：系统的图片缓存在后台删，马上去算还是删之前的数
-    func clearCache() {
-        cacheWork?.cancel()
-        forum.cache.clear()
-        cacheBytes = 0
-    }
-
-    /// 当前账号登录已失效时重新登录：和切换账号一样先用记住的密码自动登录，登录不了时调 onNeedsLogin（参数是要告诉用户的原因）
-    func relogin(_ uid: Int, onNeedsLogin: @escaping (String?) -> Void) {
-        guard !relogging else { return }
-        relogging = true
-        Task { [weak self, login = forum.login] in
-            let result = await login.switchTo(uid)
-            self?.relogging = false
-            if case .needsLogin(let note) = result { onNeedsLogin(note) }
-        }
-    }
-
-    private func failed(_ error: Error) {
-        if !(error is CancellationError) { toasts.show(.failed(error.userMessage)) }
-    }
-}
 
 /// "我"页：我的信息和今天的四项，下面收藏、浏览历史、屏蔽，快捷功能、通用设置、账号与安全，外观、关于，切换账号和退出登录；
 /// 登录已失效时照登录着的样子，最上面多一条提示重新登录；没登录时是登录按钮和本机能用的几项。
@@ -419,93 +329,5 @@ private struct Header: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.highlight)
-    }
-}
-
-/// 今天的四项，只有字，放在我的信息下面：签到、发帖得鸡腿、评论得鸡腿、免费投喂；拿到的数照常、"/上限"小一号淡一些，签过了是绿色的"+N"。
-/// progress 为 nil 时还没取到，reachable 为 false 时登录已失效、取不到；签到那一格点了进签到页
-private struct TodayRow: View {
-    let progress: TodayProgress?
-    let loading: Bool
-    let reachable: Bool
-    let onOpenCheckIn: () -> Void
-
-    var body: some View {
-        Skeleton(active: loading) {
-            HStack(spacing: 12) {
-                Button(action: onOpenCheckIn) { checkIn }
-                    .buttonStyle(.plainFade)
-                    .accessibilityHint("打开签到页")
-                TodayCell("发帖得鸡腿") { gauge(progress.map { ($0.postCoins, $0.maxPostCoins) }) }
-                TodayCell("评论得鸡腿") { gauge(progress.map { ($0.commentCoins, $0.maxCommentCoins) }) }
-                TodayCell("免费投喂") { gauge(progress.map { ($0.freeLikes.used, $0.freeLikes.max) }) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 16)
-            .pageWidth()
-        }
-    }
-
-    /// 签到那一格：签过了是绿色的"+N 已签到"；没签时是签到按钮的样子
-    @ViewBuilder
-    private var checkIn: some View {
-        if let progress {
-            if let gain = progress.checkIn {
-                TodayCell("已签到") {
-                    Text(verbatim: "+\(gain)").textStyle(.titleSmall).fontWeight(.semibold).foregroundStyle(Theme.gained)
-                }
-            } else {
-                TodayCell(NodeSeek.checkInUnsigned) {
-                    Text("签到")
-                        .textStyle(.labelMedium)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Theme.onPrimary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 2)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: checkInRadius))
-                }
-            }
-        } else {
-            TodayCell("签到") { gauge(nil) }
-        }
-    }
-
-    /// "已经拿了几个/上限"，为 nil 时还没取到画成灰块，登录已失效取不到写"—"
-    @ViewBuilder
-    private func gauge(_ value: (done: Int, max: Int)?) -> some View {
-        if let value {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(verbatim: "\(value.done)").textStyle(.titleSmall).fontWeight(.semibold).foregroundStyle(Theme.onSurface)
-                Text(verbatim: "/\(value.max)").textStyle(.labelMedium).foregroundStyle(Theme.outline)
-            }
-        } else if reachable {
-            TextBone(.titleSmall).frame(width: todayBone)
-        } else {
-            Text(verbatim: "—").textStyle(.titleSmall).fontWeight(.semibold).foregroundStyle(Theme.outline)
-        }
-    }
-}
-
-/// 今天四项的一格：上面是数，下面是名字；四格一样宽
-private struct TodayCell<Value: View>: View {
-    let label: String
-    @ViewBuilder let value: Value
-
-    init(_ label: String, @ViewBuilder value: () -> Value) {
-        self.label = label
-        self.value = value()
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            value
-            Text(label)
-                .textStyle(.bodySmall)
-                .foregroundStyle(Theme.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
     }
 }
