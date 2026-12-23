@@ -1,14 +1,11 @@
 package com.coderzoe.seekx.feature.post
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -18,12 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.coderzoe.seekx.ui.R as UiR
-import com.coderzoe.seekx.ui.hairline
-import com.coderzoe.seekx.ui.softFill
 
 /** 折着的楼层写什么：不写名字，屏蔽本来就是不想看到这个人 */
 private fun foldedText(floor: Int) = "已屏蔽的回复 · #$floor"
@@ -53,18 +47,7 @@ internal fun FoldedFloor(row: FloorRow.Folded, onToggle: () -> Unit) {
 @Composable
 internal fun FoldedReplyCard(floor: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.softFill)
-            .border(1.dp, scheme.hairline, shape)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Row(Modifier.replyCard(onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(painterResource(UiR.drawable.ic_block), contentDescription = null, tint = scheme.outline, modifier = Modifier.size(16.dp))
         Text(foldedText(floor), style = MaterialTheme.typography.bodyMedium, color = scheme.outline)
     }

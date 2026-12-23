@@ -36,6 +36,7 @@ import com.coderzoe.seekx.ui.openUserOnClick
 import com.coderzoe.seekx.ui.softFill
 
 private const val REPLY_PREVIEW_LINES = 3
+private val REPLY_CARD_SHAPE = RoundedCornerShape(12.dp)
 
 /** 展开的回复列表，点一条跳到那层 */
 @Composable
@@ -59,18 +60,7 @@ internal fun ReplyList(row: FloorRow.Replies, context: ContentContext, onFindMor
 @Composable
 private fun ReplyCard(entry: ReplyEntry, context: ContentContext, onClick: () -> Unit) {
     val comment = entry.comment
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.softFill)
-            .border(1.dp, scheme.hairline, shape)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    Row(Modifier.replyCard(onClick), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Avatar(comment.author.user.uid, 28.dp, Modifier.openUserOnClick(comment.author.user.uid, comment.author.user.name, context.openUser))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -91,7 +81,7 @@ private fun ReplyCard(entry: ReplyEntry, context: ContentContext, onClick: () ->
                 MetaText("#${comment.floor}")
             }
             if (entry.preview.isNotEmpty()) {
-                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                     RichText(inlines = entry.preview, style = MaterialTheme.typography.compactBody, context = context, maxLines = REPLY_PREVIEW_LINES)
                 }
             }
@@ -101,3 +91,13 @@ private fun ReplyCard(entry: ReplyEntry, context: ContentContext, onClick: () ->
         }
     }
 }
+
+/** 回复列表里一条回复的小卡：浅色的底、细边、圆角，点了做 onClick */
+@Composable
+internal fun Modifier.replyCard(onClick: () -> Unit): Modifier = this
+    .fillMaxWidth()
+    .clip(REPLY_CARD_SHAPE)
+    .background(MaterialTheme.colorScheme.softFill)
+    .border(1.dp, MaterialTheme.colorScheme.hairline, REPLY_CARD_SHAPE)
+    .clickable(onClick = onClick)
+    .padding(12.dp)
