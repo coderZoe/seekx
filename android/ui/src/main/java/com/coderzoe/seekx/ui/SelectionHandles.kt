@@ -1,5 +1,6 @@
 package com.coderzoe.seekx.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,6 +35,7 @@ private val END_KNOB = RoundedCornerShape(topStartPercent = 0, topEndPercent = 5
 @Composable
 internal fun BoxScope.SelectionOverlay(selection: TextSelection, onCopy: (String) -> Unit) {
     val text = selection.text ?: return
+    BackHandler(onBack = selection::clear)
     Knob(selection, Handle.Start, text.colors.handleColor)
     Knob(selection, Handle.End, text.colors.handleColor)
     if (selection.moving != null) return

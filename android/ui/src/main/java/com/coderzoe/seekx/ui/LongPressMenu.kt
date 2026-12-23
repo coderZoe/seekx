@@ -1,5 +1,6 @@
 package com.coderzoe.seekx.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -51,6 +52,7 @@ fun LongPressMenu(
         content()
         if (shown) {
             val close = { shown = false }
+            BackHandler(onBack = close)
             TextMenuPopup(
                 bounds = Rect(Offset.Zero, size.toSize()),
                 actions = actions.map { action -> TextMenuAction(action.label) { close(); action.onClick() } },

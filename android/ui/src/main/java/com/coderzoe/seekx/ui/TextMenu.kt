@@ -1,5 +1,6 @@
 package com.coderzoe.seekx.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -122,13 +123,17 @@ private fun TextMenuBar(session: TextContextMenuSession, data: TextContextMenuDa
     val actions = TEXT_MENU.mapNotNull { (keys, label) ->
         items.firstOrNull { it.key in keys }?.let { item -> TextMenuAction(label) { item.onClick(session) } }
     }
+    if (actions.isNotEmpty()) BackHandler(onBack = session::close)
     TextMenuPopup(data.contentBounds(anchor()), actions)
 }
 
 /** 按钮条里的一项 */
 class TextMenuAction(val label: String, val onClick: () -> Unit)
 
-/** 在 bounds 正上方居中弹出按钮条，上面放不下时放到下面，左右不出屏幕；浅色模式是深色胶囊，深色模式反过来；onDismiss 不为 null 时点按钮条外面就调它 */
+/**
+ * 在 bounds 正上方居中弹出按钮条，上面放不下时放到下面，左右不出屏幕；浅色模式是深色胶囊，深色模式反过来；onDismiss 不为 null 时点按钮条外面就调它。
+ * 按钮条不抢焦点、收不到返回键：用它的地方在按钮条开着时自己接住返回键，先把它收起
+ */
 @Composable
 internal fun TextMenuPopup(bounds: Rect, actions: List<TextMenuAction>, onDismiss: (() -> Unit)? = null) {
     if (actions.isEmpty()) return
