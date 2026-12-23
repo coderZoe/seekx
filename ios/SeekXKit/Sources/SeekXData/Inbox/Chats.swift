@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
 
 /// 私信列表里的一个对话。unread 是对方发来、还没看的条数：都看过时为 0，有没看的但对话内容没取到、数不出来时为 nil

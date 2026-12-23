@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
 
 /// 本机记账号的键

@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
 
 /// 站点的分区：记住最近一个站点页面带的分区

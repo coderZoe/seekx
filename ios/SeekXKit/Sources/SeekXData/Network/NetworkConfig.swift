@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
 
 /// app 怎么连站点，存在本机的值写死，不跟着名字变

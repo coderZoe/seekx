@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 private let fileName = "search-history.json"

@@ -1,3 +1,5 @@
+internal import SwiftSoup
+
 /// 代码里一个词是哪一类：站点用 highlight.js 给帖子里的代码标了记号，网页的样式表按这几类上色，同一类一种颜色（2026-11-23 核对网页，配色是 Atom One）
 public enum CodeToken: Hashable, Sendable {
     /// 注释、引文

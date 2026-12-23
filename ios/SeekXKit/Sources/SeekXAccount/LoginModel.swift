@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 import SeekXCore
 import SeekXData
 import SeekXUI

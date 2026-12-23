@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import os
 
 /// 发请求的一条路：每个请求只发一次，不跟着跳转（交回跳转的回复）、不存 Cookie、不用缓存，这些由用的地方自己管。

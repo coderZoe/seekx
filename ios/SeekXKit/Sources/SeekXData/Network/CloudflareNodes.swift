@@ -1,4 +1,5 @@
 @_spi(SiteAccess) import SeekXCore
+import Combine
 import Foundation
 
 /// 直连时用哪个 Cloudflare 节点：自动挑测速最快的，或者固定用列表里的一个

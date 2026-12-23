@@ -1,3 +1,5 @@
+internal import SwiftSoup
+
 /// 合作商家：名字（网页写在链接的提示里）、商家在站点上的 uid，logo 是标志图片的地址
 public struct Provider: Hashable, Sendable {
     public let name: String
