@@ -1,5 +1,4 @@
 import Foundation
-import SeekXCore
 
 private let draftsFile = "drafts.json"
 private let newPostFile = "new-post-draft.json"

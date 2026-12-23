@@ -1,6 +1,4 @@
-import SeekXCore
 import SeekXData
-import SeekXUI
 import SwiftUI
 
 /// 替楼层列表查作者的等级：列表滚动时把屏幕上和快看到的作者交过来（`report`），变了才交给 `source`；

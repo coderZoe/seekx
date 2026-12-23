@@ -1,4 +1,3 @@
-@_spi(SiteAccess) import SeekXCore
 import Foundation
 
 /// 论坛数据的入口：把各块业务组装起来，界面从这里拿到要用的那一块。在主线程建和用
