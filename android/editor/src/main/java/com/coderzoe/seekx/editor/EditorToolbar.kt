@@ -66,13 +66,13 @@ private val ICON_SIZE = 20.dp
 private val BUTTON_SIZE = 40.dp
 private val FADE_WIDTH = 24.dp
 
-/** 工具栏上一个按钮。menu 不为 null 时点了在按钮旁弹出这个菜单，菜单里的项调 close 关掉它 */
+/** 工具栏上一个按钮。menu 不为 null 时点了在按钮旁弹出这个菜单 */
 private class Tool(
     @DrawableRes val icon: Int,
     val label: String,
     val enabled: Boolean = true,
     val active: Boolean = false,
-    val menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    val menu: (@Composable ColumnScope.() -> Unit)? = null,
     val onClick: () -> Unit = {},
 )
 
@@ -210,15 +210,12 @@ private fun MarkdownTools(
         Tool(R.drawable.ic_redo, "重做", enabled = text.undoState.canRedo) { text.undoState.redo() },
         Tool(R.drawable.ic_clear, "清空") { confirmingClear = true },
     ) + if (!postSyntax) emptyList() else listOf(
-        Tool(R.drawable.ic_format_alert, "提示块", menu = { close ->
-            AlertMenu(alertFold, onFold = { alertFold = it }) { kind ->
-                close()
-                text.insertAlert(kind, alertFold)
-            }
+        Tool(R.drawable.ic_format_alert, "提示块", menu = {
+            AlertMenu(alertFold, onFold = { alertFold = it }) { kind -> text.insertAlert(kind, alertFold) }
         }),
-        Tool(R.drawable.ic_format_fold, "折叠块和标签页", menu = { close ->
-            PopupMenuItem("折叠块", onClick = { close(); text.applyFormat(Format.Details) })
-            PopupMenuItem("标签页", onClick = { close(); text.applyFormat(Format.Tabs) })
+        Tool(R.drawable.ic_format_fold, "折叠块和标签页", menu = {
+            PopupMenuItem("折叠块") { text.applyFormat(Format.Details) }
+            PopupMenuItem("标签页") { text.applyFormat(Format.Tabs) }
         }),
     )
 
@@ -279,9 +276,7 @@ private fun ToolButton(tool: Tool) {
                 modifier = Modifier.size(ICON_SIZE),
             )
         }
-        tool.menu?.let { menu ->
-            PopupMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, keepKeyboard = true) { menu { menuOpen = false } }
-        }
+        tool.menu?.let { PopupMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, keepKeyboard = true, content = it) }
     }
 }
 
@@ -290,10 +285,10 @@ private fun ToolButton(tool: Tool) {
 private fun ColumnScope.AlertMenu(fold: AlertFold, onFold: (AlertFold) -> Unit, onInsert: (AlertKind) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     AlertKind.entries.forEach { kind ->
-        PopupMenuItem(kind.label, onClick = { onInsert(kind) }, icon = painterResource(kind.icon), iconTint = scheme.alertAccent(kind))
+        PopupMenuItem(kind.label, icon = painterResource(kind.icon), iconTint = scheme.alertAccent(kind)) { onInsert(kind) }
     }
     PopupMenuGap()
-    AlertFold.entries.forEach { option -> PopupMenuItem(option.label, onClick = { onFold(option) }, checked = option == fold) }
+    AlertFold.entries.forEach { option -> PopupMenuItem(option.label, checked = option == fold, closes = false) { onFold(option) } }
 }
 
 private val AlertKind.label: String

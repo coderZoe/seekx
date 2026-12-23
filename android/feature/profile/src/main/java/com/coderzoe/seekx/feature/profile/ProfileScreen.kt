@@ -8,8 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -188,22 +188,13 @@ fun ProfileScreen(
             if (session.isMe(uid)) {
                 OwnActions(uid, onEditProfile)
             } else {
-                MoreMenu { close ->
-                    if (actionsShown) {
-                        val blocked = blocking.stateOf(uid) == Blocked.Yes
-                        PopupMenuItem("转账", icon = painterResource(UiR.drawable.ic_stardust), onClick = { close(); vm.openTransfer() })
-                        ShareItem(uid, close)
-                        PopupMenuItem(
-                            text = if (blocked) "解除屏蔽" else "屏蔽",
-                            icon = painterResource(UiR.drawable.ic_block),
-                            destructive = !blocked,
-                            enabled = blocking.canChange(uid, shownName) && !blocking.changing(uid),
-                            onClick = { close(); confirmingBlock = true },
-                        )
-                    } else {
-                        ShareItem(uid, close)
-                    }
-                }
+                MemberMenu(
+                    uid = uid,
+                    blocked = blocking.stateOf(uid) == Blocked.Yes,
+                    canBlock = blocking.canChange(uid, shownName) && !blocking.changing(uid),
+                    onTransfer = if (actionsShown) vm::openTransfer else null,
+                    onBlock = if (actionsShown) ({ confirmingBlock = true }) else null,
+                )
             }
         }
         ToastHost(vm.toasts, Modifier.align(Alignment.BottomCenter))
@@ -262,11 +253,17 @@ private fun tabLabel(tab: ProfileTab, posts: Int?, comments: Int?): String = whe
 /** 交给系统分享这个人主页的网址 */
 private fun Context.shareProfile(uid: Long) = shareLink(NodeSeek.memberShareUrl(uid))
 
-/** 别人主页"更多"菜单里的分享 */
+/** 别人主页顶栏右边的"更多"：分享，登录着时再加转账和屏蔽（没登录时 onTransfer、onBlock 为 null）；屏蔽了的是解除屏蔽，canBlock 为 false 时点不了 */
 @Composable
-private fun ShareItem(uid: Long, close: () -> Unit) {
+private fun MemberMenu(uid: Long, blocked: Boolean, canBlock: Boolean, onTransfer: (() -> Unit)?, onBlock: (() -> Unit)?) {
     val context = LocalContext.current
-    PopupMenuItem("分享", icon = rememberVectorPainter(Icons.Outlined.Share), onClick = { close(); context.shareProfile(uid) })
+    MoreMenu {
+        if (onTransfer != null) PopupMenuItem("转账", icon = painterResource(UiR.drawable.ic_stardust), onClick = onTransfer)
+        PopupMenuItem("分享", icon = rememberVectorPainter(Icons.Outlined.Share)) { context.shareProfile(uid) }
+        if (onBlock != null) {
+            PopupMenuItem(if (blocked) "解除屏蔽" else "屏蔽", icon = painterResource(UiR.drawable.ic_block), destructive = !blocked, enabled = canBlock, onClick = onBlock)
+        }
+    }
 }
 
 /** 自己主页顶栏右边：编辑资料、分享两个图标 */

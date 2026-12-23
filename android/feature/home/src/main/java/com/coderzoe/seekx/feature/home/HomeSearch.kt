@@ -177,11 +177,6 @@ private fun ScopeSwitch(scope: SearchScope, categories: List<Category>, searchab
     var open by remember { mutableStateOf(false) }
     var inPosts by remember { mutableStateOf(false) }
 
-    fun pick(next: SearchScope) {
-        open = false
-        onChoose(next)
-    }
-
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box {
             Row(
@@ -199,13 +194,13 @@ private fun ScopeSwitch(scope: SearchScope, categories: List<Category>, searchab
             }
             PopupMenu(expanded = open, onDismiss = { open = false }, keepKeyboard = keepKeyboard) {
                 if (!inPosts) {
-                    PopupMenuItem("帖子", onClick = { inPosts = true }, checked = scope is SearchScope.Posts, opensLevel = true)
-                    PopupMenuItem("用户", onClick = { pick(SearchScope.Users) }, checked = scope == SearchScope.Users)
+                    PopupMenuItem("帖子", checked = scope is SearchScope.Posts, opensLevel = true) { inPosts = true }
+                    PopupMenuItem("用户", checked = scope == SearchScope.Users) { onChoose(SearchScope.Users) }
                 } else {
                     PopupMenuBack("帖子") { inPosts = false }
-                    PopupMenuItem("全部", onClick = { pick(SearchScope.Posts()) }, checked = scope == SearchScope.Posts())
+                    PopupMenuItem("全部", checked = scope == SearchScope.Posts()) { onChoose(SearchScope.Posts()) }
                     searchable.forEach { category ->
-                        PopupMenuItem(category.name, onClick = { pick(SearchScope.Posts(category.key)) }, checked = scope == SearchScope.Posts(category.key))
+                        PopupMenuItem(category.name, checked = scope == SearchScope.Posts(category.key)) { onChoose(SearchScope.Posts(category.key)) }
                     }
                 }
             }

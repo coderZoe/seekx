@@ -57,14 +57,7 @@ private fun SortMenu(sort: Sort, onSelect: (Sort) -> Unit) {
         }
         PopupMenu(expanded = open, onDismiss = { open = false }) {
             Sort.entries.forEach { option ->
-                PopupMenuItem(
-                    text = option.label,
-                    checked = option == sort,
-                    onClick = {
-                        open = false
-                        onSelect(option)
-                    },
-                )
+                PopupMenuItem(option.label, checked = option == sort) { onSelect(option) }
             }
         }
     }

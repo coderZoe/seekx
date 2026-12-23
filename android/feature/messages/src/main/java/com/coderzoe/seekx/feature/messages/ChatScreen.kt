@@ -185,24 +185,9 @@ fun ChatScreen(
 /** 右上角的菜单：开关 Markdown 格式，开着时打勾；进对方的主页 */
 @Composable
 private fun ChatMenu(markdown: Boolean, onToggleMarkdown: () -> Unit, onOpenProfile: () -> Unit) {
-    MoreMenu { close ->
-        PopupMenuItem(
-            text = "查看主页",
-            icon = rememberVectorPainter(Icons.Outlined.Person),
-            onClick = {
-                close()
-                onOpenProfile()
-            },
-        )
-        PopupMenuItem(
-            text = "Markdown 格式",
-            icon = painterResource(UiR.drawable.ic_text_fields),
-            checked = markdown,
-            onClick = {
-                close()
-                onToggleMarkdown()
-            },
-        )
+    MoreMenu {
+        PopupMenuItem("查看主页", icon = rememberVectorPainter(Icons.Outlined.Person), onClick = onOpenProfile)
+        PopupMenuItem("Markdown 格式", icon = painterResource(UiR.drawable.ic_text_fields), checked = markdown, onClick = onToggleMarkdown)
     }
 }
 

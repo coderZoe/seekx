@@ -107,10 +107,7 @@ fun ReadLimitChip(readLimit: ReadLimit?, readLimits: List<ReadLimit?>, onReadLim
         OptionChip(painterResource(icon), NodeSeek.readLimitText(readLimit), unset = false) { open = true }
         PopupMenu(expanded = open, onDismiss = { open = false }, keepKeyboard = true) {
             readLimits.forEach { limit ->
-                PopupMenuItem(NodeSeek.readLimitText(limit), checked = limit == readLimit, onClick = {
-                    open = false
-                    onReadLimit(limit)
-                })
+                PopupMenuItem(NodeSeek.readLimitText(limit), checked = limit == readLimit) { onReadLimit(limit) }
             }
         }
     }

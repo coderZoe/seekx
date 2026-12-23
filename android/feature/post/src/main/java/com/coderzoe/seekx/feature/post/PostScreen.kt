@@ -235,51 +235,11 @@ private fun PostMenu(
     onToast: (Toast) -> Unit,
 ) {
     val context = LocalContext.current
-    MoreMenu { close ->
-        onEditPost?.let { edit ->
-            PopupMenuItem(
-                text = "编辑帖子",
-                icon = painterResource(UiR.drawable.ic_edit),
-                onClick = {
-                    close()
-                    edit()
-                },
-            )
-        }
-        onMakePrivate?.let { makePrivate ->
-            PopupMenuItem(
-                text = "设为私有",
-                icon = painterResource(UiR.drawable.ic_lock),
-                onClick = {
-                    close()
-                    makePrivate()
-                },
-            )
-        }
-        PopupMenuItem(
-            text = "只看楼主",
-            icon = rememberVectorPainter(Icons.Outlined.Person),
-            checked = onlyOp,
-            onClick = {
-                close()
-                onToggleOnlyOp()
-            },
-        )
-        PopupMenuItem(
-            text = "在浏览器打开",
-            icon = painterResource(UiR.drawable.ic_open_in_new),
-            onClick = {
-                close()
-                context.openOrToast(url, onToast)
-            },
-        )
-        PopupMenuItem(
-            text = "分享",
-            icon = rememberVectorPainter(Icons.Outlined.Share),
-            onClick = {
-                close()
-                context.shareLink(url)
-            },
-        )
+    MoreMenu {
+        if (onEditPost != null) PopupMenuItem("编辑帖子", icon = painterResource(UiR.drawable.ic_edit), onClick = onEditPost)
+        if (onMakePrivate != null) PopupMenuItem("设为私有", icon = painterResource(UiR.drawable.ic_lock), onClick = onMakePrivate)
+        PopupMenuItem("只看楼主", icon = rememberVectorPainter(Icons.Outlined.Person), checked = onlyOp, onClick = onToggleOnlyOp)
+        PopupMenuItem("在浏览器打开", icon = painterResource(UiR.drawable.ic_open_in_new)) { context.openOrToast(url, onToast) }
+        PopupMenuItem("分享", icon = rememberVectorPainter(Icons.Outlined.Share)) { context.shareLink(url) }
     }
 }

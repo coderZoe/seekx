@@ -203,9 +203,9 @@ private fun MeTopBar(lined: Boolean, canSwitch: Boolean, canLogout: Boolean, onS
         actions = {
             PlainIconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "搜索设置") }
             if (canSwitch) {
-                MoreMenu { close ->
-                    PopupMenuItem("切换账号", onClick = { close(); onOpenPanel(MePanel.Switch) })
-                    if (canLogout) PopupMenuItem("退出登录", onClick = { close(); onOpenPanel(MePanel.Logout) }, destructive = true)
+                MoreMenu {
+                    PopupMenuItem("切换账号") { onOpenPanel(MePanel.Switch) }
+                    if (canLogout) PopupMenuItem("退出登录", destructive = true) { onOpenPanel(MePanel.Logout) }
                 }
             }
         },

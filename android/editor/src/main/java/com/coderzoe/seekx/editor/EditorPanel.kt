@@ -223,7 +223,7 @@ private fun PanelToolbar(session: EditorSession, uploads: ImageUploads, choices:
 /** 工具栏的表情按钮点了做什么，这种内容不能插表情时为 null */
 private fun PanelMode.stickersToggle(kind: EditorKind): (() -> Unit)? = if (kind.stickers) ::toggleStickers else null
 
-/** 插入工具的菜单：点一项先关菜单再调 onInsert；这次编辑里不能用的工具变淡，点了也调 onInsert，由它说明原因 */
+/** 插入工具的菜单：点一项调 onInsert；这次编辑里不能用的工具变淡，点了也调 onInsert，由它说明原因 */
 @Composable
 private fun InsertMenu(session: EditorSession, enabled: Boolean, onInsert: (InsertTool) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -238,10 +238,7 @@ private fun InsertMenu(session: EditorSession, enabled: Boolean, onInsert: (Inse
         }
         PopupMenu(expanded = open, onDismiss = { open = false }, keepKeyboard = true) {
             InsertTool.entries.forEach { tool ->
-                PopupMenuItem(tool.label, icon = painterResource(tool.icon), unavailable = tool.unavailableReason(session) != null, onClick = {
-                    open = false
-                    onInsert(tool)
-                })
+                PopupMenuItem(tool.label, icon = painterResource(tool.icon), unavailable = tool.unavailableReason(session) != null) { onInsert(tool) }
             }
         }
     }
