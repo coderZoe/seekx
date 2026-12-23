@@ -116,23 +116,7 @@ internal fun ProfileHeader(
                     Column(Modifier.weight(1f)) {
                         val shownName = member?.name ?: info.name
                         LongPressMenu(copyActions(info.uid, shownName, onCopy), longPressLabel = "复制") {
-                            Column {
-                                Text(
-                                    text = nameOrUid(shownName, info.uid),
-                                    color = scheme.onProfileHeader,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val uidLine = listOfNotNull("uid ${info.uid}", member?.let(::joinedText)).joinToString(" · ")
-                                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(uidLine, color = scheme.onProfileHeaderVariant, style = MaterialTheme.typography.bodySmall)
-                                    if (waiting) {
-                                        Text("·", color = scheme.onProfileHeaderVariant, style = MaterialTheme.typography.bodySmall)
-                                        TextBone(MaterialTheme.typography.bodySmall, Modifier.width(JOINED_BONE))
-                                    }
-                                }
-                            }
+                            NameLines(info.uid, shownName, member?.let(::joinedText), waiting)
                         }
                         if (member != null) {
                             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,22 +130,7 @@ internal fun ProfileHeader(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Box(Modifier.fillMaxWidth().clip(FILL_SHAPE).background(scheme.profileHeaderFill).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    val bio = member?.bio
-                    if (waiting) {
-                        TextBone(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(BIO_BONE))
-                    } else {
-                        Text(
-                            text = bio ?: if (member != null) NO_BIO else "",
-                            minLines = 1,
-                            color = if (bio != null) scheme.onProfileHeader else scheme.onProfileHeaderVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontStyle = if (bio == null) FontStyle.Italic else null,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Bio(member?.bio, found = member != null, waiting = waiting)
                 Spacer(Modifier.height(16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderStat(member?.follows, "关注", waiting, own?.let { { it.onOpenFollows(FollowTab.Following) } })
@@ -187,6 +156,50 @@ internal fun ProfileHeader(
                     )
                 }
             }
+        }
+    }
+}
+
+/** 名字，下面一行灰字 uid 和加入天数；还在取时加入天数画成灰块 */
+@Composable
+private fun NameLines(uid: Long, name: String?, joined: String?, waiting: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        Text(
+            text = nameOrUid(name, uid),
+            color = scheme.onProfileHeader,
+            style = MaterialTheme.typography.headlineSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val uidLine = listOfNotNull("uid $uid", joined).joinToString(" · ")
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(uidLine, color = scheme.onProfileHeaderVariant, style = MaterialTheme.typography.bodySmall)
+            if (waiting) {
+                Text("·", color = scheme.onProfileHeaderVariant, style = MaterialTheme.typography.bodySmall)
+                TextBone(MaterialTheme.typography.bodySmall, Modifier.width(JOINED_BONE))
+            }
+        }
+    }
+}
+
+/** 一句话介绍，放在淡白的小块里，最多两行；没写时照写一句斜体灰字（found 为 false、还没取到这个人时留一行空着），还在取时是灰块 */
+@Composable
+private fun Bio(bio: String?, found: Boolean, waiting: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().clip(FILL_SHAPE).background(scheme.profileHeaderFill).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        if (waiting) {
+            TextBone(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(BIO_BONE))
+        } else {
+            Text(
+                text = bio ?: if (found) NO_BIO else "",
+                minLines = 1,
+                color = if (bio != null) scheme.onProfileHeader else scheme.onProfileHeaderVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = if (bio == null) FontStyle.Italic else null,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
