@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -92,10 +93,8 @@ private const val CLIP_LABEL = "图片链接"
 fun ImageHostScreen(forum: Forum, onBack: () -> Unit) {
     val vm: ImageHostViewModel = viewModel { ImageHostViewModel(forum.images, forum.actionScope) }
     val copy = rememberCopyText(vm.toasts::show)
-    val haptics = rememberHaptics()
     val authorized by vm.auth.authorized.collectAsStateWithLifecycle()
     val images = vm.images
-    val ids = remember(images) { images.orEmpty().map { it.id } }
     var asking by rememberSaveable { mutableStateOf(false) }
     var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
     var confirming by remember { mutableStateOf<List<HostedImage>?>(null) }
@@ -106,26 +105,18 @@ fun ImageHostScreen(forum: Forum, onBack: () -> Unit) {
     BackHandler(enabled = selected != null, onBack = vm::endSelecting)
     Scaffold(
         topBar = {
+            val lined = grid.canScrollBackward
             if (selected != null) {
-                TopBar(
-                    title = { Text("已选 ${selected.size} 张") },
-                    navigation = { PlainIconButton(onClick = vm::endSelecting) { Icon(Icons.Filled.Close, contentDescription = "退出选择") } },
-                    actions = { PlainTextButton("完成", vm::endSelecting) },
-                    lined = grid.canScrollBackward,
-                )
+                SelectingBar(selected.size, lined, onEnd = vm::endSelecting)
             } else {
-                TopBar(
-                    title = { Text("图床管理") },
-                    navigation = { BackButton(onBack) },
-                    actions = {
-                        if (authorized) {
-                            PlainIconButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !vm.uploading.running) {
-                                Icon(painterResource(R.drawable.ic_add_photo), contentDescription = "上传图片")
-                            }
-                            PlainTextButton("选择", vm::startSelecting, enabled = !images.isNullOrEmpty())
-                        }
-                    },
-                    lined = grid.canScrollBackward,
+                HostBar(
+                    authorized = authorized,
+                    canUpload = !vm.uploading.running,
+                    canSelect = !images.isNullOrEmpty(),
+                    lined = lined,
+                    onBack = onBack,
+                    onUpload = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onSelect = vm::startSelecting,
                 )
             }
         },
@@ -149,30 +140,16 @@ fun ImageHostScreen(forum: Forum, onBack: () -> Unit) {
                 images == null && failure != null -> ListNote(failure, Modifier.padding(top = 32.dp), action = "重试", onAction = vm::load)
                 images == null -> ListLoading(Modifier.padding(top = 24.dp))
                 images.isEmpty() -> ListNote("还没有图片", Modifier.padding(top = 32.dp))
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(TILE_MIN_WIDTH),
+                else -> ImageGrid(
+                    images = images,
                     state = grid,
-                    modifier = Modifier.fillMaxSize().gridDragSelect(grid, ids, { vm.selected }, haptics, vm::select),
-                    horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-                    verticalArrangement = Arrangement.spacedBy(TILE_GAP),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                ) {
-                    itemsIndexed(images, key = { _, image -> image.id }) { index, image ->
-                        Thumbnail(image, selected = selected?.let { image.id in it }) {
-                            if (selected != null) {
-                                haptics.selectionChanged()
-                                vm.toggle(image.id)
-                            } else {
-                                viewing = index
-                            }
-                        }
-                    }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
-                            if (vm.uploading.running) ProgressNote("正在上传…") else ListNote("共 ${images.size} 张")
-                        }
-                    }
-                }
+                    selected = selected,
+                    selection = { vm.selected },
+                    uploading = vm.uploading.running,
+                    onToggle = vm::toggle,
+                    onSelect = vm::select,
+                    onView = { viewing = it },
+                )
             }
         }
     }
@@ -202,6 +179,86 @@ fun ImageHostScreen(forum: Forum, onBack: () -> Unit) {
     }
 
     if (asking) ImageAuthDialog(vm.auth, onClose = { asking = false })
+}
+
+/** 选择时的顶栏：已选几张，左边的叉和右边的完成都退出选择 */
+@Composable
+private fun SelectingBar(count: Int, lined: Boolean, onEnd: () -> Unit) {
+    TopBar(
+        title = { Text("已选 $count 张") },
+        navigation = { PlainIconButton(onClick = onEnd) { Icon(Icons.Filled.Close, contentDescription = "退出选择") } },
+        actions = { PlainTextButton("完成", onEnd) },
+        lined = lined,
+    )
+}
+
+/** 平时的顶栏：授权了才有上传（正在上传时点不了）和选择（没有图时点不了） */
+@Composable
+private fun HostBar(
+    authorized: Boolean,
+    canUpload: Boolean,
+    canSelect: Boolean,
+    lined: Boolean,
+    onBack: () -> Unit,
+    onUpload: () -> Unit,
+    onSelect: () -> Unit,
+) {
+    TopBar(
+        title = { Text("图床管理") },
+        navigation = { BackButton(onBack) },
+        actions = {
+            if (authorized) {
+                PlainIconButton(onClick = onUpload, enabled = canUpload) {
+                    Icon(painterResource(R.drawable.ic_add_photo), contentDescription = "上传图片")
+                }
+                PlainTextButton("选择", onSelect, enabled = canSelect)
+            }
+        },
+        lined = lined,
+    )
+}
+
+/**
+ * 缩略图格子，最后一行写共几张，正在上传时写正在上传。selected 不为 null 时在选择：点一张选上或取消，横着滑或长按后滑连着选
+ * （selection 取拖动时选着的，onSelect 给拖完的一整组）；不在选择时点一张看大图，onView 给它的位置
+ */
+@Composable
+private fun ImageGrid(
+    images: List<HostedImage>,
+    state: LazyGridState,
+    selected: Set<String>?,
+    selection: () -> Set<String>?,
+    uploading: Boolean,
+    onToggle: (String) -> Unit,
+    onSelect: (Set<String>) -> Unit,
+    onView: (Int) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val ids = remember(images) { images.map { it.id } }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(TILE_MIN_WIDTH),
+        state = state,
+        modifier = Modifier.fillMaxSize().gridDragSelect(state, ids, selection, haptics, onSelect),
+        horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
+        verticalArrangement = Arrangement.spacedBy(TILE_GAP),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        itemsIndexed(images, key = { _, image -> image.id }) { index, image ->
+            Thumbnail(image, selected = selected?.let { image.id in it }) {
+                if (selected != null) {
+                    haptics.selectionChanged()
+                    onToggle(image.id)
+                } else {
+                    onView(index)
+                }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                if (uploading) ProgressNote("正在上传…") else ListNote("共 ${images.size} 张")
+            }
+        }
+    }
 }
 
 /** 一格缩略图，加载不出缩略图时换原图；selected 不为 null 时在选择，右上角画圆圈，选中的打勾 */
