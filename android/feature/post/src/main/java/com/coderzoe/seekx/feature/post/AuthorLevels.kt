@@ -8,10 +8,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coderzoe.seekx.data.LevelRange
 import com.coderzoe.seekx.data.MemberLevels
+import com.coderzoe.seekx.data.Settings
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +29,14 @@ internal class AuthorLevels(private val known: State<Map<Long, Int>>, private va
 
     /** 按屏幕上的楼层查等级；设置里关掉了等级时不查 */
     suspend fun show(ranges: Flow<LevelRange>): Nothing = if (shown) levels.show(ranges) else awaitCancellation()
+}
+
+/** 照设置里的"楼层作者的等级"开着还是关着 */
+@Composable
+internal fun rememberAuthorLevels(levels: MemberLevels, settings: Settings): AuthorLevels {
+    val known = levels.known.collectAsStateWithLifecycle()
+    val shown by settings.showLevels.collectAsStateWithLifecycle()
+    return remember(known, shown) { AuthorLevels(known, levels, shown) }
 }
 
 /** 把屏幕上和下面 [LEVEL_LOOKAHEAD_FLOORS] 层的楼层作者交给 levels 查等级，滑动中等范围稳定 [LEVEL_SETTLE_MS] 才换 */
