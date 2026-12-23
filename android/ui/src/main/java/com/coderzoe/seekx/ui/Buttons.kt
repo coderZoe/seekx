@@ -195,3 +195,7 @@ private fun Label(text: String, icon: Painter?, busy: Boolean, style: TextStyle,
         )
     }
 }
+
+/** 按钮在等站点回应时的小转圈，颜色跟着按钮的字。有图标的按钮把它放在图标的位置 */
+@Composable
+private fun ButtonSpinner(size: Dp) = ArcSpinner(size, LocalContentColor.current)

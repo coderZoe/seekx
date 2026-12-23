@@ -71,11 +71,7 @@ import coil3.size.Size as DecodeSize
 import com.coderzoe.seekx.core.AlertFold
 import com.coderzoe.seekx.core.AlertKind
 import com.coderzoe.seekx.core.Block
-import com.coderzoe.seekx.core.LotteryDraw
 import com.coderzoe.seekx.core.NodeSeek
-import com.coderzoe.seekx.core.ReceiveCode
-import com.coderzoe.seekx.core.SiteLink
-
 
 /** h1 到 h6 的字号和行高，照网页正文的样式，字号按正文字号的倍数存 */
 private val HEADING_SCALE = floatArrayOf(2f, 17f / 14, 16f / 14, 1.1f, 1f, 0.67f)
@@ -109,38 +105,6 @@ private val TAB_MARK_HEIGHT = 3.dp
 /** 折叠块标题前的小三角 */
 private val DISCLOSURE_WIDTH = 6.4.dp
 private val DISCLOSURE_HEIGHT = 8.dp
-
-/** 正文内容能做的事：打开链接、楼层、图片和用户卡片，给出提示，画投票和收款码；不提供的点了没反应，openUser 不提供时头像和 @ 不能点 */
-data class ContentContext(
-    val openFloor: (floor: Int) -> Unit = {},
-    val openPost: (PostTarget) -> Unit = {},
-    val openChat: (uid: Long) -> Unit = {},
-    val openLottery: (LotteryDraw) -> Unit = {},
-    val openProfile: ((uid: Long) -> Unit)? = null,
-    val openOutside: (url: String) -> Unit = {},
-    val openImage: (url: String) -> Unit = {},
-    val toast: (Toast) -> Unit = {},
-    val uids: Map<String, Long> = emptyMap(),
-    val imageSizes: ImageSizes = ImageSizes(),
-    val vote: (@Composable (id: Long) -> Unit)? = null,
-    val receive: (@Composable (code: ReceiveCode) -> Unit)? = null,
-    val openUser: ((uid: Long?, name: String?, anchor: CardAnchor?) -> Unit)? = null,
-) {
-    /** 点了正文里的链接，anchor 是被点的那一块 */
-    fun openLink(url: String, anchor: CardAnchor?) {
-        when (val link = NodeSeek.siteLink(url)) {
-            is SiteLink.Post -> openPost(PostTarget(link.postId, floor = link.floor))
-            is SiteLink.Chat -> openChat(link.uid)
-            is SiteLink.Lottery -> openLottery(link.draw)
-            is SiteLink.Member -> when {
-                openUser != null -> openUser.invoke(link.uid, null, anchor)
-                openProfile != null -> openProfile.invoke(link.uid)
-                else -> openOutside(url)
-            }
-            is SiteLink.Outside -> openOutside(url)
-        }
-    }
-}
 
 /** 一块内容，trimTop 和 trimBottom 去掉紧贴楼层或容器边缘那一侧的间距 */
 @Composable

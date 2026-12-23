@@ -1,32 +1,45 @@
 package com.coderzoe.seekx.ui
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import com.coderzoe.seekx.core.LotteryDraw
+import com.coderzoe.seekx.core.NodeSeek
+import com.coderzoe.seekx.core.ReceiveCode
+import com.coderzoe.seekx.core.SiteLink
 
-/** 打开别的应用的页面，打不开时返回 false：没有应用能打开、对方不让别的应用打开、地址是系统不许交给别的应用的（file:） */
-fun Context.tryStart(intent: Intent): Boolean = try {
-    startActivity(intent)
-    true
-} catch (_: RuntimeException) {
-    false
-}
-
-/** 用系统打开地址，打不开时交给 onToast 一条提示 */
-fun Context.openOrToast(url: String, onToast: (Toast) -> Unit) {
-    if (!tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) onToast(Toast.failed("没有应用能打开这个链接"))
-}
-
-/** 把网址交给系统的分享面板 */
-fun Context.shareLink(url: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-    startActivity(Intent.createChooser(send, null))
+/** 正文内容能做的事：打开链接、楼层、图片和用户卡片，给出提示，画投票和收款码；不提供的点了没反应，openUser 不提供时头像和 @ 不能点 */
+data class ContentContext(
+    val openFloor: (floor: Int) -> Unit = {},
+    val openPost: (PostTarget) -> Unit = {},
+    val openChat: (uid: Long) -> Unit = {},
+    val openLottery: (LotteryDraw) -> Unit = {},
+    val openProfile: ((uid: Long) -> Unit)? = null,
+    val openOutside: (url: String) -> Unit = {},
+    val openImage: (url: String) -> Unit = {},
+    val toast: (Toast) -> Unit = {},
+    val uids: Map<String, Long> = emptyMap(),
+    val imageSizes: ImageSizes = ImageSizes(),
+    val vote: (@Composable (id: Long) -> Unit)? = null,
+    val receive: (@Composable (code: ReceiveCode) -> Unit)? = null,
+    val openUser: ((uid: Long?, name: String?, anchor: CardAnchor?) -> Unit)? = null,
+) {
+    /** 点了正文里的链接，anchor 是被点的那一块 */
+    fun openLink(url: String, anchor: CardAnchor?) {
+        when (val link = NodeSeek.siteLink(url)) {
+            is SiteLink.Post -> openPost(PostTarget(link.postId, floor = link.floor))
+            is SiteLink.Chat -> openChat(link.uid)
+            is SiteLink.Lottery -> openLottery(link.draw)
+            is SiteLink.Member -> when {
+                openUser != null -> openUser.invoke(link.uid, null, anchor)
+                openProfile != null -> openProfile.invoke(link.uid)
+                else -> openOutside(url)
+            }
+            is SiteLink.Outside -> openOutside(url)
+        }
+    }
 }
 
 /** 正文链接按网页的去处在 app 里打开：站内的帖子、私信、开奖、用户在 app 里打开，站外的交给系统；用户主页有 onOpenUser 时弹用户卡片，否则进主页 */
