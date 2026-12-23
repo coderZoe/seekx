@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.coderzoe.seekx.core.Balance
 import com.coderzoe.seekx.core.CurrentUser
 import com.coderzoe.seekx.core.NodeSeek
 import com.coderzoe.seekx.data.Appearance
@@ -94,111 +93,61 @@ private val BANNER_SPINNER = 14.dp
 /** 外观的三个选项，按这个顺序排 */
 private val APPEARANCES = listOf(Appearance.System, Appearance.Light, Appearance.Dark)
 
-/** "我"页：我的信息和今天的四项，下面收藏、浏览历史、屏蔽，快捷功能、通用设置、账号与安全，外观、清空缓存、关于，退出登录；登录已失效时照登录着的样子，最上面多一条提示重新登录；没登录时是登录按钮和本机能用的几项 */
+/** "我"页上会问一句或者要选的面板，一次只开一个 */
+private enum class MePanel { Switch, Logout, ClearCache }
+
+/**
+ * "我"页：顶上是我的信息和今天的四项，没登录时是去登录；下面几张卡：收藏、浏览历史、屏蔽，快捷功能和各种设置，app 本身的几项，账号。
+ * 没登录时只有本机能用的几行；登录已失效时照登录着的样子，最上面多一条提示重新登录。右上角的搜索盖住整页
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(forum: Forum, onOpen: (AccountEntry) -> Unit, toasts: ToastState, bottomBar: @Composable () -> Unit) {
     val session by forum.login.session.collectAsStateWithLifecycle()
-    val appearance by forum.settings.appearance.collectAsStateWithLifecycle()
-    val today by forum.attendance.today.collectAsStateWithLifecycle()
-    val visits by forum.history.visits.collectAsStateWithLifecycle()
-    val balance by forum.wallet.balance.collectAsStateWithLifecycle()
-    val collections by forum.collections.count.collectAsStateWithLifecycle()
     val accounts by forum.login.accounts.collectAsStateWithLifecycle()
+    val balance by forum.wallet.balance.collectAsStateWithLifecycle()
+    val today by forum.attendance.today.collectAsStateWithLifecycle()
+    val collections by forum.collections.count.collectAsStateWithLifecycle()
+    val visits by forum.history.visits.collectAsStateWithLifecycle()
+    val appearance by forum.settings.appearance.collectAsStateWithLifecycle()
     val connected by forum.network.inEffect.collectAsStateWithLifecycle()
     val vm: AccountViewModel = viewModel { AccountViewModel(forum.members, forum.attendance, forum.homeSections, forum.settings, forum.login, forum.cache, toasts) }
     val account = session.account
-    var confirmingClear by rememberSaveable { mutableStateOf(false) }
-    var confirmingLogout by rememberSaveable { mutableStateOf(false) }
-    var switching by rememberSaveable { mutableStateOf(false) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var focus by remember { mutableStateOf<SettingFocusRequest?>(null) }
-    val scroll = rememberScrollState()
+    val loggedIn = account != null
+    val canSwitch = loggedIn || accounts.isNotEmpty()
     val tools = availableTools(forum)
-    val searchable = SETTINGS.filter { (account != null || !it.needsLogin) && (it.tool == null || it.tool in tools) }
-    val canSwitch = account != null || accounts.isNotEmpty()
+    val scroll = rememberScrollState()
+    var panel by rememberSaveable { mutableStateOf<MePanel?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var focus by remember { mutableStateOf<SettingFocusRequest?>(null) }
     val openLogin = { uid: Long?, note: String? -> onOpen(AccountEntry.Login(uid, note)) }
-
-    fun pick(item: SettingItem) = when (val place = item.place) {
-        is SettingPlace.There -> onOpen(place.entry)
-        is SettingPlace.Here -> {
-            searching = false
-            query = ""
-            focus = SettingFocusRequest(place.row, (focus?.round ?: 0) + 1)
-        }
-    }
 
     LaunchedEffect(account?.uid, session.user != null) { account?.let { vm.load(it.uid) } }
     LaunchedEffect(Unit) { vm.measureCache() }
 
-    val historyRow: @Composable () -> Unit = {
-        ValueRow("浏览历史", "${visits.size}", icon = { SettingGroup.History.Tile() }) { onOpen(AccountEntry.History) }
-    }
-    val blocksRow: @Composable () -> Unit = {
-        ValueRow("屏蔽", null, icon = { SettingGroup.Blocks.Tile() }) { onOpen(AccountEntry.Blocks) }
-    }
-    val settings: @Composable () -> Unit = {
-        ToolsCard(loggedIn = account != null, quickTools = tools.isNotEmpty(), onOpen)
-        Spacer(Modifier.height(GROUP_CARD_GAP))
-        AppCard(
-            appearance,
-            vm::setAppearance,
-            network = connected.short,
-            onNetwork = { onOpen(AccountEntry.Network()) },
-            vm.cacheBytes,
-            onClearCache = { confirmingClear = true },
-            onAbout = { onOpen(AccountEntry.About()) },
-        )
-    }
-
     Box(Modifier.fillMaxSize()) {
         Scaffold(
-            topBar = {
-                TopBar(
-                    title = {},
-                    actions = {
-                        PlainIconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, contentDescription = "搜索设置") }
-                        if (canSwitch) {
-                            MoreMenu { close ->
-                                PopupMenuItem("切换账号", onClick = { close(); switching = true })
-                                if (account != null) PopupMenuItem("退出登录", onClick = { close(); confirmingLogout = true }, destructive = true)
-                            }
-                        }
-                    },
-                    lined = scroll.canScrollBackward,
-                    color = MaterialTheme.colorScheme.groupedBackground,
-                    height = ME_BAR_HEIGHT,
-                )
-            },
+            topBar = { MeTopBar(scroll.canScrollBackward, canSwitch, canLogout = loggedIn, onSearch = { searching = true }, onOpenPanel = { panel = it }) },
             bottomBar = bottomBar,
             snackbarHost = { if (!searching) ToastHost(toasts) },
             containerColor = MaterialTheme.colorScheme.groupedBackground,
         ) { padding ->
-            RefreshBox(
-                refreshing = vm.refreshing,
-                onRefresh = { account?.let { vm.refresh(it.uid) } },
-                modifier = Modifier.padding(padding).fillMaxSize(),
-            ) {
+            RefreshBox(refreshing = vm.refreshing, onRefresh = { account?.let { vm.refresh(it.uid) } }, modifier = Modifier.padding(padding).fillMaxSize()) {
                 SettingFocus(focus) {
                     Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                         Column(Modifier.pageWidth().padding(bottom = GROUP_CARD_GAP)) {
-                            if (account != null) {
-                                if (session is SessionState.Expired) ExpiredBanner(vm.relogging) { vm.relogin(account.uid) { note -> openLogin(account.uid, note) } }
-                                LoggedIn(
-                                    user = account,
-                                    balance = balance,
-                                    collections = collections,
-                                    today = Today(today, vm.todayLoading.running, reachable = session.user != null) { onOpen(AccountEntry.CheckIn()) },
-                                    settings = settings,
-                                    onOpen = onOpen,
-                                    historyRow = historyRow,
-                                    blocksRow = blocksRow,
-                                    onSwitch = { switching = true },
-                                    onLogout = { confirmingLogout = true },
-                                )
+                            if (account == null) {
+                                LoginHeader { openLogin(null, null) }
                             } else {
-                                LoggedOut(historyRow, blocksRow, settings, onSwitch = if (accounts.isEmpty()) null else ({ switching = true })) { openLogin(null, null) }
+                                if (session is SessionState.Expired) ExpiredBanner(vm.relogging) { vm.relogin(account.uid) { note -> openLogin(account.uid, note) } }
+                                Header(account, balance?.coin) { onOpen(AccountEntry.Profile(account.uid, account.name)) }
+                                TodayRow(Today(today, vm.todayLoading.running, reachable = session.user != null) { onOpen(AccountEntry.CheckIn()) })
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(GROUP_CARD_GAP)) {
+                                RecordsCard(loggedIn, collections, visits.size, onOpen)
+                                ToolsCard(loggedIn, quickTools = tools.isNotEmpty(), onOpen)
+                                AppCard(appearance, vm::setAppearance, connected.short, vm.cacheBytes, onClearCache = { panel = MePanel.ClearCache }, onOpen)
+                                SessionCard(loggedIn, canSwitch, onSwitch = { panel = MePanel.Switch }, onLogout = { panel = MePanel.Logout }, onLogin = { openLogin(null, null) })
                             }
                         }
                     }
@@ -207,79 +156,79 @@ fun AccountScreen(forum: Forum, onOpen: (AccountEntry) -> Unit, toasts: ToastSta
         }
         SettingsSearch(
             visible = searching,
-            query = query,
-            onQueryChange = { query = it },
-            items = searchable,
-            onPick = ::pick,
-            onClose = {
-                searching = false
-                query = ""
+            items = searchableSettings(loggedIn, tools),
+            onPick = { item ->
+                when (val place = item.place) {
+                    is SettingPlace.There -> onOpen(place.entry)
+                    is SettingPlace.Here -> {
+                        searching = false
+                        focus = SettingFocusRequest(place.row, (focus?.round ?: 0) + 1)
+                    }
+                }
             },
+            onClose = { searching = false },
         )
     }
 
-    if (confirmingLogout) {
-        ActionSheet(
-            title = "退出登录？",
-            onDismiss = { confirmingLogout = false },
-            actions = listOf(DialogAction("退出登录", destructive = true, onClick = vm::logout)),
-        )
-    }
-
-    if (switching) {
-        AccountSwitcher(
+    val closePanel = { panel = null }
+    when (panel) {
+        MePanel.Switch -> AccountSwitcher(
             accounts = accounts,
             current = account?.uid,
             switchTo = forum.login::switchTo,
             remove = forum.login::remove,
             onNeedsLogin = openLogin,
             onAdd = { openLogin(null, null) },
-            onDismiss = { switching = false },
+            onDismiss = closePanel,
         )
-    }
-
-    if (confirmingClear) {
-        ActionSheet(
+        MePanel.Logout -> ActionSheet(title = "退出登录？", onDismiss = closePanel, actions = listOf(DialogAction("退出登录", destructive = true, onClick = vm::logout)))
+        MePanel.ClearCache -> ActionSheet(
             title = null,
             message = CLEAR_CACHE_SCOPE,
-            onDismiss = { confirmingClear = false },
+            onDismiss = closePanel,
             actions = listOf(DialogAction(vm.cacheBytes?.let { "清空 ${sizeText(it)}" } ?: "清空", destructive = true, onClick = vm::clearCache)),
         )
+        null -> Unit
     }
 }
 
 /** 清空缓存前写清删哪些 */
 private const val CLEAR_CACHE_SCOPE = "清空图片和网页的缓存、通知里存的楼层摘录、浏览历史、搜索历史和草稿"
 
+/** 顶栏：没有标题，右边是搜索设置和更多（切换账号、退出登录，都没有时不显示） */
 @Composable
-private fun LoggedIn(
-    user: CurrentUser,
-    balance: Balance?,
-    collections: Int?,
-    today: Today,
-    settings: @Composable () -> Unit,
-    onOpen: (AccountEntry) -> Unit,
-    historyRow: @Composable () -> Unit,
-    blocksRow: @Composable () -> Unit,
-    onSwitch: () -> Unit,
-    onLogout: () -> Unit,
-) {
-    Header(user, balance?.coin) { onOpen(AccountEntry.Profile(user.uid, user.name)) }
-    TodayRow(today)
-    GroupCard {
-        ValueRow("收藏", collections?.toString(), icon = { SettingGroup.Collections.Tile() }) { onOpen(AccountEntry.Collections) }
-        SettingDivider(indented = true)
-        historyRow()
-        SettingDivider(indented = true)
-        blocksRow()
-    }
-    Spacer(Modifier.height(GROUP_CARD_GAP))
-    settings()
-    Spacer(Modifier.height(GROUP_CARD_GAP))
-    GroupCard {
-        ActionRow("切换账号", MaterialTheme.colorScheme.primary, onClick = onSwitch)
-        SettingDivider()
-        ActionRow("退出登录", MaterialTheme.colorScheme.destructive, onClick = onLogout)
+private fun MeTopBar(lined: Boolean, canSwitch: Boolean, canLogout: Boolean, onSearch: () -> Unit, onOpenPanel: (MePanel) -> Unit) {
+    TopBar(
+        title = {},
+        actions = {
+            PlainIconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "搜索设置") }
+            if (canSwitch) {
+                MoreMenu { close ->
+                    PopupMenuItem("切换账号", onClick = { close(); onOpenPanel(MePanel.Switch) })
+                    if (canLogout) PopupMenuItem("退出登录", onClick = { close(); onOpenPanel(MePanel.Logout) }, destructive = true)
+                }
+            }
+        },
+        lined = lined,
+        color = MaterialTheme.colorScheme.groupedBackground,
+        height = ME_BAR_HEIGHT,
+    )
+}
+
+/** 没登录时顶上那块，点了去登录 */
+@Composable
+private fun LoginHeader(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(HEADER_PADDING), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(AVATAR_SIZE).clip(CircleShape).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Person, contentDescription = null, tint = scheme.outline, modifier = Modifier.size(NO_AVATAR_ICON))
+        }
+        Spacer(Modifier.width(AVATAR_GAP))
+        Column(Modifier.weight(1f)) {
+            Text("还没有登录", style = MaterialTheme.typography.headlineSmall)
+            Text("登录后可以签到、收藏和回帖", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.outline)
     }
 }
 
@@ -307,47 +256,6 @@ private fun ExpiredBanner(working: Boolean, onLogin: () -> Unit) {
             Text("重新登录", style = MaterialTheme.typography.bodyMedium, color = scheme.destructive)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.destructive)
         }
-    }
-}
-
-/** 没登录时：顶上那块点了去登录，下面是本机能用的几项，最下面一张卡是登录，和登录着时退出登录同一个位置；手机上还记着账号时（onSwitch 不为 null）登录上面多一行切换账号 */
-@Composable
-private fun LoggedOut(
-    historyRow: @Composable () -> Unit,
-    blocksRow: @Composable () -> Unit,
-    settings: @Composable () -> Unit,
-    onSwitch: (() -> Unit)?,
-    onLogin: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onLogin).padding(HEADER_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(AVATAR_SIZE).clip(CircleShape).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = scheme.outline, modifier = Modifier.size(NO_AVATAR_ICON))
-        }
-        Spacer(Modifier.width(AVATAR_GAP))
-        Column(Modifier.weight(1f)) {
-            Text("还没有登录", style = MaterialTheme.typography.headlineSmall)
-            Text("登录后可以签到、收藏和回帖", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = scheme.outline)
-    }
-    GroupCard {
-        historyRow()
-        SettingDivider(indented = true)
-        blocksRow()
-    }
-    Spacer(Modifier.height(GROUP_CARD_GAP))
-    settings()
-    Spacer(Modifier.height(GROUP_CARD_GAP))
-    GroupCard {
-        if (onSwitch != null) {
-            ActionRow("切换账号", MaterialTheme.colorScheme.primary, onClick = onSwitch)
-            SettingDivider()
-        }
-        ActionRow("登录", MaterialTheme.colorScheme.primary, onClick = onLogin)
     }
 }
 
@@ -387,10 +295,23 @@ private fun Header(user: CurrentUser, coin: Int?, onClick: () -> Unit) {
     }
 }
 
+/** 收藏（登录后才有）、浏览历史、屏蔽 */
+@Composable
+private fun RecordsCard(loggedIn: Boolean, collections: Int?, visits: Int, onOpen: (AccountEntry) -> Unit) {
+    GroupCard {
+        if (loggedIn) {
+            ValueRow("收藏", collections?.toString(), icon = { SettingGroup.Collections.Tile() }) { onOpen(AccountEntry.Collections) }
+            SettingDivider(indented = true)
+        }
+        ValueRow("浏览历史", "$visits", icon = { SettingGroup.History.Tile() }) { onOpen(AccountEntry.History) }
+        SettingDivider(indented = true)
+        ValueRow("屏蔽", null, icon = { SettingGroup.Blocks.Tile() }) { onOpen(AccountEntry.Blocks) }
+    }
+}
+
 /** 功能和账号那张卡：快捷功能（quickTools 为 true，也就是里面有能用的项时才有）、通用设置、消息通知和账号与安全（登录后才有） */
 @Composable
 private fun ToolsCard(loggedIn: Boolean, quickTools: Boolean, onOpen: (AccountEntry) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     GroupCard {
         if (quickTools) {
             ValueRow("快捷功能", null, icon = { SettingGroup.Tools.Tile() }) { onOpen(AccountEntry.QuickTools) }
@@ -406,27 +327,39 @@ private fun ToolsCard(loggedIn: Boolean, quickTools: Boolean, onOpen: (AccountEn
     }
 }
 
-/** app 本身那张卡：外观，网络配置（右边写现在走代理还是直连，都不是时不写），清空缓存（右边写占了多少，还没算出来时不写），关于 */
+/** app 本身那张卡：外观，网络配置（右边写现在实际怎么连），清空缓存（右边写占了多少，还没算出来时不写），关于 */
 @Composable
 private fun AppCard(
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
-    network: String?,
-    onNetwork: () -> Unit,
+    network: String,
     cacheBytes: Long?,
     onClearCache: () -> Unit,
-    onAbout: () -> Unit,
+    onOpen: (AccountEntry) -> Unit,
 ) {
     GroupCard {
         SettingRow("外观", icon = { SettingGroup.Appearance.Tile() }) {
             Segmented(APPEARANCES, appearance, label = ::appearanceLabel, onSelect = onAppearance)
         }
         SettingDivider(indented = true)
-        ValueRow("网络配置", network, icon = { SettingGroup.Network.Tile() }, onClick = onNetwork)
+        ValueRow("网络配置", network, icon = { SettingGroup.Network.Tile() }) { onOpen(AccountEntry.Network()) }
         SettingDivider(indented = true)
         ValueRow("清空缓存", cacheBytes?.let(::sizeText), icon = { SettingGroup.Cache.Tile() }, onClick = onClearCache)
         SettingDivider(indented = true)
-        ValueRow("关于", null, icon = { SettingGroup.About.Tile() }, onClick = onAbout)
+        ValueRow("关于", null, icon = { SettingGroup.About.Tile() }) { onOpen(AccountEntry.About()) }
+    }
+}
+
+/** 最下面那张卡：手机上记着账号时有切换账号；登录着时是退出登录，没登录时同一个位置是登录 */
+@Composable
+private fun SessionCard(loggedIn: Boolean, canSwitch: Boolean, onSwitch: () -> Unit, onLogout: () -> Unit, onLogin: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    GroupCard {
+        if (canSwitch) {
+            ActionRow("切换账号", scheme.primary, onClick = onSwitch)
+            SettingDivider()
+        }
+        if (loggedIn) ActionRow("退出登录", scheme.destructive, onClick = onLogout) else ActionRow("登录", scheme.primary, onClick = onLogin)
     }
 }
 

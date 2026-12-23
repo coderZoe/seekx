@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +24,11 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,14 +97,9 @@ internal fun SettingGroup.Tile() {
  * 框里没字时弹出键盘，有字时（比如从结果那一页回来）不弹
  */
 @Composable
-internal fun SettingsSearch(
-    visible: Boolean,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    items: List<SettingItem>,
-    onPick: (SettingItem) -> Unit,
-    onClose: () -> Unit,
-) {
+internal fun SettingsSearch(visible: Boolean, items: List<SettingItem>, onPick: (SettingItem) -> Unit, onClose: () -> Unit) {
+    // 关掉再打开时从空的框开始
+    var query by rememberSaveable(visible) { mutableStateOf("") }
     AnimatedVisibility(visible, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) {
         val focusManager = LocalFocusManager.current
         val found = remember(items, query) { searchSettings(items, query) }
@@ -115,7 +113,7 @@ internal fun SettingsSearch(
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground).pointerInput(Unit) { detectTapGestures {} }) {
             TopBar(
                 title = {
-                    SearchField(query = query, onQueryChange = onQueryChange, placeholder = "搜索设置", focus = query.isEmpty(), container = MaterialTheme.colorScheme.groupedCard)
+                    SearchField(query = query, onQueryChange = { query = it }, placeholder = "搜索设置", focus = query.isEmpty(), container = MaterialTheme.colorScheme.groupedCard)
                 },
                 navigation = { BackButton(::close, contentDescription = "退出搜索") },
                 centered = false,

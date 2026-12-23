@@ -34,7 +34,7 @@ private fun tool(title: String, tool: QuickTool, vararg aliases: String) =
     SettingItem(title, "快捷功能", SettingGroup.Tools, SettingPlace.There(AccountEntry.Tool(tool)), aliases.toList(), tool.needsLogin, tool)
 
 /** 能搜到的设置，照"我"页从上到下、页面里从上到下的顺序；加设置、改标题时一起改 */
-internal val SETTINGS: List<SettingItem> = listOf(
+private val SETTINGS: List<SettingItem> = listOf(
     page("签到", "我", SettingGroup.Account, AccountEntry.CheckIn(), "每日签到", "签到榜", "排行榜", needsLogin = true),
     page("签到方式", "签到", SettingGroup.Account, AccountEntry.CheckIn("签到方式"), "自动签到", "试试手气", "鸡腿 x 5", needsLogin = true),
     page("编辑资料", "我 › 自己的主页", SettingGroup.Account, AccountEntry.EditProfile, "资料", "头像", "签名", "简介", "Bio", "Readme", needsLogin = true),
@@ -93,6 +93,10 @@ internal val SETTINGS: List<SettingItem> = listOf(
     here("切换账号", SettingGroup.Account, "多账号", "添加账号", "移除账号", needsLogin = true),
     here("退出登录", SettingGroup.Account, "登出", "退出", needsLogin = true),
 )
+
+/** 现在能搜到的设置：没登录时没有要登录的，快捷功能里只有 tools 里的 */
+internal fun searchableSettings(loggedIn: Boolean, tools: List<QuickTool>): List<SettingItem> =
+    SETTINGS.filter { (loggedIn || !it.needsLogin) && (it.tool == null || it.tool in tools) }
 
 /**
  * 在 items 里搜 query（不分大小写）：标题里有的排前面（标题开头就是的再往前），只有别名对上的排后面，同一档照清单的顺序；
