@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +35,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -70,7 +67,10 @@ private val SEND_BUTTON_GAP = 10.dp
 /** 顶栏上格式、插入两个图标的大小 */
 private val BAR_ICON_SIZE = 20.dp
 
-/** 编辑面板的内容：顶栏、正文（header 在正文上面，accessory 在工具栏上方）、工具栏和表情；startFocus 是打开时光标先放在哪，canSubmit 为 false 或者还有图片没传完时发送按钮变淡、不能点 */
+/**
+ * 编辑面板的内容：顶栏、正文（header 在正文上面，accessory 在工具栏上方）、工具栏和表情；窗口矮（横着拿手机）时工具栏并进顶栏，上传进度写在顶栏下面。
+ * startFocus 是打开时光标先放在哪，canSubmit 为 false 或者还有图片没传完时发送按钮变淡、不能点
+ */
 @Composable
 internal fun EditorPanel(
     session: EditorSession,
@@ -91,108 +91,47 @@ internal fun EditorPanel(
     accessory: (@Composable () -> Unit)? = null,
     startFocus: StartFocus = StartFocus.Content,
 ) {
+    val mode = rememberPanelMode(keyboardArea, focus)
     val titleFocus = remember { FocusRequester() }
-    val formattingShown by choices.formattingShown.collectAsState()
-    val toolbarExpanded by choices.toolbarExpanded.collectAsState()
-    val stickerGroup by choices.stickerGroup.collectAsState()
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
-    var previewing by rememberSaveable { mutableStateOf(false) }
-    var bottomHeight by remember { mutableIntStateOf(0) }
     val short = isShortWindow()
-    val toolbarShown = !previewing && !short
+    val toolbarShown = !mode.previewing && !short
     val bottomShown = toolbarShown || accessory != null
-    val text = session.text
-    val copy = rememberCopyText(toasts::show)
-    val unavailable = remember(session) { InsertTool.entries.mapNotNull { tool -> tool.unavailableReason(session)?.let { tool to it } }.toMap() }
+    var bottomHeight by remember { mutableIntStateOf(0) }
 
-    fun showKeyboard() {
-        focus.requestFocus()
-        keyboard?.show()
-    }
-
-    fun toggleStickers() {
-        if (keyboardArea.stickers) {
-            showKeyboard()
-        } else {
-            keyboardArea.stickers = true
-            keyboard?.hide()
-        }
-    }
-
-    BackHandler {
-        when {
-            keyboardArea.stickers -> keyboardArea.stickers = false
-            previewing -> previewing = false
-            else -> onClose()
-        }
-    }
+    BackHandler { if (!mode.back()) onClose() }
 
     Box(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         Column(Modifier.fillMaxSize()) {
             Column(handle ?: Modifier) {
                 if (handle != null) SheetGrip()
                 EditorTopBar(
-                    title = session.title,
-                    kind = session.kind,
-                    tools = if (short && !previewing) {
-                        {
-                            MarkdownToolStrip(
-                                text = text,
-                                uploads = uploads,
-                                formatting = formattingShown,
-                                postSyntax = session.kind.postSyntax,
-                                stickersOpen = keyboardArea.stickers,
-                                onStickers = if (session.kind.stickers) ::toggleStickers else null,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    previewing = previewing,
-                    formattingShown = formattingShown,
+                    session = session,
+                    uploads = uploads,
+                    choices = choices,
+                    mode = mode,
+                    toolsInBar = short,
                     canSubmit = canSubmit() && uploads.waiting == 0,
                     submitting = submitting,
                     onClose = onClose,
-                    onPreview = { show ->
-                        previewing = show
-                        if (show) {
-                            keyboardArea.stickers = false
-                            focusManager.clearFocus()
-                            keyboard?.hide()
-                        } else {
-                            showKeyboard()
-                        }
-                    },
-                    onToggleFormatting = choices::toggleFormatting,
-                    unavailableTools = unavailable.keys,
                     onInsert = { tool ->
-                        val reason = unavailable[tool]
+                        val reason = tool.unavailableReason(session)
                         if (reason != null) toasts.show(Toast.hint(reason)) else onInsert(tool)
                     },
                     onSubmit = onSubmit,
                 )
             }
             if (short) ImageUploadStatus(uploads)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (header == null) {
-                    if (previewing) Preview(session, Modifier.fillMaxSize().verticalScroll(rememberScrollState())) else EditorInput(text, session.postId, focus, session.people, session.kind.placeholder, copy, Modifier.fillMaxSize())
-                } else {
-                    ScrollsWithHeader({ header(titleFocus) }) { bodyHeight ->
-                        val body = Modifier.fillMaxWidth().heightIn(min = bodyHeight)
-                        if (previewing) Preview(session, body) else EditorInput(text, session.postId, focus, session.people, session.kind.placeholder, copy, body)
-                    }
-                }
-            }
+            PanelText(session, mode.previewing, focus, titleFocus, header, toasts, Modifier.weight(1f).fillMaxWidth())
             val reserved = (if (bottomShown) bottomHeight else 0) + keyboardArea.coveredTarget(density)
             Spacer(Modifier.height(with(density) { reserved.toDp() }))
         }
-        if (keyboardArea.stickers && !previewing) {
+        if (mode.stickers && !mode.previewing) {
+            val group by choices.stickerGroup.collectAsState()
             StickerPanel(
-                group = stickerGroup,
+                group = group,
                 onGroup = choices::chooseStickerGroup,
-                onPick = { text.insertSnippet(NodeSeek.stickerSnippet(it)) },
+                onPick = { session.text.insertSnippet(NodeSeek.stickerSnippet(it)) },
                 modifier = Modifier.align(Alignment.BottomCenter).height(with(density) { keyboardArea.panelHeight.toDp() }),
             )
         }
@@ -205,19 +144,7 @@ internal fun EditorPanel(
                     .offset { IntOffset(0, -toolbarLift()) },
             ) {
                 accessory?.invoke()
-                if (toolbarShown) {
-                    MarkdownToolbar(
-                        text = text,
-                        uploads = uploads,
-                        formatting = formattingShown,
-                        postSyntax = session.kind.postSyntax,
-                        stickersOpen = keyboardArea.stickers,
-                        onStickers = if (session.kind.stickers) ::toggleStickers else null,
-                        expanded = toolbarExpanded,
-                        onToggleExpanded = choices::toggleToolbar,
-                        color = MaterialTheme.colorScheme.sheetToolbar,
-                    )
-                }
+                if (toolbarShown) PanelToolbar(session, uploads, choices, mode)
             }
         }
         ToastHost(toasts, Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -toolbarLift() - if (bottomShown) bottomHeight else 0) })
@@ -226,27 +153,36 @@ internal fun EditorPanel(
     LaunchedEffect(session) { if (startFocus == StartFocus.Title) titleFocus.requestFocus() else focus.requestFocus() }
 }
 
-/** 顶栏右边：内容和预览、格式、插入、发送；格式显示或隐藏工具栏里的格式按钮，插入弹出投票这类不常用的工具（unavailableTools 是这次不能用的），写主页说明时没有插入、发送换成保存；tools 是窗口矮时并进顶栏的工具 */
+/** 顶栏右边：内容和预览、格式、插入、发送；格式显示或隐藏工具栏里的格式按钮，插入弹出投票这类不常用的工具，写主页说明时没有插入、发送换成保存；toolsInBar 为 true 时工具栏排成一条并进顶栏 */
 @Composable
 private fun EditorTopBar(
-    title: String,
-    kind: EditorKind,
-    tools: (@Composable () -> Unit)?,
-    previewing: Boolean,
-    formattingShown: Boolean,
+    session: EditorSession,
+    uploads: ImageUploads,
+    choices: EditorChoices,
+    mode: PanelMode,
+    toolsInBar: Boolean,
     canSubmit: Boolean,
     submitting: Boolean,
     onClose: () -> Unit,
-    onPreview: (Boolean) -> Unit,
-    onToggleFormatting: () -> Unit,
-    unavailableTools: Set<InsertTool>,
     onInsert: (InsertTool) -> Unit,
     onSubmit: () -> Unit,
 ) {
-    PageBar(title, onClose, tools, MaterialTheme.colorScheme.sheetSurface, PANEL_BAR_HEIGHT) {
-        TextTab("内容", selected = !previewing) { onPreview(false) }
-        TextTab("预览", selected = previewing) { onPreview(true) }
-        PlainIconButton(onClick = onToggleFormatting, enabled = !previewing) {
+    val kind = session.kind
+    val formattingShown by choices.formattingShown.collectAsState()
+    val strip: @Composable () -> Unit = {
+        MarkdownToolStrip(
+            text = session.text,
+            uploads = uploads,
+            formatting = formattingShown,
+            postSyntax = kind.postSyntax,
+            stickersOpen = mode.stickers,
+            onStickers = mode.stickersToggle(kind),
+        )
+    }
+    PageBar(session.title, onClose, strip.takeIf { toolsInBar && !mode.previewing }, MaterialTheme.colorScheme.sheetSurface, PANEL_BAR_HEIGHT) {
+        TextTab("内容", selected = !mode.previewing) { mode.preview(false) }
+        TextTab("预览", selected = mode.previewing) { mode.preview(true) }
+        PlainIconButton(onClick = choices::toggleFormatting, enabled = !mode.previewing) {
             Icon(
                 painter = painterResource(R.drawable.ic_format_size),
                 contentDescription = if (formattingShown) "隐藏格式按钮" else "显示格式按钮",
@@ -254,7 +190,7 @@ private fun EditorTopBar(
                 modifier = Modifier.size(BAR_ICON_SIZE),
             )
         }
-        if (kind.postSyntax) InsertMenu(enabled = !previewing, unavailable = unavailableTools, onInsert = onInsert)
+        if (kind.postSyntax) InsertMenu(session, enabled = !mode.previewing, onInsert = onInsert)
         CircleIconButton(
             icon = rememberVectorPainter(kind.submitIcon),
             contentDescription = kind.submitLabel,
@@ -266,9 +202,30 @@ private fun EditorTopBar(
     }
 }
 
-/** 插入工具的菜单：点一项先关菜单再调 onInsert；unavailable 里的工具变淡，点了也调 onInsert，由它说明原因 */
+/** 面板底部的工具栏 */
 @Composable
-private fun InsertMenu(enabled: Boolean, unavailable: Set<InsertTool>, onInsert: (InsertTool) -> Unit) {
+private fun PanelToolbar(session: EditorSession, uploads: ImageUploads, choices: EditorChoices, mode: PanelMode) {
+    val formattingShown by choices.formattingShown.collectAsState()
+    val expanded by choices.toolbarExpanded.collectAsState()
+    MarkdownToolbar(
+        text = session.text,
+        uploads = uploads,
+        formatting = formattingShown,
+        postSyntax = session.kind.postSyntax,
+        stickersOpen = mode.stickers,
+        onStickers = mode.stickersToggle(session.kind),
+        expanded = expanded,
+        onToggleExpanded = choices::toggleToolbar,
+        color = MaterialTheme.colorScheme.sheetToolbar,
+    )
+}
+
+/** 工具栏的表情按钮点了做什么，这种内容不能插表情时为 null */
+private fun PanelMode.stickersToggle(kind: EditorKind): (() -> Unit)? = if (kind.stickers) ::toggleStickers else null
+
+/** 插入工具的菜单：点一项先关菜单再调 onInsert；这次编辑里不能用的工具变淡，点了也调 onInsert，由它说明原因 */
+@Composable
+private fun InsertMenu(session: EditorSession, enabled: Boolean, onInsert: (InsertTool) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         PlainIconButton(onClick = { open = true }, enabled = enabled) {
@@ -281,10 +238,35 @@ private fun InsertMenu(enabled: Boolean, unavailable: Set<InsertTool>, onInsert:
         }
         PopupMenu(expanded = open, onDismiss = { open = false }, keepKeyboard = true) {
             InsertTool.entries.forEach { tool ->
-                PopupMenuItem(tool.label, icon = painterResource(tool.icon), unavailable = tool in unavailable, onClick = {
+                PopupMenuItem(tool.label, icon = painterResource(tool.icon), unavailable = tool.unavailableReason(session) != null, onClick = {
                     open = false
                     onInsert(tool)
                 })
+            }
+        }
+    }
+}
+
+/** 正文：输入或预览；header 不为 null 时排在正文上面、一起上下滚动 */
+@Composable
+private fun PanelText(
+    session: EditorSession,
+    previewing: Boolean,
+    focus: FocusRequester,
+    titleFocus: FocusRequester,
+    header: (@Composable (titleFocus: FocusRequester) -> Unit)?,
+    toasts: ToastState,
+    modifier: Modifier,
+) {
+    val copy = rememberCopyText(toasts::show)
+    val input: @Composable (Modifier) -> Unit = { EditorInput(session.text, session.postId, focus, session.people, session.kind.placeholder, copy, it) }
+    Box(modifier) {
+        if (header == null) {
+            if (previewing) Preview(session, Modifier.fillMaxSize().verticalScroll(rememberScrollState())) else input(Modifier.fillMaxSize())
+        } else {
+            ScrollsWithHeader({ header(titleFocus) }) { bodyHeight ->
+                val body = Modifier.fillMaxWidth().heightIn(min = bodyHeight)
+                if (previewing) Preview(session, body) else input(body)
             }
         }
     }
