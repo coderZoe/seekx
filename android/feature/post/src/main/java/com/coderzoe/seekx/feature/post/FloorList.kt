@@ -169,7 +169,7 @@ internal fun FloorList(
                     PostRow.HotTitle -> HotTitle()
                     is PostRow.AllTitle -> AllTitle(row.text, row.count)
                     PostRow.PreviousPages -> PreviousStatus(feed.previousError, feed::retryPrevious)
-                    PostRow.Switching -> Skeleton { Column(Modifier.padding(horizontal = 16.dp)) { FLOOR_BONES.forEach { FloorBone(it, withActions = actions != null) } } }
+                    PostRow.Switching -> Skeleton { Column { FLOOR_BONES.forEach { FloorBone(it, withActions = actions != null) } } }
                     PostRow.End -> if (onlyOp.on) {
                         OpEndStatus(feed.error, feed.loading, onlyOp.paused, content, feed::retry, onlyOp::searchOn, feed::reloadEnd)
                     } else {
